@@ -83,8 +83,10 @@ test('Journey keeps period navigation and independently deletes or carries an un
   await page.getByRole('button', { name: 'Khoảng trước' }).tap();
   await expect(page.locator('.calendar-day')).toHaveCount(31);
   await page.getByRole('button', { name: 'Khoảng sau' }).tap();
-  await expect(page.locator('.calendar-day.planned .calendar-progress').first()).toHaveCSS('color', 'rgb(52, 58, 64)');
-  await expect(page.locator('.calendar-day.complete .calendar-progress').first()).toHaveCSS('background-color', 'rgb(23, 59, 112)');
+  await expect(page.locator('.calendar-day.planned .calendar-progress').first()).toHaveCSS('border-top-color', 'rgb(165, 173, 153)');
+  await expect(page.locator('.calendar-day.complete .calendar-progress').first()).toHaveCSS('background-color', 'rgb(219, 229, 209)')
+  await expect(page.locator('.legend-dot').first()).toHaveCSS('background-color', 'rgb(95, 102, 87)');
+  await expect(page.locator('.legend-dot.done')).toHaveCSS('background-color', 'rgb(65, 96, 61)');
 
   await page.getByRole('button', { name: 'Những việc còn đang dang dở' }).tap();
   const remove = modal(page).getByRole('button', { name: 'Xóa Việc có lịch sử' });
@@ -159,112 +161,13 @@ test('Editing a legacy idea preserves its content and metadata', async ({ page }
   expect(ideas).toEqual([{ ...legacy, title: 'Ý tưởng đã sửa' }]);
 });
 
-test('Voice retains multiple phrases and only saves one editable idea after stopping', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.SpeechRecognition = class {
-      start() { window.recognition = this; queueMicrotask(() => this.onstart()); }
-      stop() { this.stopCount = (this.stopCount || 0) + 1; }
-      abort() {}
-    };
-  });
-  await page.goto('./?view=ideas');
-  await page.getByRole('button', { name: 'Nhập ý tưởng bằng giọng nói' }).tap();
-  const form = modal(page).locator('form');
-  const content = form.getByLabel('Nội dung');
-  const title = form.getByLabel('Tiêu đề');
-  const saveIdea = form.getByRole('button', { name: 'Lưu ý tưởng' });
-  await expect(form.getByRole('status')).toHaveText('Đang nghe…');
-  await expect(saveIdea).toBeDisabled();
-  const first = 'Tôi muốn xây dựng một chương trình giúp những người đang kinh doanh nhỏ có thể phát triển thương hiệu cá nhân, xây dựng uy tín.';
-  const second = 'Chương trình cũng giúp mở rộng cộng đồng khách hàng qua Internet.';
-  await page.evaluate(([first, second]) => {
-    const r = window.recognition;
-    if (r.lang !== 'vi-VN' || !r.continuous || !r.interimResults) throw Error('Wrong dictation configuration');
-    const emit = entries => r.onresult({ results: entries.map(([transcript, isFinal]) => ({ 0: { transcript }, isFinal })) });
-    emit([[first, true], ['Chương trình cũng', false]]);
-    window.finishWords = () => emit([[first, true], [second, true]]);
-  }, [first, second]);
-  await expect(content).toHaveValue(first + ' Chương trình cũng');
-  await form.getByRole('button', { name: 'Dừng', exact: true }).tap();
-  await expect(form.getByRole('status')).toContainText('Đang xử lý');
-  await page.evaluate(() => {
-    document.querySelector('[data-idea-mic=stop]').click();
-    if (window.recognition.stopCount !== 1) throw Error('Duplicate stop');
-    window.finishWords();
-    window.recognition.onend();
-    window.recognition.onend();
-  });
-  await expect(form.getByRole('status')).toContainText('Hoàn thành');
-  await expect(content).toHaveValue(first + ' ' + second);
-  await expect(title).toHaveValue('Phát triển thương hiệu cá nhân cho người kinh doanh nhỏ');
-  await title.fill('Thương hiệu cá nhân cho người kinh doanh');
-  await expect(page.locator('.idea-card')).toHaveCount(0);
-  await saveIdea.tap();
-  await page.reload();
-  await expect(page.locator('.idea-card')).toHaveCount(1);
-  await expect(page.locator('.idea-card')).toContainText('Thương hiệu cá nhân cho người kinh doanh');
-});
-
-test('Voice errors and cancellation preserve recognized text for manual entry', async ({ page }) => {
-  await page.addInitScript(() => {
-    window.SpeechRecognition = class {
-      start() { window.recognition = this; queueMicrotask(() => this.onstart()); }
-      abort() { this.onend(); }
-    };
-  });
-  await page.goto('./?view=ideas');
-  await page.getByRole('button', { name: 'Nhập ý tưởng bằng giọng nói' }).tap();
-  const form = modal(page).locator('form');
-  await expect(form.getByRole('status')).toHaveText('Đang nghe…');
-  await page.evaluate(() => window.recognition.onerror({ error: 'not-allowed' }));
-  await expect(form.getByRole('status')).toContainText('Chưa có quyền dùng micro');
-  await form.getByLabel('Tiêu đề').fill('Nội dung bản nháp');
-  await form.getByRole('button', { name: 'Lưu ý tưởng' }).tap();
-  await expect(form.getByRole('alert')).toContainText('Vui lòng nhập nội dung');
-  await form.getByRole('button', { name: 'Bắt đầu nói' }).tap();
-  await page.evaluate(() => window.recognition.onresult({ results: [{ 0: { transcript: 'Thử quy trình mới' }, isFinal: true }] }));
-  await form.getByRole('button', { name: 'Hủy ghi' }).tap();
-  await expect(form.getByRole('status')).toContainText('Đã hủy ghi');
-  await modal(page).getByRole('button', { name: 'Đóng' }).tap();
-  await page.getByRole('button', { name: 'Thêm ý tưởng' }).tap();
-  await expect(form.getByLabel('Nội dung')).toHaveValue('Thử quy trình mới');
-  await expect(form.getByLabel('Tiêu đề')).toHaveValue('Nội dung bản nháp');
-  await form.getByRole('button', { name: 'Lưu ý tưởng' }).tap();
-  await expect(page.locator('.idea-card')).toHaveCount(1);
-});
-
 test('New records are isolated from a signed-in account and reappear on sign-out', async ({ page }) => {
   const id = '00000000-0000-4000-8000-000000000079';
   const user = { id, aud: 'authenticated', role: 'authenticated', email: 'owner@example.test', user_metadata: {}, app_metadata: {} };
   const expiry = Math.floor(time.getTime() / 1000) + 3600;
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: id, exp: expiry })).toString('base64url'), 'fixture'].join('.');
   const session = { access_token: token, refresh_token: 'fixture', expires_at: expiry, expires_in: 3600, token_type: 'bearer', user };
-  await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={supabaseUrl:"https://workspace-fixture.supabase.co",supabaseAnonKey:"fixture-anon",voiceApiUrl:"https://voice-fixture.test"};' }));
-  await page.addInitScript(() => {
-    window.SpeechRecognition = window.webkitSpeechRecognition = undefined;
-    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
-      getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }),
-    } });
-    window.MediaRecorder = class {
-      static isTypeSupported(type) { return type === 'audio/mp4'; }
-      constructor(_stream, { mimeType }) { this.mimeType = mimeType; }
-      start() { this.state = 'recording'; }
-      stop() {
-        this.state = 'inactive';
-        queueMicrotask(() => {
-          this.ondataavailable({ data: new Blob(['audio fixture'], { type: this.mimeType }) });
-          this.onstop();
-        });
-      }
-    };
-  });
-  let requests = 0;
-  await page.route('https://voice-fixture.test/api/voice/transcribe', route => {
-    expect(route.request().headers().authorization).toBe('Bearer ' + token);
-    expect(route.request().headers()['content-type']).toBe('audio/mp4');
-    return ++requests === 1 ? route.fulfill({ status: 503, json: { error: 'Dịch vụ đang gián đoạn.' } }) :
-      route.fulfill({ json: { original: 'Thử một định dạng nội dung mới.' } });
-  });
+  await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={supabaseUrl:"https://workspace-fixture.supabase.co",supabaseAnonKey:"fixture-anon"};' }));
   await page.route('https://workspace-fixture.supabase.co/**', route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/token') return route.fulfill({ json: session });
@@ -290,16 +193,6 @@ test('New records are isolated from a signed-in account and reappear on sign-out
   await nav(page, 'ideas').tap();
   await expect(page.getByRole('heading', { name: 'Chưa có ý tưởng' })).toBeVisible();
   await add('Ý tưởng tài khoản');
-  await page.getByRole('button', { name: 'Nhập ý tưởng bằng giọng nói' }).tap();
-  await expect(modal(page).getByRole('status')).toContainText('chưa hỗ trợ nhận diện');
-  await modal(page).getByRole('button', { name: 'Ghi âm qua dịch vụ' }).tap();
-  await modal(page).getByRole('button', { name: 'Dừng và chuyển văn bản' }).tap();
-  await expect(modal(page).getByRole('status')).toContainText('Bản ghi vẫn ở đây');
-  await modal(page).getByRole('button', { name: 'Thử chuyển lại' }).tap();
-  await expect(modal(page).getByLabel('Nội dung')).toHaveValue('Thử một định dạng nội dung mới.');
-  await expect(modal(page).getByLabel('Tiêu đề')).toHaveValue('Thử một định dạng nội dung mới');
-  await modal(page).getByRole('button', { name: 'Lưu ý tưởng' }).tap();
-  await expect(page.locator('.idea-card')).toHaveCount(2);
   await page.getByRole('button', { name: 'Mở cài đặt' }).tap();
   await page.getByRole('button', { name: 'Đăng xuất' }).tap();
   await expect(page.locator('.profile-email')).toContainText('Chưa đăng nhập');

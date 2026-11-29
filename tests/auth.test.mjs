@@ -52,6 +52,8 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
     createWorkspace: () => ({ reset() {}, tick() {}, onStorage() {}, snapshot: () => ({}) }),
     createDailyOpening: () => ({ show() {}, reconcile() {}, onStorage() {} }),
     createReflectionRecorder: () => ({ open: async () => false, isActive: () => false }), document, navigator: {},
+    createIdeaRecorder: () => ({ open: async () => false, close() {} }),
+    pinIdeaEditor: () => () => {},
     window: { addEventListener() {}, scrollTo() {} },
     location: { href: 'https://example.test/super-day/', origin: 'https://example.test' },
     history: { replaceState() {} },
