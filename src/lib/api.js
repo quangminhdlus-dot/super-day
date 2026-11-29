@@ -22,6 +22,18 @@ export async function loadAccount() {
   const [profiles, days, tasks, reminders] = await Promise.all(['profiles', 'days', 'tasks', 'reminder_settings'].map(rows));
   return { profile: profiles[0] || blankData().profile, days, tasks, reminders };
 }
+export async function loadWorkspaceList(owner, kind) {
+  const db = await getClient();
+  const { data, error } = await db.from('workspace_lists').select('items,revision').eq('user_id', owner).eq('collection', kind).maybeSingle();
+  if (error) throw error;
+  return data || { items: [], revision: null };
+}
+export async function writeWorkspaceList(owner, kind, revision, items) {
+  const db = await getClient();
+  const { data, error } = await db.rpc('write_workspace_list', { p_owner: owner, p_collection: kind, p_revision: revision, p_items: items });
+  if (error) throw error;
+  if (typeof data !== 'string') throw Error('Chưa xác nhận được bản đồng bộ.');
+}
 export async function mutate(op) {
   const db = await getClient();
   const { data, error } = op.kind === 'delete-task'

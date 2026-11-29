@@ -1299,7 +1299,49 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .workspace-checkbox input { width: 19px; height: 19px; accent-color: var(--accent); }
 .workspace-form-status:not(:empty) { margin: 5px 0; color: var(--error); }
 .voice-recorder-dialog .rv-abandon { display: flex; margin-inline: auto; color: var(--error); }
+.voice-recorder-dialog[data-phase="review"] { width: min(510px, calc(100vw - 28px)); text-align: left; }
+.voice-recorder-dialog[data-phase="review"] :is(.rv-heading,.rv-recording) { display: none; }
+.rv-review details { margin-block: 12px; }
+.rv-review details p { white-space: pre-wrap; overflow-wrap: anywhere; margin-block: 8px; color: var(--muted); }
+.roadmap-review-fields { display: grid; gap: 10px; }
+.roadmap-review-fields fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
+.roadmap-review-fields textarea { display: block; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: max(16px, var(--text-body)); }
+.roadmap-review-form .roadmap-replace { display: flex; align-items: center; margin-block: 8px; }
+.roadmap-review-form .roadmap-replace input { width: 20px; min-height: 20px; margin: 0 8px 0 0; }
+.roadmap-add, .roadmap-actions, .roadmap-moves { display: flex; align-items: center; gap: 8px; }
+.roadmap-add { flex-wrap: wrap; }
+.roadmap-mic { color: var(--accent-readable); background: var(--accent-soft); border-radius: 50%; }
+.roadmap { display: grid; gap: 14px; list-style: none; padding: 0; margin: 0; }
+.roadmap-step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: clamp(7px, 3vw, 16px); align-items: start; position: relative; }
+.roadmap-step:not(:last-child)::before { content: ''; position: absolute; left: 16px; top: 15px; bottom: -36px; width: 2px; background: var(--line); }
+.roadmap-number { z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; margin-top: 13px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-readable); font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
+.roadmap-card { min-width: 0; padding: 12px 14px 7px; }
+.roadmap-heading { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.roadmap-heading h2 { font: 400 var(--text-section) / 1.2 var(--display); }
+.roadmap-grip { touch-action: none; cursor: grab; }
+.roadmap-step[data-dragging] .roadmap-card { opacity: .55; }
+.roadmap-step[data-drop-side] .roadmap-card { position: relative; }
+.roadmap-step[data-drop-side] .roadmap-card::after { content: ''; position: absolute; inset-inline: 0; height: 3px; background: var(--accent); border-radius: 3px; }
+.roadmap-step[data-drop-side="before"] .roadmap-card::after { top: -9px; }
+.roadmap-step[data-drop-side="after"] .roadmap-card::after { bottom: -9px; }
+.roadmap-actions { flex-wrap: wrap; }
+.roadmap-delete { color: var(--error); }
+.roadmap-moves { margin-inline-start: auto; gap: 3px; }
+.roadmap-up > .icon { transform: rotate(-90deg); }
+.roadmap-down > .icon { transform: rotate(90deg); }
+.idea-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-block: 10px; background: var(--surface-raised); }
+.idea-tabs button { padding-inline: 4px; }
+.idea-tabs button.active { background: var(--accent-soft); }
+.idea-card { display: grid; grid-template-columns: minmax(0,1fr) 44px; }
+.idea-actions { position: relative; align-self: start; }
+.idea-actions[open] { z-index: 2; }
+.idea-actions summary { display: grid; place-items: center; width: 44px; height: 44px; list-style: none; cursor: pointer; color: var(--muted); }
+.idea-actions summary::-webkit-details-marker { display: none; }
+.idea-action-list { position: absolute; z-index: 2; inset-inline-end: 5px; top: 43px; width: max-content; max-width: 190px; display: grid; padding: 4px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 7px 18px #243b301f; }
+.workspace-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-bottom: 8px; color: var(--muted); font-size: var(--text-sm); }
 @media (max-width: 1023px) {
+  [data-nav-viewport] .sidebar { inset: 0 0 auto; transform: translateY(calc(var(--nav-viewport-bottom) - 100%)); }
+  [data-nav-keyboard] .sidebar, [data-nav-keyboard] .idea-voice-launch { visibility: hidden; pointer-events: none; }
   .idea-editor-open { overflow: hidden; overscroll-behavior: none; }
   .idea-editor-open body { position: fixed; inset: var(--idea-background-top) 0 auto; }
   .idea-editor-dialog[data-keyboard] {

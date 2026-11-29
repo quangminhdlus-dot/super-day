@@ -49,7 +49,9 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
   };
   runInNewContext(source, {
     ...domain, ...passwordAuth, ...appearance, installViewportGuard, mergeReflection,
-    createWorkspace: () => ({ reset() {}, tick() {}, onStorage() {}, snapshot: () => ({}) }),
+    createWorkspace: () => ({ reset() {}, tick() {}, sync() {}, onStorage() {}, snapshot: () => ({}) }),
+    loadWorkspaceList: async () => ({ items: [], revision: null }), writeWorkspaceList: async () => {},
+    installRoadmapDrag() {}, createRoadmapRecorder: () => ({ open: async () => false, close() {} }),
     createDailyOpening: () => ({ show() {}, reconcile() {}, onStorage() {} }),
     createReflectionRecorder: () => ({ open: async () => false, isActive: () => false }), document, navigator: {},
     createIdeaRecorder: () => ({ open: async () => false, close() {} }),

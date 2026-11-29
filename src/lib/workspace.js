@@ -1,39 +1,31 @@
-import { dateLabel, localDate, monthDates, shiftDate } from './domain.js';
+import { dateLabel, localDate, monthDates } from './domain.js';
 import { vietnameseLunar } from './vn-lunar.js';
+import { createWorkspaceStore, ideaStatus } from './workspace-store.js';
 
 const COLLECTIONS = ['events', 'phases', 'ideas'];
 const KINDS = { event: 'Sự kiện', deadline: 'Hạn chót', note: 'Ghi chú' };
 const SNOOZE_LIMIT = 3;
-const empty = () => ({ events: [], phases: [], ideas: [] });
+const ideaTabs = { active: 'Ý tưởng', completed: 'Đã hoàn thành', deleted: 'Đã xóa' };
 const lunarLabel = lunar => lunar ? lunar.day + '/' + lunar.month + (lunar.leap ? ' nhuận' : '') : '';
 const dueTime = entry => entry.nextAt || (entry.remind && entry.time ? Date.parse(entry.date + 'T' + entry.time + ':00+07:00') : 0);
 const byTime = (a, b) => a.time.localeCompare(b.time);
-const phaseRate = phase => phase.goals.length ? Math.round(phase.goals.filter(goal => goal.done).length * 100 / phase.goals.length) : 0;
 function validDate(date) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
   const value = new Date(date + 'T00:00:00Z');
   return Number.isFinite(+value) && value.toISOString().slice(0, 10) === date;
 }
 
-export function createWorkspace({ owner, accountData, render, icon, e, showDialog, dialog, toast, startIdeaVoice }) {
+export function createWorkspace({ owner, accountData, render, icon, e, showDialog, dialog, toast, startIdeaVoice, startRoadmapVoice, cloud, cloudChanged }) {
   let calendarDate = localDate();
   let search = '';
+  let ideaTab = 'active';
   let dialogOwner;
-  const key = () => 'super-day:workspace:v1:' + owner();
+  const store = createWorkspaceStore({ owner, cloud, changed: cloudChanged });
+  const { snapshot, storageKey: key } = store;
   const isCurrent = () => dialogOwner === key();
 
-  function snapshot() {
-    try {
-      const stored = JSON.parse(localStorage.getItem(key()));
-      return Object.fromEntries(COLLECTIONS.map(name => [name, Array.isArray(stored?.[name]) ? stored[name] : []]));
-    } catch { return empty(); }
-  }
-
   function update(collection, updater) {
-    const data = snapshot();
-    data[collection] = updater(data[collection]);
-    try { localStorage.setItem(key(), JSON.stringify(data)); }
-    catch { toast('Thiết bị chưa lưu được thay đổi. Vui lòng thử lại.'); return false; }
+    if (!store.update(collection, updater)) { toast('Thiết bị chưa lưu được thay đổi. Vui lòng thử lại.'); return false; }
     render();
     return true;
   }
@@ -41,6 +33,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   function reset() {
     calendarDate = localDate();
     search = '';
+    ideaTab = 'active';
     if (dialog.open && dialogOwner) dialog.close();
     dialogOwner = undefined;
   }
@@ -94,36 +87,60 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   }
 
   function renderPhases() {
-    const today = localDate();
-    const phases = snapshot().phases.sort((a, b) => a.start.localeCompare(b.start));
-    const goals = phases.flatMap(phase => phase.goals);
-    const done = goals.filter(goal => goal.done).length;
-    return `<div class="page-heading simple"><div><h1>Giai đoạn</h1><p>Đặt mốc và theo dõi các mục tiêu sắp tới.</p></div></div>
-      ${goals.length ? `<section class="panel workspace-summary"><strong>${done}/${goals.length}</strong><span>mục tiêu đã hoàn thành</span></section>` : ''}
-      <div class="workspace-list">${phases.length ? phases.map(phase => {
-        const rate = phaseRate(phase);
-        const status = rate === 100 ? 'Hoàn thành' : today < phase.start ? 'Sắp tới' : today > phase.end ? 'Qua hạn' : 'Đang thực hiện';
-        return `<article class="panel phase-card"><div class="workspace-heading"><div><h2>${e(phase.title)}</h2><small>${e(dateLabel(phase.start, { month: 'numeric' }))} – ${e(dateLabel(phase.end, { month: 'numeric', year: 'numeric' }))}</small></div><span class="workspace-badge">${status}</span></div>
+    const phases = snapshot().phases;
+    return `<div class="page-heading simple ideas-heading"><h1>Giai đoạn</h1><div class="roadmap-add">
+      ${action('voice-roadmap', icon('mic'), 'aria-label="Ghi âm lộ trình" title="Ghi âm lộ trình"', 'icon-button roadmap-mic')}
+      ${action('edit-phase', icon('plus') + ' Thêm giai đoạn', '', 'primary-button')}</div></div>
+      ${syncNotice('phases')}
+      ${phases.length ? `<ol class="roadmap" role="list" aria-label="Lộ trình">${phases.map((phase, index) => {
+        const id = `data-id="${e(phase.id)}"`;
+        const title = e(phase.title);
+        return `<li class="roadmap-step" data-roadmap-phase="${e(phase.id)}"><span class="roadmap-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+          <article class="panel roadmap-card"><div class="roadmap-heading"><h2>${title}</h2><button type="button" class="icon-button roadmap-grip" data-phase-grip aria-label="Kéo để di chuyển ${title}">${icon('grip')}</button></div>
           ${phase.note ? `<p class="workspace-description">${e(phase.note)}</p>` : ''}
-          <div class="workspace-progress"><div class="progress-track" role="progressbar" aria-label="Tiến độ ${e(phase.title)}" aria-valuenow="${rate}" aria-valuemin="0" aria-valuemax="100"><span style="width:${rate}%"></span></div><strong>${rate}%</strong></div>
-          <div class="phase-goals">${phase.goals.map((goal, i) => action('toggle-goal', `${icon(goal.done ? 'check' : 'target')}<span>${e(goal.text)}</span>`,
-            `data-id="${e(phase.id)}" data-value="${i}" aria-pressed="${goal.done}"`, 'phase-goal')).join('')}</div>
-          ${action('edit-phase', 'Chỉnh sửa ' + icon('arrow'), 'data-id="' + e(phase.id) + '"', 'text-button')}
-        </article>`;
-      }).join('') : `<div class="panel workspace-empty-state">${icon('target')}<h2>Chưa có giai đoạn</h2><p>Chọn một mốc thời gian và ghi những mục tiêu anh muốn hoàn thành.</p></div>`}</div>
-      ${action('edit-phase', icon('plus') + ' Thêm giai đoạn', '', 'primary-button workspace-add')}`;
+          <div class="roadmap-actions">
+            ${action('edit-phase', 'Chỉnh sửa', `${id} aria-label="Chỉnh sửa ${title}"`, 'text-button')}
+            ${action('confirm-delete', 'Xóa', `${id} data-value="phases" aria-label="Xóa ${title}"`, 'text-button roadmap-delete')}
+            <span class="roadmap-moves">${action('move-phase', icon('chevron'), `${id} data-value="-1" aria-label="Đưa ${title} lên" ${index === 0 ? 'disabled' : ''}`, 'icon-button roadmap-up')}
+            ${action('move-phase', icon('chevron'), `${id} data-value="1" aria-label="Đưa ${title} xuống" ${index === phases.length - 1 ? 'disabled' : ''}`, 'icon-button roadmap-down')}</span>
+          </div></article></li>`;
+      }).join('')}</ol>` : `<div class="panel workspace-empty-state">${icon('target')}<h2>Chưa có giai đoạn</h2></div>`}`;
+  }
+
+  function syncNotice(kind) {
+    return store.syncError(kind) ? `<div class="workspace-sync" role="status">Chưa đồng bộ được danh sách. Các thay đổi vẫn ở thiết bị.
+      ${action('sync-workspace', 'Thử lại', `data-value="${kind}"`, 'text-button')}</div>` : '';
+  }
+
+  function renderIdeaList() {
+    const all = snapshot().ideas.filter(idea => ideaStatus(idea) === ideaTab);
+    const term = search.trim().toLocaleLowerCase('vi');
+    const results = all.filter(idea => !term || (idea.title + ' ' + (idea.note || '')).toLocaleLowerCase('vi').includes(term));
+    return results.length ? results.map(idea => `<article class="panel idea-card">
+      ${action(ideaTab === 'active' ? 'edit-idea' : 'view-idea', `${icon('bulb')}<span><strong>${e(idea.title)}</strong>${idea.note ? `<span class="idea-excerpt">${e(idea.note.slice(0, 140))}${idea.note.length > 140 ? '…' : ''}</span>` : ''}</span>`, `data-id="${e(idea.id)}"`, 'idea-link')}
+      <details class="idea-actions"><summary aria-label="Thao tác cho ${e(idea.title)}" title="Thao tác">${icon('more')}</summary><div class="idea-action-list">${ideaActionButtons(idea)}</div></details></article>`).join('') :
+      `<div class="panel workspace-empty-state">${icon('bulb')}<h2>${term ? 'Không tìm thấy ý tưởng' : ideaTab === 'completed' ? 'Chưa có ý tưởng hoàn thành' : ideaTab === 'deleted' ? 'Chưa có ý tưởng đã xóa' : 'Chưa có ý tưởng'}</h2></div>`;
+  }
+
+  function ideaActionButtons(idea) {
+    const status = ideaStatus(idea), id = `data-id="${e(idea.id)}"`;
+    const first = status === 'active' ? ['completed', 'Đánh dấu hoàn thành'] : ['active', 'Khôi phục'];
+    return action('idea-status', first[1], `${id} data-value="${first[0]}"`, 'text-button') + (status === 'deleted' ? '' :
+      action('idea-status', 'Chuyển vào Đã xóa', `${id} data-value="deleted"`, 'text-button roadmap-delete'));
   }
 
   function renderIdeas() {
-    const all = snapshot().ideas;
-    const term = search.trim().toLocaleLowerCase('vi');
-    const results = all.filter(idea => !term || (idea.title + ' ' + (idea.note || '')).toLocaleLowerCase('vi').includes(term));
     return `<div class="page-heading simple ideas-heading"><h1>Ý tưởng</h1>${action('edit-idea', icon('plus') + ' Thêm ý tưởng', '', 'primary-button')}</div>
       <label class="workspace-search">${icon('search')}<span class="sr-only">Tìm ý tưởng</span><input type="search" id="idea-search" data-workspace-search placeholder="Tìm ý tưởng..." value="${e(search)}"></label>
-      <div class="workspace-list">${results.length ? results.map(idea => `<article class="panel idea-card">
-        ${action('edit-idea', `${icon('bulb')}<span><strong>${e(idea.title)}</strong>${idea.note ? `<span class="idea-excerpt">${e(idea.note.slice(0, 140))}${idea.note.length > 140 ? '…' : ''}</span>` : ''}</span>`, 'data-id="' + e(idea.id) + '"', 'idea-link')}</article>`).join('') :
-        `<div class="panel workspace-empty-state">${icon('bulb')}<h2>${all.length ? 'Không tìm thấy ý tưởng' : 'Chưa có ý tưởng'}</h2></div>`}</div>
+      <div class="segmented idea-tabs" role="group" aria-label="Trạng thái ý tưởng">${Object.entries(ideaTabs).map(([value, label]) =>
+        action('idea-tab', label, `data-value="${value}" aria-pressed="${value === ideaTab}"`, value === ideaTab ? 'active' : '')).join('')}</div>
+      ${syncNotice('ideas')}<div class="workspace-list" id="idea-results">${renderIdeaList()}</div>
       ${action('voice-idea', icon('mic'), 'aria-label="Nhập ý tưởng bằng giọng nói" title="Nhập ý tưởng bằng giọng nói"', 'primary-button idea-voice-launch')}`;
+  }
+
+  function refreshIdeaList() {
+    const output = document.getElementById('idea-results');
+    if (output) output.innerHTML = renderIdeaList();
   }
 
   function edit(collection, id) {
@@ -133,24 +150,18 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     const select = (id, label, choices, value) => `<label for="${id}">${label}</label><select name="${id}" id="${id}">${choices.map(([key, name]) => `<option value="${e(key)}" ${key === value ? 'selected' : ''}>${e(name)}</option>`).join('')}</select>`;
     const input = (name, label, value, type = 'text', attrs = '') => `<label for="workspace-${name}">${label}</label><input name="${name}" id="workspace-${name}" type="${type}" value="${e(value)}" ${attrs}>`;
     const textarea = (name, label, value, attrs) => `<label for="workspace-${name}">${label}</label><textarea name="${name}" id="workspace-${name}" ${attrs}>\n${e(value)}</textarea>`;
-    let fields = input('title', isIdea ? 'Tiêu đề' : 'Tên', item?.title, 'text', 'required maxlength="120"');
+    let fields = input('title', collection === 'events' ? 'Tên' : 'Tiêu đề', item?.title, 'text', 'required maxlength="120"');
     if (collection === 'events') {
       fields += select('kind', 'Loại', Object.entries(KINDS), item?.kind);
       fields += input('date', 'Ngày', item?.date || calendarDate, 'date', 'required');
       fields += input('time', 'Giờ Việt Nam', item?.time, 'time');
       fields += `<label class="workspace-checkbox"><input type="checkbox" name="remind" ${item?.remind ? 'checked' : ''}> Nhắc trong ứng dụng</label><p class="field-hint">Nhắc khi Super Day đang mở. Cần có giờ để đặt nhắc.</p>`;
     }
-    if (collection === 'phases') {
-      const start = item?.start || localDate();
-      fields += input('start', 'Bắt đầu', start, 'date', 'required') + input('end', 'Kết thúc', item?.end || shiftDate(start, 6), 'date', 'required');
-      fields += textarea('goals', 'Mục tiêu (mỗi dòng một việc)', item?.goals.map(goal => goal.text).join('\n'), 'maxlength="1500" rows="3"');
-    }
-    fields += textarea('note', collection === 'phases' ? 'Mô tả' : 'Nội dung', item?.note,
-      isIdea ? 'rows="5"' : 'maxlength="5000" rows="3"');
+    fields += textarea('note', 'Nội dung', item?.note, collection === 'events' ? 'maxlength="5000" rows="3"' : 'rows="5"');
     open((item ? 'Sửa ' : 'Thêm ') + title, `<form data-workspace-form="${collection}" data-id="${e(item?.id)}">${fields}
       <p class="workspace-form-status" role="alert"></p><div class="button-row">
       <button class="primary-button" type="submit">${isIdea ? 'Lưu ý tưởng' : 'Lưu'}</button>
-      ${item ? action('confirm-delete', 'Xóa', 'data-id="' + e(item.id) + '" data-value="' + collection + '"', 'text-button') : ''}</div></form>`, { ideaEditor: isIdea });
+      ${item && !isIdea ? action('confirm-delete', 'Xóa', 'data-id="' + e(item.id) + '" data-value="' + collection + '"', 'text-button') : ''}</div></form>`, { ideaEditor: collection !== 'events' });
   }
 
   function submit(form) {
@@ -172,18 +183,18 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
         nextAt: unchanged ? current.nextAt : 0, acknowledged: unchanged && current.acknowledged, alertedAt: unchanged ? current.alertedAt : 0 };
       calendarDate = date;
     }
-    if (collection === 'phases') {
-      const start = field('start'), end = field('end');
-      if (!validDate(start) || !validDate(end) || end < start) return error('Ngày kết thúc phải bằng hoặc sau ngày bắt đầu.');
-      const done = new Set(current?.goals.filter(goal => goal.done).map(goal => goal.text));
-      const goals = [...new Set(field('goals').split('\n').map(line => line.trim()).filter(Boolean))].map(text => ({ text, done: done.has(text) }));
-      item = { ...item, start, end, goals };
-    }
+    if (collection === 'phases') item = { ...current, ...item };
     if (collection === 'ideas') {
       if (!item.note && (!current || current.note?.trim())) return error('Vui lòng nhập nội dung ý tưởng.');
       item = { ...current, ...item };
     }
-    if (!update(collection, list => current ? list.map(entry => entry.id === item.id ? item : entry) : [item, ...list])) return error('Chưa lưu được. Nội dung vẫn ở đây.');
+    const previousTab = ideaTab, previousSearch = search;
+    if (collection === 'ideas' && !current) { ideaTab = 'active'; search = ''; }
+    if (!update(collection, list => current ? list.map(entry => entry.id === item.id ? item : entry) :
+      collection === 'phases' ? [...list, item] : [item, ...list])) {
+      ideaTab = previousTab; search = previousSearch;
+      return error('Chưa lưu được. Nội dung vẫn ở đây.');
+    }
     dialog.close();
   }
 
@@ -231,15 +242,36 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     if (name === 'edit-phase') return edit('phases', id);
     if (name === 'edit-idea') return edit('ideas', id);
     if (name === 'voice-idea') return startIdeaVoice();
-    if (name === 'toggle-goal') return update('phases', list => list.map(item => item.id === id ?
-      { ...item, goals: item.goals.map((goal, i) => i === +value ? { ...goal, done: !goal.done } : goal) } : item));
+    if (name === 'voice-roadmap') return startRoadmapVoice();
+    if (name === 'sync-workspace' && ['ideas', 'phases'].includes(value)) return store.sync(value);
+    if (name === 'move-phase') {
+      const phases = snapshot().phases;
+      const index = phases.findIndex(phase => phase.id === id);
+      if (index >= 0) return movePhase(id, phases[index + Number(value)]?.id);
+    }
+    if (name === 'idea-tab' && Object.hasOwn(ideaTabs, value)) { ideaTab = value; return render(); }
+    if (name === 'view-idea') {
+      const item = snapshot().ideas.find(idea => idea.id === id);
+      if (item) open(e(item.title), `<p class="workspace-description">${e(item.note)}</p><div class="button-row">${ideaActionButtons(item)}</div>`);
+      return;
+    }
+    if (name === 'idea-status' && Object.hasOwn(ideaTabs, value)) {
+      if (dialog.contains(button) && !isCurrent()) return;
+      if (update('ideas', list => list.map(item => item.id === id ? { ...item, status: value } : item))) {
+        if (dialog.open && dialog.contains(button)) dialog.close();
+        toast(value === 'active' ? 'Đã khôi phục ý tưởng.' : value === 'completed' ? 'Đã đánh dấu hoàn thành.' : 'Đã chuyển ý tưởng vào Đã xóa.');
+      }
+      return;
+    }
     if (name === 'reminder-inbox') return showReminders();
-    if (!isCurrent()) return;
-    if (name === 'confirm-delete' && COLLECTIONS.includes(value)) {
+    if (name === 'confirm-delete' && ['phases', 'events'].includes(value)) {
+      if (dialog.contains(button) && !isCurrent()) return;
       const item = snapshot()[value].find(entry => entry.id === id);
       if (item) open('Xóa mục này?', `<p class="dialog-copy">${e(item.title)}</p><div class="button-row">${action('delete-item','Xóa','data-id="' + e(id) + '" data-value="' + value + '"','primary-button')}<button class="secondary-button" data-dialog-close>Hủy</button></div>`);
+      return;
     }
-    if (name === 'delete-item' && COLLECTIONS.includes(value) && update(value, list => list.filter(item => item.id !== id))) dialog.close();
+    if (!isCurrent()) return;
+    if (name === 'delete-item' && ['phases', 'events'].includes(value) && update(value, list => list.filter(item => item.id !== id))) dialog.close();
     if (name === 'show-reminder') return showReminder(id);
     if (name === 'snooze' || name === 'acknowledge') {
       const entry = reminders().find(item => item.id === id);
@@ -259,16 +291,50 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     const { id } = capture;
     if (snapshot().ideas.some(entry => entry.id === id)) return;
     const previousSearch = search;
+    const previousTab = ideaTab;
     search = '';
+    ideaTab = 'active';
     if (!update('ideas', list => [{ id, ...idea }, ...list])) {
       search = previousSearch;
+      ideaTab = previousTab;
       throw Error('Thiết bị chưa lưu được ý tưởng. Bản ghi vẫn ở đây để thử lại.');
     }
     toast('Đã lưu ý tưởng.');
   }
 
-  return { renderCalendar, renderPhases, renderIdeas, handle, submit, snapshot, tick, reset, saveVoiceIdea,
+  function movePhase(id, target) {
+    if (!target || id === target) return;
+    const moved = update('phases', list => {
+      const from = list.findIndex(item => item.id === id), to = list.findIndex(item => item.id === target);
+      if (from < 0 || to < 0) return list;
+      const reordered = [...list];
+      reordered.splice(to, 0, ...reordered.splice(from, 1));
+      return reordered;
+    });
+    if (moved) [...document.querySelectorAll('[data-roadmap-phase]')].find(row => row.dataset.roadmapPhase === id)
+      ?.querySelector('[data-phase-grip]')?.focus({ preventScroll: true });
+  }
+
+  function saveRoadmap(capture, draft) {
+    if (capture.owner !== key()) throw Error('Tài khoản đã thay đổi. Bản ghi chưa được lưu.');
+    const additions = draft.phases.map((phase, i) => ({ ...phase, id: `${capture.id}-${i}` }));
+    if (additions.every(phase => snapshot().phases.some(item => item.id === phase.id))) return;
+    if (!update('phases', list => draft.replace ? additions : [...list, ...additions.filter(phase => !list.some(item => item.id === phase.id))])) {
+      throw Error('Thiết bị chưa lưu được lộ trình. Bản ghi vẫn ở đây để thử lại.');
+    }
+    toast(`Đã lưu ${additions.length} giai đoạn.`);
+  }
+
+  return { renderCalendar, renderPhases, renderIdeas, handle, submit, snapshot, tick, reset, saveVoiceIdea, saveRoadmap, movePhase, refreshIdeaList,
+    sync: store.sync,
     captureVoiceIdea: () => ({ owner: key(), id: crypto.randomUUID() }),
-    setSearch(value) { search = value; render(); },
-    onStorage(event) { if (event.key === key()) render(); } };
+    setSearch(value) {
+      search = value;
+      refreshIdeaList();
+    },
+    onStorage(event) {
+      if (event.key !== key()) return;
+      if (document.activeElement?.matches('[data-workspace-search]')) refreshIdeaList();
+      else if (!document.querySelector('[data-dragging]')) render();
+    } };
 }

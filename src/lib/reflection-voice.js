@@ -66,11 +66,18 @@ async function postVoice(base, token, operation, input, signal) {
         Authorization: "Bearer " + token,
         "Content-Type": operation === "transcribe" ? input.type : "application/json",
       },
-      body: operation === "transcribe" ? input : JSON.stringify(operation === "title" ? { original: input, purpose: "idea" } : { original: input }),
+      body: operation === "transcribe" ? input : JSON.stringify(operation === "title" || operation === "roadmap"
+        ? { original: input, purpose: operation === "title" ? "idea" : "roadmap" } : { original: input }),
       signal: controller.signal,
     });
     const data = await response.json().catch(() => null);
     if (!response.ok) throw new Error(data?.error || "Không xử lý được ghi âm. Vui lòng thử lại.");
+    if (operation === "roadmap") {
+      if (data?.purpose !== "roadmap" || !["ready", "review"].includes(data.status) || !Array.isArray(data.phases) || data.phases.length > 30 ||
+          data.phases.some(item => typeof item?.title !== "string" || !item.title.trim() || item.title.length > 120 || typeof item.note !== "string" || !item.note.trim() || item.note.length > MAX_CHARS) ||
+          (data.status === "ready" && !data.phases.length)) throw Error("Chưa nhận được lộ trình hợp lệ. Bản ghi vẫn ở đây để thử lại.");
+      return data;
+    }
     const value = operation === "transcribe" ? data?.original : operation === "title" ? data?.title : data?.polished;
     if (operation === "title" && (data?.purpose !== "idea" || typeof value !== "string" || !value.trim() || value.length > 110 || /[\r\n]/.test(value)))
       throw new Error("Chưa nhận được tiêu đề hợp lệ từ AI. Bản ghi vẫn ở đây để thử lại.");
@@ -118,6 +125,7 @@ export function createVoiceRecorder({
       '</div></div>' +
     '<div class="rv-processing" role="img" aria-label="Đang chuyển lời nói thành văn bản và lưu" hidden>' +
       symbols.cloud + '<span class="rv-spinner" aria-hidden="true"></span></div>' +
+    '<div class="rv-review" hidden></div>' +
     '<div class="rv-message" role="status" aria-live="polite"></div>' +
     '<button type="button" class="rv-retry" data-rv="retry" hidden>Thử lại</button>' +
     '<button type="button" class="text-button rv-abandon" data-rv="abandon" hidden>Bỏ bản ghi</button>';
@@ -126,6 +134,7 @@ export function createVoiceRecorder({
   const setPhase = (phase) => {
     modal.dataset.phase = phase;
     find(".rv-processing").hidden = phase !== "processing";
+    find(".rv-review").hidden = phase !== "review";
     find("[data-rv=pause]").innerHTML = session?.recorder?.state === "paused" ? symbols.play : symbols.pause;
     find("[data-rv=pause]").disabled = !["recording", "paused"].includes(phase);
     find("[data-rv=send]").disabled = !["recording", "paused", "ready"].includes(phase);
@@ -165,7 +174,7 @@ export function createVoiceRecorder({
   function close({ completed = false, discard = false } = {}) {
     const s = session;
     if (s && ["processing", "error"].includes(modal.dataset.phase) && !completed && !discard) return false;
-    if (s && !completed && !discard && ["recording", "paused", "ready"].includes(modal.dataset.phase) &&
+    if (s && !completed && !discard && ["recording", "paused", "ready", "review"].includes(modal.dataset.phase) &&
       !confirm("Bỏ bản ghi âm chưa gửi?")) return false;
     session = null;
     if (s) release(s);
@@ -222,7 +231,17 @@ export function createVoiceRecorder({
         s.original = await send("transcribe", s.audio);
         if (session !== s) return;
       }
-      await processTranscript({ capture: s.capture, original: s.original, progress: s.progress, request: send, active: () => session === s });
+      async function review(render) {
+        if (session !== s) return;
+        setPhase("review");
+        const panel = find(".rv-review");
+        try { return await render(panel, s.controller.signal); }
+        finally {
+          panel.replaceChildren();
+          if (session === s) setPhase("processing");
+        }
+      }
+      await processTranscript({ capture: s.capture, original: s.original, progress: s.progress, request: send, active: () => session === s, review });
       if (session === s) close({ completed: true });
     } catch (error) {
       if (session !== s) return;
@@ -319,7 +338,7 @@ export function createVoiceRecorder({
   });
   modal.addEventListener("cancel", event => { event.preventDefault(); close(); });
   window.addEventListener("beforeunload", event => {
-    if (!session || !["processing", "error"].includes(modal.dataset.phase)) return;
+    if (!session || !["processing", "review", "error"].includes(modal.dataset.phase)) return;
     event.preventDefault(); event.returnValue = "";
   });
   window.addEventListener("pagehide", () => {
