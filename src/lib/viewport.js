@@ -6,6 +6,60 @@ export function installViewportGuard(document) {
   for (const name of ['gesturestart', 'gesturechange']) {
     document.addEventListener(name, preventPageZoom, { passive: false });
   }
+  const window = document.defaultView;
+  const viewport = window?.visualViewport;
+  if (!viewport) return;
+  const root = document.documentElement;
+  const mobile = window.matchMedia('(max-width: 1023px)');
+  let restingHeight = viewport.height;
+  let width = viewport.width;
+  let keyboard = false;
+  let frame = 0;
+  let lastEditor = -Infinity;
+  const isEditor = element => element?.matches('textarea:not([readonly]), input:not([readonly]):not([type=button]):not([type=checkbox]):not([type=radio]):not([type=date]):not([type=time]), [contenteditable=true]');
+
+  function update() {
+    frame = 0;
+    if (!mobile.matches) {
+      root.removeAttribute('data-nav-viewport');
+      root.removeAttribute('data-nav-keyboard');
+      root.style.removeProperty('--nav-viewport-bottom');
+      return;
+    }
+    if (viewport.height <= 0 || viewport.width <= 0 || root.clientHeight <= 0) return;
+    const editor = isEditor(document.activeElement);
+    if (Math.abs(width - viewport.width) > 30 && viewport.scale === 1) {
+      width = viewport.width;
+      restingHeight = Math.max(viewport.height, root.clientHeight);
+    }
+    const baseline = Math.max(restingHeight, root.clientHeight);
+    const editorJustClosed = window.performance.now() - lastEditor < 700;
+    keyboard = Boolean((editor || keyboard || editorJustClosed) && baseline - viewport.height > Math.max(100, baseline * .16));
+    if (!keyboard && !editor) restingHeight = viewport.height;
+    root.toggleAttribute('data-nav-keyboard', keyboard);
+    root.toggleAttribute('data-nav-viewport', viewport.scale === 1);
+    // Anchor from the visible bottom instead of relying on bottom:0 during Safari's keyboard pan.
+    const visibleBottom = Math.min(root.clientHeight, viewport.offsetTop + viewport.height);
+    root.style.setProperty('--nav-viewport-bottom', `${Math.round(visibleBottom)}px`);
+  }
+
+  function schedule() {
+    if (!frame) frame = window.requestAnimationFrame(update);
+  }
+  function focusChanged(event) {
+    if (isEditor(event.target)) lastEditor = window.performance.now();
+    schedule();
+  }
+  viewport.addEventListener('resize', () => {
+    if (frame) window.cancelAnimationFrame(frame);
+    update();
+  }, { passive: true });
+  viewport.addEventListener('scroll', schedule, { passive: true });
+  window.addEventListener('resize', schedule, { passive: true });
+  window.addEventListener('pageshow', schedule);
+  document.addEventListener('focusin', focusChanged);
+  document.addEventListener('focusout', focusChanged);
+  update();
 }
 
 // Keep the document behind the idea editor at its original scroll position while

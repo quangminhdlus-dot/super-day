@@ -104,26 +104,37 @@ test('Journey keeps period navigation and independently deletes or carries an un
   expect(tasks.map(task => task.id)).toContain('done');
 });
 
-test('A phase keeps checked goals and recalculates progress after editing', async ({ page }) => {
+test('The roadmap appends phases, renumbers after moving and keeps legacy fields', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('super-day:workspace:v1:demo')) return;
+    const phase = { id: 'old-phase', title: 'Việc trước', note: 'Nội dung ban đầu', start: '2026-11-03', end: '2026-11-08', goals: [{ text: 'Giữ mục tiêu cũ', done: true }] };
+    localStorage.setItem('super-day:workspace:v1:demo', JSON.stringify({ phases: [phase] }));
+  });
   await page.goto('./?view=phases');
-  await expect(page.getByRole('heading', { name: 'Chưa có giai đoạn' })).toBeVisible();
   await page.getByRole('button', { name: 'Thêm giai đoạn' }).tap();
-  await modal(page).getByLabel('Tên', { exact: true }).fill('Chuẩn bị ra mắt');
-  await modal(page).getByLabel('Mục tiêu (mỗi dòng một việc)').fill('Viết đề cương\nĐọc lại');
+  await modal(page).getByLabel('Tiêu đề', { exact: true }).fill('Chuẩn bị ra mắt');
+  await modal(page).getByLabel('Nội dung').fill('Viết đề cương và đọc lại.');
+  await expect(modal(page).locator('input[type=date]')).toHaveCount(0);
   await save(page);
-  const progress = page.getByRole('progressbar', { name: 'Tiến độ Chuẩn bị ra mắt' });
-  await expect(progress).toHaveAttribute('aria-valuenow', '0');
-  await page.getByRole('button', { name: 'Viết đề cương' }).tap();
-  await expect(progress).toHaveAttribute('aria-valuenow', '50');
-  await page.getByRole('button', { name: 'Chỉnh sửa' }).tap();
-  await modal(page).getByLabel('Mục tiêu (mỗi dòng một việc)').fill('Viết đề cương\nĐọc lại\nChốt thời gian');
+  const phases = page.locator('.roadmap h2');
+  await expect(phases).toHaveText(['Việc trước', 'Chuẩn bị ra mắt']);
+  await page.getByRole('button', { name: 'Đưa Chuẩn bị ra mắt lên', exact: true }).tap();
+  await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
+  await expect(page.locator('.roadmap-number')).toHaveText(['01', '02']);
+  await page.getByRole('button', { name: 'Chỉnh sửa Việc trước', exact: true }).tap();
+  await modal(page).getByLabel('Nội dung').fill('Nội dung sau khi sửa');
   await save(page);
   await page.reload();
-  await expect(progress).toHaveAttribute('aria-valuenow', '33');
-  await expect(page.getByRole('button', { name: 'Viết đề cương' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
+  const previous = await page.evaluate(() => JSON.parse(localStorage.getItem('super-day:workspace:v1:demo')).phases.find(item => item.id === 'old-phase'));
+  expect(previous).toMatchObject({ note: 'Nội dung sau khi sửa', start: '2026-11-03', goals: [{ text: 'Giữ mục tiêu cũ', done: true }], position: 2 });
+  await page.getByRole('button', { name: 'Xóa Chuẩn bị ra mắt', exact: true }).tap();
+  await modal(page).getByRole('button',{name:'Xóa',exact:true}).tap();
+  await expect(phases).toHaveText(['Việc trước']);
+  await expect(page.locator('.roadmap-number')).toHaveText(['01']);
 });
 
-test('Ideas can be added, searched and removed from a single list', async ({ page }) => {
+test('Ideas can be searched, completed, moved to trash and restored with their content', async ({ page }) => {
   await page.goto('./?view=ideas');
   await expect(page.getByRole('heading', { name: 'Chưa có ý tưởng' })).toBeVisible();
   await page.getByRole('button', { name: 'Thêm ý tưởng' }).tap();
@@ -140,11 +151,24 @@ test('Ideas can be added, searched and removed from a single list', async ({ pag
   await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('không trùng');
   await expect(page.getByRole('heading', { name: 'Không tìm thấy ý tưởng' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('bản nháp');
+  const menu = card.locator('summary');
+  const tabs = page.getByRole('group', { name: 'Trạng thái ý tưởng' });
+  await menu.tap();
+  await card.getByRole('button', { name: 'Đánh dấu hoàn thành' }).tap();
+  await expect(card).toHaveCount(0);
+  await tabs.getByRole('button', { name: 'Đã hoàn thành', exact: true }).tap();
+  await expect(card).toContainText('Thử điều mới');
+  await menu.tap();
+  await card.getByRole('button', { name: 'Chuyển vào Đã xóa' }).tap();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await tabs.getByRole('button', { name: 'Đã xóa', exact: true }).tap();
   await card.locator('.idea-link').tap();
-  await modal(page).getByRole('button', { name: 'Xóa', exact: true }).tap();
-  await expect(modal(page).getByRole('heading', { name: 'Xóa mục này?' })).toBeVisible();
-  await modal(page).getByRole('button', { name: 'Xóa', exact: true }).tap();
-  await expect(page.getByRole('heading', { name: 'Chưa có ý tưởng' })).toBeVisible();
+  await expect(modal(page)).toContainText('Làm bản nháp trong tuần.');
+  await modal(page).getByRole('button', { name: 'Khôi phục' }).tap();
+  await tabs.getByRole('button', { name: 'Ý tưởng', exact: true }).tap();
+  await expect(card).toHaveCount(1);
+  await expect(card).toContainText('Thử điều mới');
 });
 
 test('Editing a legacy idea preserves its content and metadata', async ({ page }) => {

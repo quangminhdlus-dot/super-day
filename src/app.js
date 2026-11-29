@@ -1,17 +1,21 @@
 import { DEFAULT_ZONE, localDate, shiftDate, dateLabel, weekDates, monthDates, stats, outstanding, blankData, demoData, applyMutation } from './lib/domain.js';
-import { configured, config, getClient, loadAccount, mutate, edge } from './lib/api.js';
+import { configured, config, getClient, loadAccount, mutate, edge, loadWorkspaceList, writeWorkspaceList } from './lib/api.js';
 import { FONT_OPTIONS, readAppearance, storeAppearance, applyAppearance, saveAccountAppearance } from './lib/appearance.js';
 import { signInPassword, changePassword, needsPasswordReauth, passwordErrorMessage } from './lib/auth.js';
 import { preparePush, detachPush, inspectPush, registerPush, observePush, pushStateLabel, describePushError } from './lib/push.js';
 import { installViewportGuard, pinIdeaEditor } from './lib/viewport.js';
 import { createReflectionRecorder, mergeReflection } from './lib/reflection-voice.js';
 import { createIdeaRecorder } from './lib/idea-voice.js';
+import { createRoadmapRecorder } from './lib/roadmap-voice.js';
+import { installRoadmapDrag } from './lib/roadmap-drag.js';
 import { createDailyOpening } from './lib/daily-opening.js';
 import { createWorkspace } from './lib/workspace.js';
 
 installViewportGuard(document);
 
 const paths = {
+  grip: '<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3"/>',
+  more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
   bulb: '<path d="M8 16c0-2-4-3.3-4-8a8 8 0 0 1 16 0c0 4.7-4 6-4 8m-7 4h6m-5 3h4m-5-7h6"/>',
   search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
@@ -56,12 +60,16 @@ const workspace = createWorkspace({
   owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
   accountData: () => state.data,
   render, icon, e, showDialog: openDialog, dialog, toast,
-  startIdeaVoice: async () => {
-    if (state.demo) return toast('Đăng nhập để ghi âm và lưu ý tưởng bằng giọng nói.');
-    try { await ideaRecorder.open(); }
-    catch (error) { toast(error.message || 'Chưa mở được micro.'); }
+  cloud: { load: loadWorkspaceList, write: writeWorkspaceList },
+  cloudChanged: kind => {
+    if (state.view !== kind || app.querySelector('[data-dragging]')) return;
+    if (document.activeElement?.matches('[data-workspace-search]')) workspace.refreshIdeaList();
+    else render();
   },
+  startIdeaVoice: () => openWorkspaceRecorder(ideaRecorder),
+  startRoadmapVoice: () => openWorkspaceRecorder(roadmapRecorder),
 });
+installRoadmapDrag(document, workspace.movePhase);
 const opening = createDailyOpening({
   background: app,
   getContext() {
@@ -148,6 +156,10 @@ function navigate(view, panel = 'overview') {
   updateLocation();
   render();
   window.scrollTo({ top: 0, behavior: 'instant' });
+  syncWorkspaceView();
+}
+function syncWorkspaceView() {
+  if (state.view === 'ideas' || state.view === 'phases') workspace.sync(state.view);
 }
 function queue(kind, payload, repaint = true) {
   mutationRevision++;
@@ -306,7 +318,7 @@ function settingsPage() {
   return `<div class="page-heading simple settings-heading"><div><h1>Cài đặt</h1></div></div><div class="settings-layout"><div class="main-column"><section class="panel settings-section account-section"><div class="section-title-icon"><span class="profile-emblem">${icon('person')}</span><h2 class="sr-only">Tài khoản</h2></div><div class="profile-fields"><div class="setting-row profile-email"><span>Email</span><strong>${state.demo ? 'Chưa đăng nhập' : e(state.user.email)}</strong></div><label class="setting-row profile-name" for="display-name"><span>Tên</span><input id="display-name" data-profile="display_name" maxlength="80" value="${e(state.data.profile.display_name)}" placeholder="Bạn muốn được gọi là gì?"></label></div><details class="account-options" ${document.querySelector('.account-options[open]') ? 'open' : ''}><summary>Tuỳ chọn tài khoản</summary><label class="setting-row" for="timezone"><span>Múi giờ</span><select id="timezone" data-profile="timezone">${[...new Set([DEFAULT_ZONE, state.data.profile.timezone, 'Asia/Bangkok', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'])].map(z => `<option ${z === state.data.profile.timezone ? 'selected' : ''} value="${z}">${z === DEFAULT_ZONE ? 'Việt Nam (GMT+7)' : z.replaceAll('_', ' ')}</option>`).join('')}</select></label></details>${state.demo ? '<button class="primary-button" data-action="login">Đăng nhập bằng email '+icon('arrow')+'</button>' : '<div class="password-settings"><button class="secondary-button" data-action="change-password">Thiết lập hoặc thay đổi mật khẩu</button></div>'}</section>
     <section class="panel settings-section appearance-section"><div class="section-title-icon">${icon('type')}<h2>Cỡ chữ</h2></div><div class="font-options" role="group" aria-label="Cỡ chữ">${FONT_OPTIONS.map(option => `<button id="font-size-${option.value}" class="font-option ${state.appearance.fontSize === option.value ? 'selected' : ''}" data-font-size="${option.value}" aria-pressed="${state.appearance.fontSize === option.value}"><span>${option.label}</span></button>`).join('')}</div></section>
     <section class="panel settings-section"><div class="section-title-icon">${icon('bell')}<h2>Thông báo hằng ngày</h2></div><p class="section-description">Giờ nhắc theo múi giờ tài khoản.</p>${reminders.map(r => `<div class="reminder-row"><span class="reminder-icon">${icon({ morning: 'sun', noon: 'leaf', evening: 'moon' }[r.kind])}</span><div><strong>${{ morning: 'Mục tiêu ngày mới', noon: 'Kiểm tra tiến độ', evening: 'Nhìn lại hôm nay' }[r.kind]}</strong></div><label class="sr-only" for="time-${r.kind}">Giờ ${r.kind === 'morning' ? 'sáng' : r.kind === 'noon' ? 'trưa' : 'tối'}</label><div class="reminder-time-control"><input type="time" id="time-${r.kind}" data-reminder-time="${r.kind}" value="${e(r.time.slice(0, 5))}" step="60" required><button id="time-done-${r.kind}" class="text-button time-done" data-reminder-done="${r.kind}" aria-label="Xong giờ ${r.kind === 'morning' ? 'Mục tiêu ngày mới' : r.kind === 'noon' ? 'Kiểm tra tiến độ' : 'Nhìn lại hôm nay'}" hidden>Xong</button></div><button class="toggle ${r.enabled ? 'on' : ''}" role="switch" aria-checked="${r.enabled}" aria-label="Bật tắt ${r.kind === 'morning' ? 'nhắc sáng' : r.kind === 'noon' ? 'nhắc trưa' : 'nhắc tối'}" data-reminder-toggle="${r.kind}"><span></span></button></div>`).join('')}<div class="notification-state"><span class="status-dot ${state.pushInfo?.ready ? '' : 'warning'}"></span>${e(pushLabel)}</div><div class="button-row"><button class="primary-button" data-action="enable-push" ${state.pushBusy || state.pushSending || (!state.demo && !config.oneSignalAppId) ? 'disabled' : ''}>${icon('bell')} ${state.pushBusy ? 'Đang đăng ký…' : !state.demo && !state.push ? 'Kết nối lại thông báo' : 'Cho phép thông báo'}</button><button class="secondary-button" data-action="test-push" ${state.demo || !state.pushInfo?.ready || state.pushBusy || state.pushSending ? 'disabled' : ''}>${state.pushSending ? 'Đang gửi…' : 'Gửi thông báo thử'}</button></div>${state.demo ? '' : pushDiagnostics()}<p class="field-hint">Thông báo thử chỉ xác nhận gửi khi hệ thống chấp nhận. Hãy kiểm tra thông báo trên iPhone của bạn.</p></section>
-    <section class="panel settings-section"><div class="section-title-icon">${icon('cloud')}<h2>Sao lưu &amp; đồng bộ</h2></div><p class="section-description">Việc hằng ngày và nhật ký dùng đồng bộ theo tài khoản. Lịch trình, giai đoạn và ý tưởng được lưu trên thiết bị này và có trong tệp xuất dữ liệu.</p></section><section class="panel settings-section"><div class="section-title-icon">${icon('download')}<h2>Dữ liệu cá nhân</h2></div><p class="section-description">Xuất công việc, lịch sử chuyển ngày, ghi chép và cài đặt dưới dạng JSON.</p><div class="button-row"><button class="secondary-button" data-action="export">${icon('download')} Xuất dữ liệu cá nhân</button>${!state.demo ? '<button class="text-button logout-button" data-action="logout">'+icon('logout')+' Đăng xuất</button>' : '<button class="text-button" data-action="reset-demo">Đặt lại bản trải nghiệm</button>'}</div></section><section class="panel settings-section"><div class="section-title-icon">${icon('leaf')}<h2>Giới thiệu &amp; hỗ trợ</h2></div><p class="section-description">Super Day giúp anh dành thời gian cho những điều quan trọng.</p><a class="text-button" href="https://github.com/quangminhdlus-dot/super-day/issues" target="_blank" rel="noopener">Gửi góp ý ${icon('arrow')}</a></section></div>
+    <section class="panel settings-section"><div class="section-title-icon">${icon('cloud')}<h2>Sao lưu &amp; đồng bộ</h2></div><p class="section-description">Việc hằng ngày, nhật ký, ý tưởng và lộ trình được đồng bộ theo tài khoản. Lịch trình lưu trên thiết bị này. Tất cả đều có trong tệp xuất dữ liệu.</p></section><section class="panel settings-section"><div class="section-title-icon">${icon('download')}<h2>Dữ liệu cá nhân</h2></div><p class="section-description">Xuất công việc, lịch sử chuyển ngày, ghi chép và cài đặt dưới dạng JSON.</p><div class="button-row"><button class="secondary-button" data-action="export">${icon('download')} Xuất dữ liệu cá nhân</button>${!state.demo ? '<button class="text-button logout-button" data-action="logout">'+icon('logout')+' Đăng xuất</button>' : '<button class="text-button" data-action="reset-demo">Đặt lại bản trải nghiệm</button>'}</div></section><section class="panel settings-section"><div class="section-title-icon">${icon('leaf')}<h2>Giới thiệu &amp; hỗ trợ</h2></div><p class="section-description">Super Day giúp anh dành thời gian cho những điều quan trọng.</p><a class="text-button" href="https://github.com/quangminhdlus-dot/super-day/issues" target="_blank" rel="noopener">Gửi góp ý ${icon('arrow')}</a></section></div>
     </div>`;
 }
 function resizeTaskFields() {
@@ -494,11 +506,24 @@ async function authorizeVoice() {
   return data.session.access_token;
 }
 
+async function openWorkspaceRecorder(recorder) {
+  if (state.demo) return toast('Đăng nhập để ghi âm và lưu nội dung bằng giọng nói.');
+  try { await recorder.open(); }
+  catch (error) { toast(error.message || 'Chưa mở được micro.'); }
+}
+
 const ideaRecorder = createIdeaRecorder({
   baseUrl: voiceBaseUrl,
   authorize: authorizeVoice,
   capture: workspace.captureVoiceIdea,
   save: workspace.saveVoiceIdea,
+});
+
+const roadmapRecorder = createRoadmapRecorder({
+  baseUrl: voiceBaseUrl,
+  authorize: authorizeVoice,
+  capture: workspace.captureVoiceIdea,
+  save: workspace.saveRoadmap,
 });
 
 const reflectionRecorder = createReflectionRecorder({
@@ -747,10 +772,12 @@ document.addEventListener('submit', async event => {
 async function enterAccount(user) {
   if (state.user?.id === user.id) return;
   ideaRecorder.close({ discard: true });
+  roadmapRecorder.close({ discard: true });
   stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
   workspace.reset();
   state.user = user; receiveAppearance(user); state.demo = false; state.syncError = ''; state.push = null; state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false; state.pushStatus = 'Đang chuẩn bị kết nối…';
   const cached = read(storageKey(), null); state.data = cached?.data || blankData(); state.outbox = cached?.outbox || []; state.loading = !cached; render();
+  workspace.sync('ideas'); workspace.sync('phases');
   await refresh(); state.loading = false; state.booting = false; render(); opening.show(); syncAppearance();
   if (config.oneSignalAppId) {
     try { await connectPush(user.id); if (state.user?.id !== user.id) return; state.pushStatus = pushStateLabel(state.pushInfo); }
@@ -779,6 +806,7 @@ async function boot() {
         }, 0);
         else if (event === 'SIGNED_OUT') {
           ideaRecorder.close({ discard: true });
+          roadmapRecorder.close({ discard: true });
           stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
           state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false;
           dialog.close();
@@ -794,20 +822,20 @@ async function boot() {
   opening.show();
   setInterval(() => { if (!state.loading && !state.booting && !state.authError) workspace.tick(); }, 6000);
 }
-window.addEventListener('online', async () => { if (!state.syncError.includes('CONFLICT')) state.syncError = ''; await flush(); await refresh(); syncAppearance(); render(); });
-window.addEventListener('focus', () => refresh());
+window.addEventListener('online', async () => { workspace.sync('ideas'); workspace.sync('phases'); if (!state.syncError.includes('CONFLICT')) state.syncError = ''; await flush(); await refresh(); syncAppearance(); render(); });
+window.addEventListener('focus', () => { syncWorkspaceView(); refresh(); });
 window.addEventListener('resize', () => requestAnimationFrame(resizeTaskFields));
 window.addEventListener('pagehide', () => { saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); }
-  else { opening.reconcile(); opening.show(); if (!state.loading && !state.booting) workspace.tick(); refresh(); }
+  else { opening.reconcile(); opening.show(); if (!state.loading && !state.booting) workspace.tick(); syncWorkspaceView(); refresh(); }
 });
 window.addEventListener('pageshow', event => { if (event.persisted) { opening.reconcile(); opening.show(); } });
 window.addEventListener('storage', opening.onStorage);
 window.addEventListener('storage', workspace.onStorage);
 setInterval(() => {
   if (today() !== lastDate) { flushAllText(); state.selectedDate = null; lastDate = today(); render(); }
-  if (document.visibilityState === 'visible') refresh();
+  if (document.visibilityState === 'visible') { syncWorkspaceView(); refresh(); }
 }, 60000);
 let lastDate = today();
 boot();

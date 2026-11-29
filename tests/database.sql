@@ -107,10 +107,33 @@ do $$ begin
   if (select count(*) from public.reminder_settings where user_id='22222222-2222-4222-8222-222222222222' and enabled and ((kind='morning' and time='06:00'::time) or (kind='noon' and time='13:00'::time) or (kind='evening' and time='20:30'::time))) <> 3 then raise exception 'Other account schedules changed'; end if;
 end $$;
 reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare first_revision uuid; next_revision uuid; begin
+  first_revision := public.write_workspace_list(auth.uid(), 'ideas', null, '[{"id":"one","title":"Ý tưởng giữ nguyên","note":"Nội dung gốc"}]');
+  next_revision := public.write_workspace_list(auth.uid(), 'ideas', first_revision, '[{"id":"one","title":"Ý tưởng giữ nguyên","note":"Nội dung gốc","status":"deleted"}]');
+  if next_revision = first_revision or (select items->0->>'note' from public.workspace_lists where collection='ideas') <> 'Nội dung gốc' then
+    raise exception 'Soft deletion lost the idea or did not advance revision';
+  end if;
+  begin perform public.write_workspace_list(auth.uid(), 'ideas', first_revision, '[]'); raise exception 'Stale workspace write accepted'; exception when serialization_failure then null; end;
+  perform public.write_workspace_list(auth.uid(), 'phases', null, '[{"id":"p2","position":1},{"id":"p1","position":2}]');
+  if (select items->0->>'id' from public.workspace_lists where collection='phases') <> 'p2' then raise exception 'Roadmap order was changed'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $$ begin
+  if exists(select 1 from public.workspace_lists) then raise exception 'Workspace lists visible across accounts'; end if;
+  begin perform public.write_workspace_list('11111111-1111-4111-8111-111111111111', 'phases', null, '[]'); raise exception 'Workspace write accepted a foreign owner'; exception when insufficient_privilege then null; end;
+  begin insert into public.workspace_lists(user_id,collection,items) values ('11111111-1111-4111-8111-111111111111','phases','[]'); raise exception 'Workspace direct insert accepted a foreign owner'; exception when insufficient_privilege then null; end;
+  update public.workspace_lists set items='[]' where collection='ideas';
+  if found then raise exception 'Workspace update crossed accounts'; end if;
+end $$;
+reset role;
 set local role anon;
 do $$ begin
   begin perform public.mutate(gen_random_uuid(),'profile','{}'); raise exception 'Anonymous RPC accepted'; exception when insufficient_privilege then null; end;
   begin perform public.delete_unfinished_task(gen_random_uuid(), gen_random_uuid()); raise exception 'Anonymous deletion accepted'; exception when insufficient_privilege then null; end;
   begin perform * from public.tasks; raise exception 'Anonymous read accepted'; exception when insufficient_privilege then null; end;
+  begin perform * from public.workspace_lists; raise exception 'Anonymous workspace read accepted'; exception when insufficient_privilege then null; end;
+  begin perform public.write_workspace_list(gen_random_uuid(), 'ideas', null, '[]'); raise exception 'Anonymous workspace write accepted'; exception when insufficient_privilege then null; end;
 end $$;
 rollback;

@@ -116,13 +116,55 @@ test('Voice cancellation sends nothing and leaves the mobile navigation in place
   expect(requests).toBe(0);
 });
 
+test('Roadmap voice appends multiple stages, then one more, and replacement only after review', async ({ page }) => {
+  await enableRecorder(page);
+  const original = 'Đầu tiên nghiên cứu thị trường. Sau đó xây dựng sản phẩm.';
+  const phases = [{ title: 'Nghiên cứu thị trường', note: 'Đầu tiên nghiên cứu thị trường.' },
+    { title: 'Xây dựng sản phẩm', note: 'Sau đó xây dựng sản phẩm.' }];
+  let call = 0;
+  await page.route('https://voice-test.example/api/voice/**', async route => {
+    const request = route.request();
+    if (request.url().endsWith('/transcribe')) return route.fulfill({ json: { original } });
+    expect(new URL(request.url()).pathname).toBe('/api/voice/title');
+    expect(request.postDataJSON()).toEqual({ original, purpose: 'roadmap' });
+    call++;
+    return route.fulfill({ json: call === 1 ? { purpose: 'roadmap', status: 'ready', intent: 'append', phases } :
+      call === 2 ? { purpose: 'roadmap', status: 'ready', intent: 'append', phases: [{ title: 'Mở rộng', note: 'Nội dung mở rộng' }] } :
+      { purpose: 'roadmap', status: 'review', intent: 'replace', phases: [] } });
+  });
+  await page.goto('./?view=phases');
+  await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  const roadmap = page.getByRole('dialog', { name: 'Ghi âm lộ trình' });
+  const record = async () => {
+    await page.getByRole('button', { name: 'Ghi âm lộ trình' }).click();
+    await expect(roadmap).toHaveAttribute('data-phase', 'recording');
+    await roadmap.getByRole('button', { name: 'Gửi bản ghi' }).click();
+  };
+  await record();
+  await expect(page.locator('.roadmap h2')).toHaveText(phases.map(phase => phase.title));
+  await record();
+  await expect(page.locator('.roadmap h2')).toHaveText([...phases.map(phase => phase.title), 'Mở rộng']);
+  await record();
+  await expect(roadmap.getByRole('heading', { name: 'Xem lại lộ trình' })).toBeVisible();
+  await expect(roadmap.getByLabel('Nội dung')).toHaveValue(original);
+  await expect(page.locator('.roadmap h2')).toHaveCount(3);
+  await expect(roadmap.getByRole('button', { name: 'Thêm vào cuối lộ trình' })).toBeVisible();
+  await roadmap.getByLabel('Tiêu đề').fill('Lộ trình đã xem lại');
+  await roadmap.getByRole('checkbox', { name: 'Xác nhận thay thế toàn bộ lộ trình hiện tại' }).check();
+  await roadmap.getByRole('button', { name: 'Thay thế lộ trình' }).click();
+  await expect(page.locator('.roadmap h2')).toHaveText(['Lộ trình đã xem lại']);
+  await expect(page.locator('.roadmap .workspace-description')).toHaveText(original);
+});
+
 test('Manual editor restores the scroll position and navigation after keyboard, close and save', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addInitScript(() => {
     const ideas = Array.from({ length: 30 }, (_, i) => ({ id: 'old-' + i, title: 'Bản ghi ' + i, note: 'Nội dung đã lưu.' }));
     if (!localStorage.getItem('super-day:workspace:v1:demo')) localStorage.setItem('super-day:workspace:v1:demo', JSON.stringify({ ideas }));
-    const viewport = window.visualViewport, normal = viewport.height;
+    const viewport = window.visualViewport;
+    let normal;
     window.useFakeKeyboard = open => {
+      normal ??= viewport.height;
       Object.defineProperty(viewport, 'height', { configurable: true, value: normal - (open ? 300 : 0) });
       viewport.dispatchEvent(new Event('resize'));
     };
@@ -136,7 +178,7 @@ test('Manual editor restores the scroll position and navigation after keyboard, 
   await add.click();
   await dialog.getByRole('button', { name: 'Đóng' }).click();
   await expect(dialog).toBeHidden();
-  expect(await nav.boundingBox()).toEqual(bounds);
+  await expect.poll(() => nav.boundingBox()).toEqual(bounds);
 
   const existing = page.getByRole('button', { name: /^Bản ghi 12\b/ });
   await expect.poll(() => page.locator('html.idea-editor-open').count()).toBe(0);
@@ -150,7 +192,7 @@ test('Manual editor restores the scroll position and navigation after keyboard, 
   await dialog.getByRole('button', { name: 'Đóng' }).click();
   await page.evaluate(() => window.useFakeKeyboard(false));
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll);
-  expect(await nav.boundingBox()).toEqual(bounds);
+  await expect.poll(() => nav.boundingBox()).toEqual(bounds);
 
   await existing.click();
   await dialog.getByLabel('Nội dung', { exact: true }).fill('Nội dung sau khi sửa.');
@@ -158,5 +200,5 @@ test('Manual editor restores the scroll position and navigation after keyboard, 
   await expect(dialog).toBeHidden();
   await expect(existing).toContainText('Nội dung sau khi sửa.');
   await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll);
-  expect(await nav.boundingBox()).toEqual(bounds);
+  await expect.poll(() => nav.boundingBox()).toEqual(bounds);
 });
