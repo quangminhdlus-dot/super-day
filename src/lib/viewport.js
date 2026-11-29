@@ -26,6 +26,7 @@ export function installViewportGuard(document) {
       root.style.removeProperty('--nav-viewport-bottom');
       return;
     }
+    if (viewport.height <= 0 || viewport.width <= 0 || root.clientHeight <= 0) return;
     const editor = isEditor(document.activeElement);
     if (Math.abs(width - viewport.width) > 30 && viewport.scale === 1) {
       width = viewport.width;

@@ -108,8 +108,9 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   }
 
   function syncNotice(kind) {
-    return store.syncError(kind) ? `<div class="workspace-sync" role="status">Chưa đồng bộ được danh sách. Các thay đổi vẫn ở thiết bị.
-      ${action('sync-workspace', 'Thử lại', `data-value="${kind}"`, 'text-button')}</div>` : '';
+    if (store.syncError(kind)) return `<div class="workspace-sync" role="status">Chưa đồng bộ được danh sách. Các thay đổi vẫn ở thiết bị.
+      ${action('sync-workspace', 'Thử lại', `data-value="${kind}"`, 'text-button')}</div>`;
+    return store.hasPending(kind) ? `<div class="workspace-sync" role="status">${navigator.onLine ? 'Đang đồng bộ danh sách…' : 'Thay đổi đang chờ kết nối để đồng bộ.'}</div>` : '';
   }
 
   function renderIdeaList() {

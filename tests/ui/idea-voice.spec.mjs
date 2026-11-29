@@ -160,8 +160,10 @@ test('Manual editor restores the scroll position and navigation after keyboard, 
   await page.addInitScript(() => {
     const ideas = Array.from({ length: 30 }, (_, i) => ({ id: 'old-' + i, title: 'Bản ghi ' + i, note: 'Nội dung đã lưu.' }));
     if (!localStorage.getItem('super-day:workspace:v1:demo')) localStorage.setItem('super-day:workspace:v1:demo', JSON.stringify({ ideas }));
-    const viewport = window.visualViewport, normal = viewport.height;
+    const viewport = window.visualViewport;
+    let normal;
     window.useFakeKeyboard = open => {
+      normal ??= viewport.height;
       Object.defineProperty(viewport, 'height', { configurable: true, value: normal - (open ? 300 : 0) });
       viewport.dispatchEvent(new Event('resize'));
     };

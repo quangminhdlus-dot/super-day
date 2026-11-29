@@ -124,7 +124,7 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
       current[kind] = next;
       localStorage.setItem(key, JSON.stringify(current));
       const errorCleared = errors.delete(key + kind);
-      if (listChanged || errorCleared) changed(kind);
+      if (listChanged || errorCleared || synced.length) changed(kind);
       if (!current.sync[kind].length) return;
     }
     if (storageKey() === key) throw Error('Danh sách vẫn có thay đổi chờ đồng bộ.');
@@ -142,5 +142,6 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
     pending.set(id, job);
     return job;
   }
-  return { snapshot, update, sync, storageKey, syncError: kind => errors.has(storageKey() + kind) };
+  return { snapshot, update, sync, storageKey, syncError: kind => errors.has(storageKey() + kind),
+    hasPending: kind => Boolean(read(storageKey()).sync?.[kind]?.length) };
 }
