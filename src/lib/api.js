@@ -23,7 +23,10 @@ export async function loadAccount() {
   return { profile: profiles[0] || blankData().profile, days, tasks, reminders };
 }
 export async function mutate(op) {
-  const db = await getClient(); const { data, error } = await db.rpc('mutate', { p_mutation_id: op.id, p_kind: op.kind, p_payload: op.payload });
+  const db = await getClient();
+  const { data, error } = op.kind === 'delete-task'
+    ? await db.rpc('delete_unfinished_task', { p_mutation_id: op.id, p_task_id: op.payload.id })
+    : await db.rpc('mutate', { p_mutation_id: op.id, p_kind: op.kind, p_payload: op.payload });
   if (error) throw error; return data;
 }
 export async function edge(action) {

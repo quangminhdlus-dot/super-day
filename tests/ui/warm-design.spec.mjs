@@ -88,7 +88,12 @@ test('Journey shows totals calculated from saved task and note history', async (
   const overview = page.locator('.journey-overview');
   await expect(overview.getByRole('img')).toHaveAttribute('aria-label', 'Tỷ lệ hoàn thành: 67%');
   await expect(overview.locator('dd')).toHaveText(['3', '2', '1']);
-  await expect(page.locator('.journal-list')).toContainText('Ghi chú thật trong dữ liệu thử.');
+  const journal = page.locator('.journal-list');
+  await expect(journal.getByText('Ghi chú thật trong dữ liệu thử.')).toBeHidden();
+  await journal.locator('summary').click();
+  await expect(journal.getByText('Ghi chú thật trong dữ liệu thử.')).toBeVisible();
+  await journal.locator('summary').click();
+  await expect(journal.getByText('Ghi chú thật trong dữ liệu thử.')).toBeHidden();
   await page.getByRole('button', { name: 'Theo tháng' }).click();
   await expect(page.locator('.calendar-day')).toHaveCount(30);
   await page.locator('.calendar-day.is-today').click();

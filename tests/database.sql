@@ -29,6 +29,7 @@ do $$ begin
 end $$;
 do $$ begin
   begin perform public.mutate(gen_random_uuid(), 'carry', jsonb_build_object('id', current_setting('test.private_task'), 'target','2026-11-02')); raise exception 'Cross-account carry accepted'; exception when raise_exception then if sqlerrm = 'Cross-account carry accepted' then raise; end if; end;
+  perform public.delete_unfinished_task(gen_random_uuid(), current_setting('test.private_task')::uuid);
 end $$;
 -- Unverified accounts cannot mutate even with the authenticated database role.
 select set_config('request.jwt.claim.sub', '33333333-3333-4333-8333-333333333333', true);
@@ -47,6 +48,20 @@ do $$ declare first_id uuid; next_id uuid; result jsonb; begin
   begin perform public.mutate(gen_random_uuid(), 'carry', jsonb_build_object('id',first_id,'target','2026-11-04')); raise exception 'Duplicate carry accepted'; exception when raise_exception then if sqlerrm = 'Duplicate carry accepted' then raise; end if; end;
   perform public.mutate(gen_random_uuid(), 'task', '{"date":"2026-11-03","slot":1,"patch":{"completed":true}}');
   begin perform public.mutate(gen_random_uuid(), 'carry', jsonb_build_object('id',result->>'id','target','2026-11-04')); raise exception 'Completed task carried'; exception when raise_exception then if sqlerrm = 'Completed task carried' then raise; end if; end;
+end $$;
+do $$ declare source_id uuid; carried_id uuid; replacement_id uuid; request_id uuid := gen_random_uuid(); begin
+  select id into source_id from public.tasks where slot=2 and date='2026-11-01';
+  carried_id := (public.mutate(gen_random_uuid(), 'carry', jsonb_build_object('id', source_id, 'target', '2026-11-02'))->>'id')::uuid;
+  begin perform public.delete_unfinished_task(gen_random_uuid(), source_id); raise exception 'History deletion accepted'; exception when serialization_failure then null; end;
+  perform public.delete_unfinished_task(request_id, carried_id);
+  if exists (select 1 from public.tasks where id = carried_id) then raise exception 'Selected carry was not deleted'; end if;
+  if not exists (select 1 from public.tasks where id = source_id and title = 'Việc thứ hai' and carry_canceled and not completed) then raise exception 'Source history was changed or reactivated'; end if;
+  if not exists (select 1 from public.tasks where date = '2026-11-01' and slot = 3 and title = 'Việc thứ ba') then raise exception 'Unrelated task was changed'; end if;
+  replacement_id := (public.mutate(gen_random_uuid(), 'task', '{"date":"2026-11-02","slot":2,"patch":{"title":"Việc thứ hai"}}')->>'id')::uuid;
+  perform public.delete_unfinished_task(request_id, carried_id);
+  perform public.delete_unfinished_task(gen_random_uuid(), carried_id);
+  if not exists (select 1 from public.tasks where id = replacement_id) then raise exception 'Replay deleted a new task with same title and slot'; end if;
+  begin perform public.mutate(gen_random_uuid(), 'carry', jsonb_build_object('id', source_id, 'target', '2026-11-04')); raise exception 'Canceled history could be carried'; exception when raise_exception then if sqlerrm = 'Canceled history could be carried' then raise; end if; end;
 end $$;
 -- The test account without a verified email must not receive scheduled notifications.
 reset role;
@@ -95,6 +110,7 @@ reset role;
 set local role anon;
 do $$ begin
   begin perform public.mutate(gen_random_uuid(),'profile','{}'); raise exception 'Anonymous RPC accepted'; exception when insufficient_privilege then null; end;
+  begin perform public.delete_unfinished_task(gen_random_uuid(), gen_random_uuid()); raise exception 'Anonymous deletion accepted'; exception when insufficient_privilege then null; end;
   begin perform * from public.tasks; raise exception 'Anonymous read accepted'; exception when insufficient_privilege then null; end;
 end $$;
 rollback;

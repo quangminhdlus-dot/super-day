@@ -1,6 +1,6 @@
 // Reflection-only voice capture. The recording stays in memory, never in localStorage.
-const MAX_MS = 10 * 60 * 1000;
-const MAX_BYTES = 8 * 1024 * 1024;
+export const MAX_MS = 10 * 60 * 1000;
+export const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_CHARS = 20000;
 
 export function mergeReflection(original, spoken, cursor = original.length) {
@@ -45,7 +45,7 @@ const symbols = {
   cloud: svg('<path d="M4 17a4 4 0 0 1 1-7.7A7 7 0 0 1 19 10a4 4 0 0 1 1 7M12 10v9m-3-3 3 3 3-3"/>'),
 };
 
-function supportedType() {
+export function supportedType() {
   if (!window.MediaRecorder) return null;
   for (const type of ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]) {
     if (MediaRecorder.isTypeSupported?.(type)) return type;
@@ -53,7 +53,7 @@ function supportedType() {
   return "";
 }
 
-async function postVoice(base, token, operation, input, signal) {
+export async function postVoice(base, token, operation, input, signal) {
   const controller = new AbortController();
   const stop = () => controller.abort();
   signal.addEventListener("abort", stop, { once: true });

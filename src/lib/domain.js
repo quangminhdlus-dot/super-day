@@ -8,7 +8,7 @@ export function dateLabel(date, options = {}) { return new Intl.DateTimeFormat('
 export function weekDates(date) { const day = new Date(date + 'T12:00:00Z').getUTCDay(); const start = shiftDate(date, -(day === 0 ? 6 : day - 1)); return Array.from({ length: 7 }, (_, i) => shiftDate(start, i)); }
 export function monthDates(date) { const first = date.slice(0, 7) + '-01'; const days = new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7), 0)).getUTCDate(); return Array.from({ length: days }, (_, i) => shiftDate(first, i)); }
 export function stats(tasks) { const done = tasks.filter(t => t.completed).length; return { total: tasks.length, done, remaining: tasks.length - done, rate: tasks.length ? Math.round(done / tasks.length * 100) : 0 }; }
-export function outstanding(tasks) { const parents = new Set(tasks.map(t => t.previous_task_id).filter(Boolean)); return tasks.filter(t => !t.completed && !parents.has(t.id)); }
+export function outstanding(tasks) { const parents = new Set(tasks.map(t => t.previous_task_id).filter(Boolean)); return tasks.filter(t => !t.completed && !t.carry_canceled && !parents.has(t.id)); }
 export function blankData() { return { profile: { display_name: '', timezone: DEFAULT_ZONE }, days: [], tasks: [], reminders: [{ kind: 'morning', time: '06:00', enabled: true }, { kind: 'noon', time: '13:00', enabled: true }, { kind: 'evening', time: '20:30', enabled: true }] }; }
 export function demoData(today = localDate()) {
   const data = blankData(); data.profile.display_name = 'bạn';
@@ -33,6 +33,11 @@ export function applyMutation(data, op) {
     if (!t) { t = { id: p.id, date: p.date, slot: p.slot, title: '', completed: false, carry_count: 0, reason: '', previous_task_id: null }; data.tasks.push(t); }
     Object.assign(t, p.patch);
     if (!t.title.trim()) data.tasks = data.tasks.filter(x => x !== t);
+  } else if (op.kind === 'delete-task') {
+    const task = data.tasks.find(item => item.id === p.id);
+    const previous = task?.previous_task_id && data.tasks.find(item => item.id === task.previous_task_id);
+    if (previous) previous.carry_canceled = true;
+    data.tasks = data.tasks.filter(task => task.id !== p.id);
   } else if (op.kind === 'day') {
     let d = data.days.find(x => x.date === p.date); if (!d) { d = { date: p.date, reflection: '', closed_at: null }; data.days.push(d); } Object.assign(d, p.patch);
   } else if (op.kind === 'profile') Object.assign(data.profile, p.patch);
