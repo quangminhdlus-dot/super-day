@@ -1,6 +1,5 @@
 import { dateLabel, localDate, monthDates, shiftDate } from './domain.js';
 import { vietnameseLunar } from './vn-lunar.js';
-import { bindIdeaVoice } from './idea-voice.js';
 
 const COLLECTIONS = ['events', 'phases', 'ideas'];
 const KINDS = { event: 'Sự kiện', deadline: 'Hạn chót', note: 'Ghi chú' };
@@ -16,12 +15,10 @@ function validDate(date) {
   return Number.isFinite(+value) && value.toISOString().slice(0, 10) === date;
 }
 
-export function createWorkspace({ owner, accountData, render, icon, e, showDialog, dialog, toast, voiceFallback }) {
+export function createWorkspace({ owner, accountData, render, icon, e, showDialog, dialog, toast, startIdeaVoice }) {
   let calendarDate = localDate();
   let search = '';
   let dialogOwner;
-  let voice;
-  let voiceDraft;
   const key = () => 'super-day:workspace:v1:' + owner();
   const isCurrent = () => dialogOwner === key();
 
@@ -42,28 +39,17 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   }
 
   function reset() {
-    voice?.dispose();
-    voice = voiceDraft = undefined;
     calendarDate = localDate();
     search = '';
     if (dialog.open && dialogOwner) dialog.close();
     dialogOwner = undefined;
   }
 
-  function open(title, content) {
-    voice?.dispose();
-    voice = undefined;
+  function open(title, content, options) {
     dialogOwner = key();
     if (dialog.open) dialog.close();
-    showDialog(title, content);
+    showDialog(title, content, options);
   }
-
-  dialog.addEventListener('close', () => {
-    if (!dialog.open) {
-      voice?.dispose();
-      voice = undefined;
-    }
-  });
 
   function action(name, label, extras = '', type = 'secondary-button') {
     return `<button type="button" class="${type}" data-workspace-action="${name}" ${extras}>${label}</button>`;
@@ -140,15 +126,14 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       ${action('voice-idea', icon('mic'), 'aria-label="Nhập ý tưởng bằng giọng nói" title="Nhập ý tưởng bằng giọng nói"', 'primary-button idea-voice-launch')}`;
   }
 
-  function edit(collection, id, withVoice = false) {
+  function edit(collection, id) {
     const item = snapshot()[collection].find(entry => entry.id === id);
     const isIdea = collection === 'ideas';
-    const draft = item || (isIdea ? voiceDraft : null);
     const title = { events: 'lịch trình', phases: 'giai đoạn', ideas: 'ý tưởng' }[collection];
     const select = (id, label, choices, value) => `<label for="${id}">${label}</label><select name="${id}" id="${id}">${choices.map(([key, name]) => `<option value="${e(key)}" ${key === value ? 'selected' : ''}>${e(name)}</option>`).join('')}</select>`;
     const input = (name, label, value, type = 'text', attrs = '') => `<label for="workspace-${name}">${label}</label><input name="${name}" id="workspace-${name}" type="${type}" value="${e(value)}" ${attrs}>`;
     const textarea = (name, label, value, attrs) => `<label for="workspace-${name}">${label}</label><textarea name="${name}" id="workspace-${name}" ${attrs}>\n${e(value)}</textarea>`;
-    let fields = input('title', isIdea ? 'Tiêu đề' : 'Tên', draft?.title, 'text', 'required maxlength="120"');
+    let fields = input('title', isIdea ? 'Tiêu đề' : 'Tên', item?.title, 'text', 'required maxlength="120"');
     if (collection === 'events') {
       fields += select('kind', 'Loại', Object.entries(KINDS), item?.kind);
       fields += input('date', 'Ngày', item?.date || calendarDate, 'date', 'required');
@@ -160,29 +145,16 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       fields += input('start', 'Bắt đầu', start, 'date', 'required') + input('end', 'Kết thúc', item?.end || shiftDate(start, 6), 'date', 'required');
       fields += textarea('goals', 'Mục tiêu (mỗi dòng một việc)', item?.goals.map(goal => goal.text).join('\n'), 'maxlength="1500" rows="3"');
     }
-    fields += textarea('note', collection === 'phases' ? 'Mô tả' : 'Nội dung', draft?.note,
+    fields += textarea('note', collection === 'phases' ? 'Mô tả' : 'Nội dung', item?.note,
       isIdea ? 'rows="5"' : 'maxlength="5000" rows="3"');
-    const voiceControls = withVoice ? `<div class="idea-voice-controls"><p data-idea-voice-status role="status">Sẵn sàng.</p><div class="button-row">
-      <button type="button" class="secondary-button" data-idea-mic="start" autofocus>${icon('mic')} Bắt đầu nói</button>
-      <button type="button" class="secondary-button" data-idea-mic="fallback" hidden>Ghi âm qua dịch vụ</button>
-      <button type="button" class="secondary-button" data-idea-mic="stop" hidden>Dừng</button>
-      <button type="button" class="text-button" data-idea-mic="cancel" hidden>Hủy ghi</button>
-    </div></div>` : '';
-    open(withVoice ? 'Ý tưởng bằng giọng nói' : (item ? 'Sửa ' : 'Thêm ') + title, `<form data-workspace-form="${collection}" data-id="${e(item?.id)}">${voiceControls}${fields}
+    open((item ? 'Sửa ' : 'Thêm ') + title, `<form data-workspace-form="${collection}" data-id="${e(item?.id)}">${fields}
       <p class="workspace-form-status" role="alert"></p><div class="button-row">
       <button class="primary-button" type="submit">${isIdea ? 'Lưu ý tưởng' : 'Lưu'}</button>
-      ${item ? action('confirm-delete', 'Xóa', 'data-id="' + e(item.id) + '" data-value="' + collection + '"', 'text-button') : ''}</div></form>`);
-    if (withVoice) {
-      const form = dialog.querySelector('[data-workspace-form="ideas"]');
-      voice = bindIdeaVoice(form, voiceFallback(), draft => {
-        if (isCurrent()) voiceDraft = draft;
-      });
-      voice.start();
-    }
+      ${item ? action('confirm-delete', 'Xóa', 'data-id="' + e(item.id) + '" data-value="' + collection + '"', 'text-button') : ''}</div></form>`, { ideaEditor: isIdea });
   }
 
   function submit(form) {
-    if (!isCurrent() || !dialog.open || !dialog.contains(form) || voice?.active()) return;
+    if (!isCurrent() || !dialog.open || !dialog.contains(form)) return;
     const collection = form.dataset.workspaceForm;
     if (!COLLECTIONS.includes(collection)) return;
     const current = snapshot()[collection].find(item => item.id === form.dataset.id);
@@ -212,10 +184,6 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       item = { ...current, ...item };
     }
     if (!update(collection, list => current ? list.map(entry => entry.id === item.id ? item : entry) : [item, ...list])) return error('Chưa lưu được. Nội dung vẫn ở đây.');
-    if (collection === 'ideas' && !current) {
-      voice?.dispose();
-      voice = voiceDraft = undefined;
-    }
     dialog.close();
   }
 
@@ -242,7 +210,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   }
 
   function tick() {
-    if (document.hidden || dialog.open || document.querySelector('.daily-opening[open], #reflection-voice-dialog[open]')) return;
+    if (document.hidden || dialog.open || document.querySelector('.daily-opening[open], .voice-recorder-dialog[open]')) return;
     const ready = reminders().find(entry => dueTime(entry) <= Date.now() && entry.alertedAt !== dueTime(entry));
     if (!ready) return;
     if (update('events', list => list.map(entry => entry.id === ready.id ? { ...entry, alertedAt: dueTime(entry) } : entry))) showReminder(ready.id);
@@ -262,7 +230,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     if (name === 'edit-event') return edit('events', id);
     if (name === 'edit-phase') return edit('phases', id);
     if (name === 'edit-idea') return edit('ideas', id);
-    if (name === 'voice-idea') return edit('ideas', undefined, true);
+    if (name === 'voice-idea') return startIdeaVoice();
     if (name === 'toggle-goal') return update('phases', list => list.map(item => item.id === id ?
       { ...item, goals: item.goals.map((goal, i) => i === +value ? { ...goal, done: !goal.done } : goal) } : item));
     if (name === 'reminder-inbox') return showReminders();
@@ -286,7 +254,21 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     }
   }
 
-  return { renderCalendar, renderPhases, renderIdeas, handle, submit, snapshot, tick, reset,
+  function saveVoiceIdea(capture, idea) {
+    if (capture.owner !== key()) throw Error('Tài khoản đã thay đổi. Ý tưởng chưa được lưu.');
+    const { id } = capture;
+    if (snapshot().ideas.some(entry => entry.id === id)) return;
+    const previousSearch = search;
+    search = '';
+    if (!update('ideas', list => [{ id, ...idea }, ...list])) {
+      search = previousSearch;
+      throw Error('Thiết bị chưa lưu được ý tưởng. Bản ghi vẫn ở đây để thử lại.');
+    }
+    toast('Đã lưu ý tưởng.');
+  }
+
+  return { renderCalendar, renderPhases, renderIdeas, handle, submit, snapshot, tick, reset, saveVoiceIdea,
+    captureVoiceIdea: () => ({ owner: key(), id: crypto.randomUUID() }),
     setSearch(value) { search = value; render(); },
     onStorage(event) { if (event.key === key()) render(); } };
 }

@@ -3,8 +3,9 @@ import { configured, config, getClient, loadAccount, mutate, edge } from './lib/
 import { FONT_OPTIONS, readAppearance, storeAppearance, applyAppearance, saveAccountAppearance } from './lib/appearance.js';
 import { signInPassword, changePassword, needsPasswordReauth, passwordErrorMessage } from './lib/auth.js';
 import { preparePush, detachPush, inspectPush, registerPush, observePush, pushStateLabel, describePushError } from './lib/push.js';
-import { installViewportGuard } from './lib/viewport.js';
+import { installViewportGuard, pinIdeaEditor } from './lib/viewport.js';
 import { createReflectionRecorder, mergeReflection } from './lib/reflection-voice.js';
+import { createIdeaRecorder } from './lib/idea-voice.js';
 import { createDailyOpening } from './lib/daily-opening.js';
 import { createWorkspace } from './lib/workspace.js';
 
@@ -50,11 +51,16 @@ let reminderTimePointerOwner = null;
 const storageKey = () => `super-day:account:${state.user?.id}`;
 const today = () => localDate(new Date(), state.data.profile.timezone || DEFAULT_ZONE);
 const voiceBaseUrl = config.voiceApiUrl || 'https://super-content-ap86.onrender.com';
+const pinIdeaDialog = pinIdeaEditor(dialog);
 const workspace = createWorkspace({
   owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
   accountData: () => state.data,
   render, icon, e, showDialog: openDialog, dialog, toast,
-  voiceFallback: () => !state.demo && /^https:\/\/[^/]+$/i.test(voiceBaseUrl) ? { baseUrl: voiceBaseUrl, authorize: authorizeVoice } : null,
+  startIdeaVoice: async () => {
+    if (state.demo) return toast('Đăng nhập để ghi âm và lưu ý tưởng bằng giọng nói.');
+    try { await ideaRecorder.open(); }
+    catch (error) { toast(error.message || 'Chưa mở được micro.'); }
+  },
 });
 const opening = createDailyOpening({
   background: app,
@@ -202,7 +208,7 @@ function dailyEditor(date, historical = false) {
     }).join('')}</div>
     <div class="daily-progress"><div class="progress-summary"><strong>${st.done}/3<span> việc</span></strong></div>
     <div class="progress-track" role="progressbar" aria-label="Tiến độ ba việc" aria-valuenow="${st.done}" aria-valuemin="0" aria-valuemax="3"><span style="width:${st.done / 3 * 100}%"></span></div></div></section>
-    <section class="reflection panel" id="reflection"><div class="section-top"><div class="section-title-icon">${icon('book')}<h2>Một chút ghi lại hôm nay...</h2></div></div><label class="sr-only" for="reflection-${date}">Ghi chép ngày ${date}</label><div class="reflection-input-wrap"><textarea id="reflection-${date}" data-reflection="${date}" maxlength="100000" placeholder="Hôm nay bạn cảm thấy thế nào?">${e(day.reflection)}</textarea><button type="button" class="reflection-mic-button" data-reflection-record="${date}" aria-label="Ghi âm một chút nhìn lại" title="Ghi âm">${icon("mic")}</button></div><div class="reflection-bottom"><span>${icon('cloud')} Tự động lưu khi bạn viết</span><span>${(day.reflection || '').length.toLocaleString('vi-VN')} ký tự</span></div></section>
+    <section class="reflection panel" id="reflection"><div class="section-top"><div class="section-title-icon">${icon('book')}<h2>Một chút ghi lại hôm nay...</h2></div></div><label class="sr-only" for="reflection-${date}">Ghi chép ngày ${date}</label><div class="reflection-input-wrap"><textarea id="reflection-${date}" data-reflection="${date}" maxlength="100000" placeholder="Hôm nay bạn cảm thấy thế nào?">${e(day.reflection)}</textarea><button type="button" class="reflection-mic-button" data-reflection-record="${date}" aria-label="Ghi âm một chút nhìn lại" title="Ghi âm">${icon("mic")}</button></div><div class="reflection-bottom"><span>${(day.reflection || '').length.toLocaleString('vi-VN')} ký tự</span></div></section>
     ${completeDay ? `<section class="completed-message" aria-label="Đã khép lại ngày" aria-live="polite"><span class="completed-mark">${icon('check')}</span><div><h2>Một ngày trọn vẹn.</h2><p>Bạn đã giữ lời với chính mình.</p></div></section>` : ''}
     <div class="end-day"><button class="secondary-button" data-close-day="${date}">${icon(day.closed_at ? 'sun' : 'check')} ${day.closed_at ? 'Mở lại ngày' : 'Khép lại ngày'}</button></div></div>`;
 }
@@ -353,7 +359,11 @@ function render() {
   resizeTaskFields();
   if (id) { const input = document.getElementById(id); if (input) { input.focus({ preventScroll: true }); if (selection && input.setSelectionRange) try { input.setSelectionRange(...selection); } catch {} } }
 }
-function openDialog(title, content) { dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-dialog-close aria-label="Đóng">${icon('close')}</button></div>${content}`; dialog.showModal(); }
+function openDialog(title, content, { ideaEditor = false } = {}) {
+  dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-dialog-close aria-label="Đóng" ${ideaEditor ? 'autofocus' : ''}>${icon('close')}</button></div>${content}`;
+  if (ideaEditor) pinIdeaDialog();
+  dialog.showModal();
+}
 function showLogin(mode = 'password') {
   if (state.booting) return toast('Đang kiểm tra phiên đăng nhập, vui lòng chờ một chút.');
   if (!configured) { openDialog('Không gian thật đang được chuẩn bị', '<p class="dialog-copy">Bản này đang ở chế độ trải nghiệm. Đăng nhập và đồng bộ sẽ được mở sau khi chủ ứng dụng kết nối dịch vụ tài khoản.</p><button class="primary-button" data-dialog-close>Tiếp tục trải nghiệm</button>'); return; }
@@ -483,6 +493,13 @@ async function authorizeVoice() {
   if (error || data.session?.user?.id !== userId || state.user?.id !== userId) throw Error('Phiên đăng nhập chưa sẵn sàng. Hãy đăng nhập lại.');
   return data.session.access_token;
 }
+
+const ideaRecorder = createIdeaRecorder({
+  baseUrl: voiceBaseUrl,
+  authorize: authorizeVoice,
+  capture: workspace.captureVoiceIdea,
+  save: workspace.saveVoiceIdea,
+});
 
 const reflectionRecorder = createReflectionRecorder({
   baseUrl: voiceBaseUrl,
@@ -729,6 +746,7 @@ document.addEventListener('submit', async event => {
 });
 async function enterAccount(user) {
   if (state.user?.id === user.id) return;
+  ideaRecorder.close({ discard: true });
   stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
   workspace.reset();
   state.user = user; receiveAppearance(user); state.demo = false; state.syncError = ''; state.push = null; state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false; state.pushStatus = 'Đang chuẩn bị kết nối…';
@@ -760,6 +778,7 @@ async function boot() {
           }
         }, 0);
         else if (event === 'SIGNED_OUT') {
+          ideaRecorder.close({ discard: true });
           stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
           state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false;
           dialog.close();

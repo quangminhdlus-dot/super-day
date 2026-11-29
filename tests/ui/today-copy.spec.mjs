@@ -22,6 +22,7 @@ test('Hôm nay uses concise headings, a reflection placeholder, and keeps the da
   await expect(reflection).toHaveAttribute('placeholder',
     'Hôm nay bạn cảm thấy thế nào?');
   await expect(page.locator('.reflection-prompt')).toHaveCount(0);
+  await expect(page.locator('.reflection')).not.toContainText('Tự động lưu khi bạn viết');
   await expect(page.locator('.reflection')).not.toContainText('Một niềm vui nhỏ, một điều học được');
   await expect(page.locator('.end-day')).not.toContainText('Dành một khoảnh khắc');
   await expect(page.locator('.end-day [data-close-day]')).toHaveText(/Khép lại ngày/);
