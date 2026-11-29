@@ -125,6 +125,7 @@ test('Roadmap voice appends multiple stages, then one more, and replacement only
   await page.route('https://voice-test.example/api/voice/**', async route => {
     const request = route.request();
     if (request.url().endsWith('/transcribe')) return route.fulfill({ json: { original } });
+    expect(new URL(request.url()).pathname).toBe('/api/voice/title');
     expect(request.postDataJSON()).toEqual({ original, purpose: 'roadmap' });
     call++;
     return route.fulfill({ json: call === 1 ? { purpose: 'roadmap', status: 'ready', intent: 'append', phases } :

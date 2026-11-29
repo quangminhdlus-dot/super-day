@@ -60,7 +60,8 @@ async function postVoice(base, token, operation, input, signal) {
   if (signal.aborted) controller.abort();
   const timeout = setTimeout(() => controller.abort(), 95000);
   try {
-    const response = await fetch(base + "/api/voice/" + operation, {
+    const endpoint = operation === "roadmap" ? "title" : operation;
+    const response = await fetch(base + "/api/voice/" + endpoint, {
       method: "POST",
       headers: {
         Authorization: "Bearer " + token,
