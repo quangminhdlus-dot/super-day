@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
-const files = ['tests/bootstrap.sql', 'supabase/migrations/202611060001_initial.sql', 'tests/database.sql'];
+import { readFile, readdir } from 'node:fs/promises';
+const migrations = (await readdir('supabase/migrations')).filter(file => file.endsWith('.sql')).sort();
+const files = ['tests/bootstrap.sql', ...migrations.map(file => 'supabase/migrations/' + file), 'tests/database.sql'];
 // CI uses a real isolated PostgreSQL service. Locally, PGlite executes the same SQL without Docker.
 if (process.env.DATABASE_URL) {
   for (const file of files) {

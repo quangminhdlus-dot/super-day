@@ -14,7 +14,6 @@ const paths = {
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
   bulb: '<path d="M8 16c0-2-4-3.3-4-8a8 8 0 0 1 16 0c0 4.7-4 6-4 8m-7 4h6m-5 3h4m-5-7h6"/>',
   search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
-  star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1-5.4-2.9-5.4 2.9 1-6.1L3.2 9.4l6.1-.9L12 3Z"/>',
   person: '<circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18m-13 5h2m4 0h2"/>',
@@ -50,10 +49,12 @@ let reminderTimeEdit = null, renderAfterTimeEdit = false;
 let reminderTimePointerOwner = null;
 const storageKey = () => `super-day:account:${state.user?.id}`;
 const today = () => localDate(new Date(), state.data.profile.timezone || DEFAULT_ZONE);
+const voiceBaseUrl = config.voiceApiUrl || 'https://super-content-ap86.onrender.com';
 const workspace = createWorkspace({
   owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
   accountData: () => state.data,
-  render, icon, e, showDialog: openDialog, dialog, toast, openDay,
+  render, icon, e, showDialog: openDialog, dialog, toast,
+  voiceFallback: () => !state.demo && /^https:\/\/[^/]+$/i.test(voiceBaseUrl) ? { baseUrl: voiceBaseUrl, authorize: authorizeVoice } : null,
 });
 const opening = createDailyOpening({
   background: app,
@@ -197,7 +198,7 @@ function dailyEditor(date, historical = false) {
   return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''}"><section class="priorities" aria-label="Ba việc quan trọng">
     <div class="tasks">${[1, 2, 3].map(slot => {
       const t = tasks.find(x => x.slot === slot), moved = t && children.get(t.id);
-      return `<div class="task ${t?.completed ? 'is-complete' : ''} ${!t ? 'is-empty' : ''}"><div class="task-main"><button class="task-check" data-complete="${slot}" data-edit-date="${date}" aria-label="${t?.completed ? 'Bỏ đánh dấu' : 'Hoàn thành'} việc ${slot}" aria-pressed="${!!t?.completed}" ${!t ? 'disabled' : ''}>${t?.completed ? icon('check') : ''}</button><div class="task-content"><label for="task-${date}-${slot}" class="sr-only">Việc quan trọng ${slot}</label><textarea id="task-${date}-${slot}" data-task="${slot}" data-edit-date="${date}" rows="1" maxlength="500" autocomplete="off" placeholder="${['Việc quan trọng nhất hôm nay', 'Ưu tiên thứ hai của bạn', 'Điều tiếp theo cần hoàn thành'][slot - 1]}">${e(t?.title)}</textarea>${!t?.completed && (moved || t?.carry_count) ? `<div class="task-meta">${moved ? `<button class="inline-link" data-open-day="${moved.date}">Đã chuyển đến ${e(dateLabel(moved.date, { month: 'numeric' }))} ${icon('arrow')}</button>` : `<span class="carry-label">Đã chuyển ${t.carry_count} lần</span>`}</div>` : ''}</div></div>${t && t.carry_count >= 2 && !t.completed ? `<details class="attention-note" ${document.getElementById('reason-' + t.id)?.closest('details')?.open ? 'open' : ''}><summary>Đã chuyển ngày nhiều lần</summary><div><p>Điều gì đang khiến bạn chưa thực hiện được?</p><label class="sr-only" for="reason-${t.id}">Điều khiến bạn chưa thực hiện</label><textarea id="reason-${t.id}" data-reason="${slot}" data-edit-date="${date}" rows="2" maxlength="5000" placeholder="Điều gì đang khiến bạn chưa bắt đầu?">${e(t.reason)}</textarea></div></details>` : ''}${t && !t.completed && !moved && date < today() ? `<button class="carry-button" data-carry="${t.id}">Chuyển sang hôm nay ${icon('arrow')}</button>` : ''}</div>`;
+      return `<div class="task ${t?.completed ? 'is-complete' : ''} ${!t ? 'is-empty' : ''}"><div class="task-main"><button class="task-check" data-complete="${slot}" data-edit-date="${date}" aria-label="${t?.completed ? 'Bỏ đánh dấu' : 'Hoàn thành'} việc ${slot}" aria-pressed="${!!t?.completed}" ${!t ? 'disabled' : ''}>${t?.completed ? icon('check') : ''}</button><div class="task-content"><label for="task-${date}-${slot}" class="sr-only">Việc quan trọng ${slot}</label><textarea id="task-${date}-${slot}" data-task="${slot}" data-edit-date="${date}" rows="1" maxlength="500" autocomplete="off" placeholder="${['Việc quan trọng nhất hôm nay', 'Ưu tiên thứ hai của bạn', 'Điều tiếp theo cần hoàn thành'][slot - 1]}">${e(t?.title)}</textarea>${!t?.completed && (moved || t?.carry_canceled || t?.carry_count) ? `<div class="task-meta">${moved ? `<button class="inline-link" data-open-day="${moved.date}">Đã chuyển đến ${e(dateLabel(moved.date, { month: 'numeric' }))} ${icon('arrow')}</button>` : `<span class="carry-label">${t.carry_canceled ? 'Đã xóa việc chuyển tiếp' : 'Đã chuyển ' + t.carry_count + ' lần'}</span>`}</div>` : ''}</div></div>${t && t.carry_count >= 2 && !t.completed ? `<details class="attention-note" ${document.getElementById('reason-' + t.id)?.closest('details')?.open ? 'open' : ''}><summary>Đã chuyển ngày nhiều lần</summary><div><p>Điều gì đang khiến bạn chưa thực hiện được?</p><label class="sr-only" for="reason-${t.id}">Điều khiến bạn chưa thực hiện</label><textarea id="reason-${t.id}" data-reason="${slot}" data-edit-date="${date}" rows="2" maxlength="5000" placeholder="Điều gì đang khiến bạn chưa bắt đầu?">${e(t.reason)}</textarea></div></details>` : ''}${t && !t.completed && !moved && !t.carry_canceled && date < today() ? `<button class="carry-button" data-carry="${t.id}">Chuyển sang hôm nay ${icon('arrow')}</button>` : ''}</div>`;
     }).join('')}</div>
     <div class="daily-progress"><div class="progress-summary"><strong>${st.done}/3<span> việc</span></strong></div>
     <div class="progress-track" role="progressbar" aria-label="Tiến độ ba việc" aria-valuenow="${st.done}" aria-valuemin="0" aria-valuemax="3"><span style="width:${st.done / 3 * 100}%"></span></div></div></section>
@@ -224,24 +225,27 @@ function journeyPage() {
   const remaining = tasks.filter(t => !t.completed), attention = outstanding(state.data.tasks).filter(t => dates.includes(t.date) && t.carry_count >= 2);
   const selected = state.selectedDate;
   const monthStart = dates[0], pad = state.range === 'month' ? (new Date(monthStart + 'T12:00Z').getUTCDay() + 6) % 7 : 0;
-  return `${heading}${modes}<div class="journey-toolbar"><div class="segmented" aria-label="Khoảng báo cáo"><button data-range="week" class="${state.range === 'week' ? 'active' : ''}" aria-pressed="${state.range === 'week'}">Theo tuần</button><button data-range="month" class="${state.range === 'month' ? 'active' : ''}" aria-pressed="${state.range === 'month'}">Theo tháng</button></div><div class="date-controls"><button class="icon-button flip" data-period="-1" aria-label="Khoảng trước">${icon('chevron')}</button><strong>${state.range === 'week' ? `${dateLabel(dates[0], { month: 'numeric' })} – ${dateLabel(dates[6], { month: 'numeric', year: 'numeric' })}` : dateLabel(monthStart, { day: undefined, month: 'long', year: 'numeric' })}</strong><button class="icon-button" data-period="1" aria-label="Khoảng sau">${icon('chevron')}</button><button class="text-button" data-action="current-period">Hiện tại</button></div></div>
+  const periodLabel = state.range === 'week' ? `${dateLabel(dates[0], { month: 'numeric' })} – ${dateLabel(dates[6], { month: 'numeric', year: 'numeric' })}` : dateLabel(monthStart, { day: undefined, month: 'long', year: 'numeric' });
+  return `${heading}${modes}<div class="journey-toolbar"><button class="icon-button flip" data-period="-1" aria-label="Khoảng trước">${icon('chevron')}</button><div class="segmented" role="group" aria-label="Khoảng báo cáo"><button data-range="week" class="${state.range === 'week' ? 'active' : ''}" aria-pressed="${state.range === 'week'}">Theo tuần</button><button data-range="month" class="${state.range === 'month' ? 'active' : ''}" aria-pressed="${state.range === 'month'}">Theo tháng</button></div><button class="icon-button" data-period="1" aria-label="Khoảng sau">${icon('chevron')}</button></div>
 
     <section class="panel journey-overview" aria-label="Tổng quan tiến độ">
       <div class="journey-ring" style="--rate:${st.rate}%" role="img" aria-label="Tỷ lệ hoàn thành: ${st.rate}%">
         <div><strong>${st.rate}%</strong><small>${st.done}/${st.total} việc</small></div>
       </div>
       <div class="journey-overview-copy"><h2>Tiến độ ${state.range === 'week' ? 'trong tuần' : 'trong tháng'}</h2>
+        <p class="journey-period">${e(periodLabel)}</p>
         <dl><div><dt>Tổng số</dt><dd>${st.total}</dd></div><div><dt>Đã xong</dt><dd>${st.done}</dd></div><div><dt>Còn lại</dt><dd>${st.remaining}</dd></div></dl>
       </div>
     </section>
     <section class="panel calendar-panel"><div class="journey-rhythm"><h2>Nhịp thực hiện</h2><span>${activeDays}/${plannedDays} ngày có việc hoàn thành</span></div><div class="calendar-grid">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<span class="calendar-weekday">${x}</span>`).join('')}${'<span></span>'.repeat(pad)}${dates.map(date => {
       const ts = state.data.tasks.filter(t => t.date === date), s = stats(ts), hasDay = state.data.days.find(d => d.date === date);
-      return `<button data-open-day="${date}" aria-label="${e(dateLabel(date))}, ${s.total ? `${s.done}/${s.total} việc` : 'chưa có kế hoạch'}${hasDay?.reflection ? ', có ghi chép' : ''}" class="calendar-day ${selected === date ? 'selected' : ''} ${date === today() ? 'is-today' : ''} ${s.total && s.done === s.total ? 'complete' : ''}" ${date > today() ? 'disabled' : ''}><strong>${+date.slice(8)}</strong><span class="calendar-progress" aria-hidden="true">${s.total && s.done === s.total ? icon('check') : s.total ? `${s.done}/${s.total}` : ''}</span>${hasDay?.reflection ? '<i aria-label="Có ghi chép"></i>' : ''}</button>`;
+      const progress = !s.total ? '' : s.done === s.total ? 'complete' : 'planned';
+      return `<button data-open-day="${date}" aria-label="${e(dateLabel(date))}, ${s.total ? `${s.done}/${s.total} việc` : 'chưa có kế hoạch'}${hasDay?.reflection ? ', có ghi chép' : ''}" class="calendar-day ${selected === date ? 'selected' : ''} ${date === today() ? 'is-today' : ''} ${progress}" ${date > today() ? 'disabled' : ''}><strong>${+date.slice(8)}</strong><span class="calendar-progress" aria-hidden="true">${progress === 'complete' ? icon('check') : s.total ? `${s.done}/${s.total}` : ''}</span>${hasDay?.reflection ? '<i aria-label="Có ghi chép"></i>' : ''}</button>`;
     }).join('')}</div><div class="calendar-legend"><span><i class="legend-dot"></i> Có kế hoạch</span><span><i class="legend-dot done"></i> Hoàn thành tất cả</span><span>— Chưa có kế hoạch</span></div></section>
     <p class="report-note">Việc chuyển ngày được tính ở từng ngày.</p>
     ${selected ? `<div class="history-label detail-heading"><h2>${e(dateLabel(selected, { weekday: 'long', year: 'numeric' }))}</h2><button class="icon-button" data-action="close-detail" aria-label="Đóng chi tiết">${icon('close')}</button></div>${dailyEditor(selected, true)}` : ''}
-    <div class="journey-lists"><section class="panel"><div class="section-top"><h2>Còn dang dở</h2><span class="count-badge">${remaining.length}</span></div>${taskList(remaining, false, 2)}${outstanding(state.data.tasks).some(task => task.date < today()) ? `<button class="text-button" data-action="leftovers">Việc có thể chuyển sang hôm nay ${icon('arrow')}</button>` : ''}</section><section class="panel attention-panel"><div class="section-top"><h2>Một chút chú ý</h2><span class="attention-emblem">${icon('leaf')}</span></div><p class="section-description">Những việc đã chuyển ngày từ hai lần.</p>${taskList(attention, true)}</section></div>
-    <section class="panel journal-list"><div class="section-title-icon">${icon('book')}<h2>Những dòng để nhớ</h2></div>${state.data.days.filter(d => dates.includes(d.date) && d.reflection).sort((a,b) => b.date.localeCompare(a.date)).map(d => `<button class="journal-item" data-open-day="${d.date}"><span>${e(dateLabel(d.date, { weekday: 'short' }))}</span><p>${e(d.reflection.slice(0, 240))}${d.reflection.length > 240 ? '…' : ''}</p>${icon('arrow')}</button>`).join('') || '<div class="empty-state">Một vài dòng khi bạn muốn. Những ghi chép của bạn sẽ ở đây.</div>'}</section>`;
+    <div class="journey-lists"><section class="panel"><div class="section-top"><h2>Còn dang dở</h2><span class="count-badge">${remaining.length}</span></div>${taskList(remaining, false, 2)}${outstanding(state.data.tasks).some(task => task.date < today()) ? `<button class="text-button" data-action="leftovers">Những việc còn đang dang dở ${icon('arrow')}</button>` : ''}</section><section class="panel attention-panel"><div class="section-top"><h2>Một chút chú ý</h2><span class="attention-emblem">${icon('leaf')}</span></div><p class="section-description">Những việc đã chuyển ngày từ hai lần.</p>${taskList(attention, true)}</section></div>
+    <details class="panel journal-list" ${document.querySelector('.journal-list')?.open ? 'open' : ''}><summary class="section-title-icon">${icon('book')}<h2>Những dòng để nhớ</h2>${icon('chevron')}</summary>${state.data.days.filter(d => dates.includes(d.date) && d.reflection).sort((a,b) => b.date.localeCompare(a.date)).map(d => `<button class="journal-item" data-open-day="${d.date}"><span>${e(dateLabel(d.date, { weekday: 'short' }))}</span><p>${e(d.reflection.slice(0, 240))}${d.reflection.length > 240 ? '…' : ''}</p>${icon('arrow')}</button>`).join('') || '<div class="empty-state">Một vài dòng khi bạn muốn. Những ghi chép của bạn sẽ ở đây.</div>'}</details>`;
 }
 
 function renderJourneyMode() {
@@ -252,7 +256,7 @@ function renderJourneyMode() {
 }
 
 function taskList(tasks, attention = false, preview = tasks.length) {
-  const row = t => `<div class="history-task"><div><strong>${e(t.title)}</strong><small>${e(dateLabel(t.date, { month: 'numeric' }))}${t.carry_count ? ` · Đã chuyển ${t.carry_count} lần` : ''}${state.data.tasks.some(next => next.previous_task_id === t.id) ? ' · Đã chuyển tiếp' : ''}</small>${attention && t.reason ? `<p>${e(t.reason)}</p>` : ''}</div><button class="icon-button" data-open-day="${t.date}" aria-label="Xem công việc ${e(t.title)}">${icon('arrow')}</button></div>`;
+  const row = t => `<div class="history-task"><div><strong>${e(t.title)}</strong><small>${e(dateLabel(t.date, { month: 'numeric' }))}${t.carry_count ? ` · Đã chuyển ${t.carry_count} lần` : ''}${state.data.tasks.some(next => next.previous_task_id === t.id) ? ' · Đã chuyển tiếp' : t.carry_canceled ? ' · Đã xóa việc chuyển tiếp' : ''}</small>${attention && t.reason ? `<p>${e(t.reason)}</p>` : ''}</div><button class="icon-button" data-open-day="${t.date}" aria-label="Xem công việc ${e(t.title)}">${icon('arrow')}</button></div>`;
   const extra = tasks.slice(preview);
   const expanded = document.querySelector('.history-more[open]');
   return tasks.length ? `<div class="history-task-list">${tasks.slice(0, preview).map(row).join('')}${extra.length ? `<details class="history-more" ${expanded ? 'open' : ''}><summary>Xem tất cả (${tasks.length})</summary>${extra.map(row).join('')}</details>` : ''}</div>` : `<div class="empty-state">${icon('leaf')}<span>${attention ? 'Chưa có việc cần chú ý trong khoảng này.' : 'Không có công việc còn dang dở trong khoảng này.'}</span></div>`;
@@ -369,8 +373,19 @@ function exportData() {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `super-day-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000); toast('Đã xuất dữ liệu của bạn.');
 }
 function openDay(date) { state.selectedDate = date; state.view = 'journey'; state.journeyMode = 'overview'; state.anchor = date; updateLocation(); render(); document.querySelector('.detail-heading')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+function showLeftovers() {
+  const list = outstanding(state.data.tasks).filter(t => t.date < today());
+  openDialog('Những việc còn đang dang dở', `<div class="leftovers-list">${list.map(t => `<div class="history-task leftover-task"><div><strong>${e(t.title)}</strong><small>${e(dateLabel(t.date))}${t.carry_count ? ` · Đã chuyển ${t.carry_count} lần` : ''}</small></div><div class="leftover-actions"><button class="text-button" data-carry="${e(t.id)}">Chuyển sang hôm nay</button><button class="text-button leftover-delete" data-delete-leftover="${e(t.id)}" aria-label="Xóa ${e(t.title)}">Xóa</button></div></div>`).join('') || '<p class="dialog-copy">Không còn công việc dang dở.</p>'}</div>`);
+}
+function deleteLeftover(id) {
+  const task = outstanding(state.data.tasks).find(item => item.id === id && item.date < today());
+  if (!task || !window.confirm(`Xóa công việc “${task.title}”?`)) return;
+  queue('delete-task', { id });
+  showLeftovers();
+  (dialog.querySelector('[data-delete-leftover]') || dialog.querySelector('[data-dialog-close]'))?.focus();
+}
 async function carry(id) {
-  const t = state.data.tasks.find(x => x.id === id); if (!t) return;
+  const t = outstanding(state.data.tasks).find(x => x.id === id && x.date < today()); if (!t) return;
   if (state.data.tasks.filter(t => t.date === today()).length >= 3) return toast('Hôm nay đã có đủ ba việc. Hãy dành chỗ trước khi chuyển.');
   if (state.demo) {
     const slot = [1,2,3].find(n => !state.data.tasks.some(t => t.date === today() && t.slot === n));
@@ -399,7 +414,6 @@ async function handleAction(action) {
   }
   if (action === 'account') return navigate('settings');
   if (action === 'settings-back') return navigate(settingsBack.view, settingsBack.panel);
-  if (action === 'current-period') { state.anchor = today(); state.selectedDate = null; render(); }
   if (action === 'close-detail') { state.selectedDate = null; render(); }
   if (action === 'export') exportData();
   if (action === 'reset-demo') { state.data = demoData(); saveLocal(); render(); toast('Đã đặt lại dữ liệu trải nghiệm.'); }
@@ -407,7 +421,7 @@ async function handleAction(action) {
   if (action === 'resolve') openDialog('Chọn cách giữ thay đổi', '<p class="dialog-copy">Bản nháp trên thiết bị có thể khác dữ liệu đã lưu. Bạn có thể xuất dữ liệu trước khi chọn.</p><div class="dialog-actions"><button class="primary-button" data-action="force-drafts">Dùng thay đổi của tôi</button><button class="secondary-button" data-action="discard-drafts">Bỏ bản nháp, tải lại dữ liệu đã lưu</button><button class="text-button" data-action="export">Xuất dữ liệu trước</button></div>');
   if (action === 'force-drafts') { for (const op of state.outbox) { op.payload.expected = {}; } state.syncError = ''; saveLocal(); dialog.close(); await flush(); await refresh(); render(); }
   if (action === 'discard-drafts') { try { const data = await loadAccount(); state.data = data; state.outbox = []; state.syncError = ''; saveLocal(); dialog.close(); render(); } catch (err) { toast('Chưa tải được dữ liệu. Bản nháp vẫn được giữ.'); } }
-  if (action === 'leftovers') openDialog('Những việc còn dang dở', `<p class="dialog-copy">Chủ động chọn một việc để chuyển sang hôm nay. Mỗi việc chiếm một trong ba vị trí.</p><div class="leftovers-list">${outstanding(state.data.tasks).filter(t => t.date < today()).map(t => `<div class="history-task"><div><strong>${e(t.title)}</strong><small>${e(dateLabel(t.date))} · Chuyển ${t.carry_count} lần</small></div><button class="icon-button" data-carry="${t.id}" aria-label="Chuyển ${e(t.title)}">${icon('arrow')}</button></div>`).join('')}</div>`);
+  if (action === 'leftovers') return showLeftovers();
   if (action === 'enable-push') {
     if (state.demo) return showLogin();
     if (state.pushBusy) return;
@@ -461,16 +475,18 @@ async function handleAction(action) {
     const db = await getClient(); const { error } = await db.auth.signOut({ scope: 'local' }); if (error) toast('Chưa đăng xuất được. Hãy thử lại.');
   }
 }
-// Use the same authenticated voice backend as Super Content, never expose an AI key.
+async function authorizeVoice() {
+  if (state.demo || !state.user) throw Error('Đăng nhập để chuyển ghi âm thành văn bản.');
+  const userId = state.user.id;
+  const db = await getClient();
+  const { data, error } = await db.auth.getSession();
+  if (error || data.session?.user?.id !== userId || state.user?.id !== userId) throw Error('Phiên đăng nhập chưa sẵn sàng. Hãy đăng nhập lại.');
+  return data.session.access_token;
+}
+
 const reflectionRecorder = createReflectionRecorder({
-  baseUrl: config.voiceApiUrl || 'https://super-content-ap86.onrender.com',
-  authorize: async () => {
-    if (state.demo || !state.user) throw Error('Đăng nhập để chuyển ghi âm thành văn bản.');
-    const db = await getClient();
-    const { data, error } = await db.auth.getSession();
-    if (error || !data.session) throw Error('Phiên đăng nhập chưa sẵn sàng. Hãy đăng nhập lại.');
-    return data.session.access_token;
-  },
+  baseUrl: voiceBaseUrl,
+  authorize: authorizeVoice,
   capture: () => {
     const date = state.selectedDate || today();
     const textarea = document.getElementById('reflection-' + date);
@@ -659,6 +675,7 @@ if (t) {
   }
   if (el.dataset.reminderToggle) { const r = state.data.reminders.find(r => r.kind === el.dataset.reminderToggle); queue('reminder', { kind: r.kind, patch: { enabled: !r.enabled } }); }
   if (el.dataset.carry) await carry(el.dataset.carry);
+  if (el.dataset.deleteLeftover) deleteLeftover(el.dataset.deleteLeftover);
   if (el.dataset.action) await handleAction(el.dataset.action);
 });
 dialog.addEventListener('click', event => { if (event.target === dialog) { const r = dialog.getBoundingClientRect(); if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) dialog.close(); } });
