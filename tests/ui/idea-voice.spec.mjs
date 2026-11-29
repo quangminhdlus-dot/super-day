@@ -64,6 +64,8 @@ test('Idea mic opens the dedicated recorder, pauses without uploading, retries a
   });
   await page.goto('./?view=ideas');
   await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('Một từ khóa không trùng');
+  await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).blur();
   await voiceButton(page).click();
   await expect(recorderUI).toHaveAttribute('data-phase', 'recording');
   await expect(page.locator('[data-workspace-form=ideas]')).toHaveCount(0);
@@ -84,6 +86,7 @@ test('Idea mic opens the dedicated recorder, pauses without uploading, retries a
   await expect(page.locator('.idea-card')).toHaveCount(0);
   await recorderUI.getByRole('button', { name: 'Thử lại' }).click();
   await expect(recorderUI).toHaveCount(0);
+  await expect(page.getByRole('searchbox', { name: 'Tìm ý tưởng' })).toHaveValue('');
   await expect(page.locator('.idea-card')).toHaveCount(1);
   await expect(page.locator('.idea-card strong')).toHaveText(aiTitle);
   expect(await page.evaluate(() => window.recordingEvents)).toEqual(['start', 'pause', 'resume', 'stop']);

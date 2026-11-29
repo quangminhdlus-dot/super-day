@@ -258,7 +258,10 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     if (capture.owner !== key()) throw Error('Tài khoản đã thay đổi. Ý tưởng chưa được lưu.');
     const { id } = capture;
     if (snapshot().ideas.some(entry => entry.id === id)) return;
+    const previousSearch = search;
+    search = '';
     if (!update('ideas', list => [{ id, ...idea }, ...list])) {
+      search = previousSearch;
       throw Error('Thiết bị chưa lưu được ý tưởng. Bản ghi vẫn ở đây để thử lại.');
     }
     toast('Đã lưu ý tưởng.');
