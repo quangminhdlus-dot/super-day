@@ -100,7 +100,7 @@ test('Font choice changes the interface immediately while the page viewport stay
   expect(viewport).toMatch(/minimum-scale=1/);
   expect(viewport).toMatch(/maximum-scale=1/);
   expect(viewport).toMatch(/user-scalable=no/);
-  expect(await page.locator('html').evaluate(el => getComputedStyle(el).touchAction)).toBe('pan-x pan-y');
+  expect(await page.locator('html').evaluate(el => getComputedStyle(el).touchAction)).toBe('pan-y');
   expect(await page.evaluate(() => visualViewport.scale)).toBe(1);
   await page.reload();
   await expect(page.locator('button[data-font-size="large"]')).toHaveAttribute('aria-pressed', 'true');
