@@ -1,6 +1,7 @@
-import { dateLabel, localDate, monthDates } from './domain.js';
+import { dateLabel, localDate, monthDates, DEFAULT_ZONE } from './domain.js';
 import { vietnameseLunar } from './vn-lunar.js';
 import { createWorkspaceStore, ideaStatus } from './workspace-store.js';
+import { calendarTime, validCalendarDate } from './calendar-voice.js';
 
 const COLLECTIONS = ['events', 'phases', 'ideas'];
 const KINDS = { event: 'Sự kiện', deadline: 'Hạn chót', note: 'Ghi chú' };
@@ -8,15 +9,12 @@ const SNOOZE_LIMIT = 3;
 const ideaTabs = { active: 'Ý tưởng', completed: 'Hoàn thành', deleted: 'Xóa' };
 const lunarLabel = lunar => lunar ? lunar.day + '/' + lunar.month + (lunar.leap ? ' nhuận' : '') : '';
 const dueTime = entry => entry.nextAt || (entry.remind && entry.time ? Date.parse(entry.date + 'T' + entry.time + ':00+07:00') : 0);
-const byTime = (a, b) => a.time.localeCompare(b.time);
-function validDate(date) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const value = new Date(date + 'T00:00:00Z');
-  return Number.isFinite(+value) && value.toISOString().slice(0, 10) === date;
-}
-
-export function createWorkspace({ owner, accountData, render, icon, e, showDialog, dialog, toast, startIdeaVoice, startRoadmapVoice, cloud, cloudChanged }) {
-  let calendarDate = localDate();
+const byTime = (a, b) => (a.time || '').localeCompare(b.time || '');
+export function createWorkspace({ owner, accountData, render, icon, e, showDialog, dialog, toast, startIdeaVoice, startRoadmapVoice, startCalendarVoice, retryCalendarPush, cloud, cloudChanged }) {
+  const zone = () => accountData().profile?.timezone || DEFAULT_ZONE;
+  const calendarToday = () => localDate(new Date(), zone());
+  const signedIn = () => owner().startsWith('account:');
+  let calendarDate;
   let search = '';
   let ideaTab = 'active';
   let dialogOwner;
@@ -32,7 +30,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   }
 
   function reset() {
-    calendarDate = localDate();
+    calendarDate = undefined;
     search = '';
     ideaTab = 'active';
     ideaDrafts.clear();
@@ -50,6 +48,15 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     return `<button type="button" class="${type}" data-workspace-action="${name}" ${extras}>${label}</button>`;
   }
 
+  function calendarEvents() {
+    const currentZone = zone();
+    const clock = new Intl.DateTimeFormat('vi-VN', { timeZone: currentZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    return snapshot().events.map(event => {
+      const start = event.startAt && new Date(event.startAt);
+      return start ? { ...event, date: localDate(start, currentZone), time: clock.format(start) } : event;
+    });
+  }
+
   dialog.addEventListener('input', event => {
     const form = event.target.form;
     if (!isCurrent() || form?.dataset.workspaceForm !== 'ideas') return;
@@ -57,18 +64,21 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   });
 
   function renderCalendar() {
-    const model = snapshot();
-    const today = localDate();
-    const events = model.events.filter(entry => entry.date === calendarDate).sort(byTime);
+    const entries = calendarEvents();
+    const today = calendarToday();
+    const selectedDate = calendarDate || today;
+    const events = entries.filter(entry => entry.date === selectedDate).sort(byTime);
     const data = accountData();
-    const scheduled = new Set(model.events.map(event => event.date));
+    const scheduled = new Set(entries.map(event => event.date));
     const planned = new Set(data.tasks.map(task => task.date));
     const noted = new Set(data.days.filter(day => day.reflection).map(day => day.date));
-    const dates = monthDates(calendarDate);
+    const dates = monthDates(selectedDate);
     const pad = (new Date(dates[0] + 'T12:00Z').getUTCDay() + 6) % 7;
-    const rangeLabel = dateLabel(calendarDate, { day: undefined, month: 'long', year: 'numeric' });
-    const day = vietnameseLunar(calendarDate);
+    const rangeLabel = dateLabel(selectedDate, { day: undefined, month: 'long', year: 'numeric' });
+    const day = vietnameseLunar(selectedDate);
     return `<section class="workspace-calendar">
+      ${signedIn() ? syncNotice('events') : ''}
+      ${store.hasCalendarCancellation() ? `<p class="workspace-sync" role="status">Đã xóa lịch. Mốc nhắc cũ đang chờ hủy. ${action('retry-calendar-push', 'Thử lại', '', 'text-button')}</p>` : ''}
       <div class="workspace-pager">${action('calendar-shift', icon('chevron'), 'data-value="-1" aria-label="Khoảng lịch trước"', 'icon-button flip')}
         <strong>${e(rangeLabel)}</strong>${action('calendar-shift', icon('chevron'), 'data-value="1" aria-label="Khoảng lịch sau"', 'icon-button')}</div>
       <div class="panel lunar-grid">
@@ -78,20 +88,40 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
           const marks = [scheduled.has(date) && 'có lịch trình', planned.has(date) && 'có công việc', noted.has(date) && 'có ghi chép'].filter(Boolean);
           const aria = [dateLabel(date, { month: 'long', year: 'numeric' }), lunarText && 'âm lịch ' + lunarText, ...marks].filter(Boolean).join(', ');
           return action('calendar-date', `<strong>${+date.slice(8)}</strong><small>${lunar ? (lunar.day === 1 ? lunarText : lunar.day) : '—'}</small><i class="${marks.length ? 'marked' : ''}" aria-hidden="true"></i>`,
-            `data-value="${date}" aria-label="${e(aria)}" aria-pressed="${date === calendarDate}" ${date === today ? 'aria-current="date"' : ''}`, 'lunar-cell');
+            `data-value="${date}" aria-label="${e(aria)}" aria-pressed="${date === selectedDate}" ${date === today ? 'aria-current="date"' : ''}`, 'lunar-cell');
         }).join('')}
         </div>
       <section class="panel agenda" aria-label="Lịch trình trong ngày">
-        <div class="workspace-heading"><div><time datetime="${calendarDate}">${e(dateLabel(calendarDate, { weekday: 'long', year: 'numeric' }))}</time>
-          <small>${day ? 'Âm lịch ' + lunarLabel(day) + '/' + day.year : 'Âm lịch hỗ trợ năm 2000–2100'} · Giờ Việt Nam</small></div>
+        <div class="workspace-heading"><div><time datetime="${selectedDate}">${e(dateLabel(selectedDate, { weekday: 'long', year: 'numeric' }))}</time>
+          <small>${day ? 'Âm lịch ' + lunarLabel(day) + '/' + day.year : 'Âm lịch hỗ trợ năm 2000–2100'} · ${e(zone() === DEFAULT_ZONE ? 'Giờ Việt Nam' : zone())}</small></div>
           ${action('calendar-today', 'Hôm nay', '', 'text-button')}</div>
         ${events.length ? events.map(event => `<div class="workspace-row event-row">
           <span class="event-time">${event.time || 'Cả ngày'}</span>
-          ${action('edit-event', `<strong>${e(event.title)}</strong><small>${KINDS[event.kind] || 'Sự kiện'}${event.note ? ' · ' + e(event.note) : ''}</small>`, 'data-id="' + e(event.id) + '"', 'workspace-item-link')}
-          ${event.remind ? `<span class="event-bell" title="${event.acknowledged ? 'Đã xác nhận' : 'Có nhắc'}">${icon(event.acknowledged ? 'check' : 'bell')}</span>` : ''}</div>`).join('') : '<p class="workspace-empty">Chưa có sự kiện, hạn chót hay ghi chú lịch.</p>'}
+          ${action('edit-event', `<strong>${e(event.title)}</strong><small>${KINDS[event.kind] || 'Sự kiện'}${event.location ? ' · ' + e(event.location) : ''}${event.note ? ' · ' + e(event.note) : ''}</small>`, 'data-id="' + e(event.id) + '"', 'workspace-item-link')}
+          ${signedIn() ? reminderStatus(event) : event.remind ? `<span class="event-bell" title="${event.acknowledged ? 'Đã xác nhận' : 'Có nhắc'}">${icon(event.acknowledged ? 'check' : 'bell')}</span>` : ''}</div>`).join('') : '<p class="workspace-empty">Chưa có sự kiện, hạn chót hay ghi chú lịch.</p>'}
         ${data.reminders.length ? `<details class="workspace-details"><summary>Nhắc hằng ngày</summary><p>${data.reminders.filter(item => item.enabled).map(item => `${({ morning: 'Mục tiêu ngày mới', noon: 'Kiểm tra tiến độ', evening: 'Nhìn lại hôm nay' })[item.kind]} ${e(item.time.slice(0, 5))}`).join(' · ') || 'Đang tắt'}.</p></details>` : ''}
-      </section>
-      ${action('edit-event', icon('plus') + ' Thêm lịch trình', '', 'primary-button workspace-add')}</section>`;
+      </section></section>`;
+  }
+
+  function reminderStatus(event) {
+    if (!event.time && !event.cancellingPush) return '';
+    const jobs = event.pushStatus || [];
+    const future = jobs.filter(job => Date.parse(job.at) > Date.now());
+    const scheduledText = jobs.filter(job => job.status === 'scheduled').map(job => `${job.offset} phút`).join(' và ');
+    const text = event.cancellingPush ? 'Đang chờ hủy nhắc cũ.' :
+      future.some(job => job.status === 'no_device') ? 'Chưa có thiết bị nhận thông báo.' :
+      future.some(job => job.status === 'failed' || job.status === 'pending') || (!event.startAt && !jobs.length) ? 'Nhắc lịch đang chờ thiết lập.' :
+      scheduledText ? `Đã lên lịch nhắc trước ${scheduledText}.` : 'Không còn mốc nhắc trong tương lai.';
+    const retry = event.cancellingPush || future.some(job => ['no_device','failed','pending'].includes(job.status));
+    return `<div class="calendar-push-status"><small>${text}</small>${retry ? action('retry-calendar-push', 'Thử lại', '', 'text-button') : ''}</div>`;
+  }
+
+  function renderToday(date) {
+    const events = calendarEvents().filter(event => event.date === date).sort(byTime);
+    if (!events.length) return '';
+    return `<section class="panel calendar-today" aria-label="Lịch trình hôm nay"><div class="section-title-icon">${icon('calendar')}<h2>Lịch trình hôm nay</h2></div>
+      <ul>${events.map(event => `<li><span class="event-time">${e(event.time || 'Cả ngày')}</span><div>
+        <strong>${e(event.title)}</strong>${event.location ? `<p>${e(event.location)}</p>` : ''}${event.note ? `<p>${e(event.note)}</p>` : ''}</div></li>`).join('')}</ul></section>`;
   }
 
   function renderPhases() {
@@ -159,9 +189,12 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     let fields = input('title', collection === 'events' ? 'Tên' : 'Tiêu đề', (draft || item)?.title, 'text', 'required maxlength="120"');
     if (collection === 'events') {
       fields += select('kind', 'Loại', Object.entries(KINDS), item?.kind);
-      fields += input('date', 'Ngày', item?.date || calendarDate, 'date', 'required');
-      fields += input('time', 'Giờ Việt Nam', item?.time, 'time');
-      fields += `<label class="workspace-checkbox"><input type="checkbox" name="remind" ${item?.remind ? 'checked' : ''}> Nhắc trong ứng dụng</label><p class="field-hint">Nhắc khi Super Day đang mở. Cần có giờ để đặt nhắc.</p>`;
+      fields += input('date', 'Ngày', item?.date || calendarDate || calendarToday(), 'date', 'required');
+      const eventZone = item?.timezone || zone();
+      fields += input('time', eventZone === DEFAULT_ZONE ? 'Giờ Việt Nam' : `Giờ (${e(eventZone)})`, item?.time, 'time');
+      fields += input('location', 'Địa điểm', item?.location, 'text', 'maxlength="300"');
+      fields += signedIn() ? '<p class="field-hint">Lịch có giờ được nhắc trước 60 và 15 phút khi các mốc này còn ở tương lai.</p>' :
+        `<label class="workspace-checkbox"><input type="checkbox" name="remind" ${item?.remind ? 'checked' : ''}> Nhắc trong ứng dụng</label><p class="field-hint">Nhắc khi Super Day đang mở. Cần có giờ để đặt nhắc.</p>`;
     }
     fields += textarea('note', 'Nội dung', (draft || item)?.note, collection === 'events' ? 'maxlength="5000" rows="3"' : 'rows="5"');
     open((item ? 'Sửa ' : 'Thêm ') + title, `<form data-workspace-form="${collection}" data-id="${e(item?.id)}">${fields}
@@ -184,9 +217,9 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     if (!item.title) return error(collection === 'ideas' ? 'Vui lòng nhập tiêu đề.' : 'Vui lòng nhập tên.');
     if (collection === 'events') {
       const date = field('date'), time = field('time'), remind = values.has('remind');
-      if (!validDate(date) || (remind && !/^\d\d:\d\d$/.test(time))) return error('Chọn ngày hợp lệ và nhập giờ nếu muốn nhắc.');
+      if (!validCalendarDate(date) || ((time || remind) && !calendarTime.test(time))) return error('Chọn ngày hợp lệ và nhập giờ nếu muốn nhắc.');
       const unchanged = current && current.date === date && current.time === time && current.remind === remind;
-      item = { ...item, date, time, remind, kind: field('kind'), snoozes: unchanged ? current.snoozes : 0,
+      item = { ...item, date, time, timezone: current?.timezone || zone(), location: field('location'), remind, kind: field('kind'), snoozes: unchanged ? current.snoozes : 0,
         nextAt: unchanged ? current.nextAt : 0, acknowledged: unchanged && current.acknowledged, alertedAt: unchanged ? current.alertedAt : 0 };
       calendarDate = date;
     }
@@ -213,6 +246,10 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   }
 
   function showReminders() {
+    if (signedIn()) {
+      const upcoming = calendarEvents().filter(event => event.time && event.date >= calendarToday()).sort((a,b) => a.date.localeCompare(b.date) || byTime(a,b));
+      return open('Nhắc lịch', upcoming.length ? upcoming.map(event => `<div class="reminder-inbox-row"><div><strong>${e(event.title)}</strong><small>${e(event.time)} · ${e(dateLabel(event.date))}</small></div>${reminderStatus(event)}</div>`).join('') : '<p class="dialog-copy">Chưa có lịch sắp tới có giờ.</p>');
+    }
     const list = reminders();
     open('Nhắc lịch', list.length ? list.map(entry => `<div class="reminder-inbox-row"><div><strong>${e(entry.title)}</strong><small>${e(entry.time)} · ${e(dateLabel(entry.date))}${entry.nextAt ? ' · Đã hẹn nhắc lại' : ''}</small></div>
       ${action('show-reminder', 'Mở', 'data-id="' + e(entry.id) + '"', 'text-button')}</div>`).join('') :
@@ -229,7 +266,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   }
 
   function tick() {
-    if (document.hidden || dialog.open || document.querySelector('.daily-opening[open], .voice-recorder-dialog[open]')) return;
+    if (signedIn() || document.hidden || dialog.open || document.querySelector('.daily-opening[open], .voice-recorder-dialog[open]')) return;
     const ready = reminders().find(entry => dueTime(entry) <= Date.now() && entry.alertedAt !== dueTime(entry));
     if (!ready) return;
     if (update('events', list => list.map(entry => entry.id === ready.id ? { ...entry, alertedAt: dueTime(entry) } : entry))) showReminder(ready.id);
@@ -238,10 +275,10 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   function handle(button) {
     const { workspaceAction: name, id, value } = button.dataset;
     if (!name) return;
-    if (name === 'calendar-today') { calendarDate = localDate(); return render(); }
+    if (name === 'calendar-today') { calendarDate = calendarToday(); return render(); }
     if (name === 'calendar-date') { calendarDate = value; return render(); }
     if (name === 'calendar-shift') {
-      const d = new Date(calendarDate.slice(0, 7) + '-01T12:00Z');
+      const d = new Date((calendarDate || calendarToday()).slice(0, 7) + '-01T12:00Z');
       d.setUTCMonth(d.getUTCMonth() + Number(value));
       calendarDate = d.toISOString().slice(0, 10);
       return render();
@@ -251,7 +288,12 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     if (name === 'edit-idea') return edit('ideas', id);
     if (name === 'voice-idea') return startIdeaVoice();
     if (name === 'voice-roadmap') return startRoadmapVoice();
-    if (name === 'sync-workspace' && ['ideas', 'phases'].includes(value)) return store.sync(value);
+    if (name === 'voice-calendar') return startCalendarVoice();
+    if (name === 'sync-workspace' && ['ideas', 'phases', 'events'].includes(value)) return store.sync(value);
+    if (name === 'retry-calendar-push' && signedIn()) return (async () => {
+      try { await retryCalendarPush(); await store.sync('events'); if (dialog.open && dialog.contains(button)) showReminders(); }
+      catch { toast('Chưa thiết lập được nhắc lịch. Hãy thử lại.'); }
+    })();
     if (name === 'idea-tab' && Object.hasOwn(ideaTabs, value)) { ideaTab = value; return render(); }
     if (name === 'view-idea') {
       const item = snapshot().ideas.find(idea => idea.id === id);
@@ -324,6 +366,16 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       ?.querySelector('[data-phase-grip]')?.focus({ preventScroll: true });
   }
 
+  async function saveVoiceCalendar(capture, event) {
+    if (capture.owner !== key()) throw Error('Tài khoản đã thay đổi. Lịch trình chưa được lưu.');
+    if (!store.contains('events', capture.id)) {
+      calendarDate = event.date;
+      if (!update('events', list => [...list, { ...event, id: capture.id, kind: 'event' }])) throw Error('Thiết bị chưa lưu được lịch trình.');
+    }
+    await confirmVoiceSync('events');
+    if (capture.owner === key()) toast('Đã lưu lịch trình.');
+  }
+
   async function saveRoadmap(capture, phases) {
     if (capture.owner !== key()) throw Error('Tài khoản đã thay đổi. Bản ghi chưa được lưu.');
     const additions = phases.map((phase, i) => ({ ...phase, id: `${capture.id}-${i}` }));
@@ -335,9 +387,10 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     if (capture.owner === key()) toast(`Đã lưu ${additions.length} giai đoạn.`);
   }
 
-  return { renderCalendar, renderPhases, renderIdeas, handle, submit, snapshot, tick, reset, saveVoiceIdea, saveRoadmap, movePhase, refreshIdeaList,
+  return { renderCalendar, renderToday, renderPhases, renderIdeas, handle, submit, snapshot, tick, reset, saveVoiceIdea, saveRoadmap, saveVoiceCalendar, movePhase, refreshIdeaList,
     sync: store.sync,
     captureVoiceIdea: () => ({ owner: key(), id: crypto.randomUUID() }),
+    captureVoiceCalendar: () => ({ owner: key(), id: crypto.randomUUID(), timezone: zone() }),
     setSearch(value) {
       search = value;
       refreshIdeaList();

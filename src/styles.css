@@ -1274,6 +1274,17 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
   border-radius: 50%;
   box-shadow: 0 4px 15px #243b3029;
 }
+.calendar-launch { position: fixed; z-index: 21; inset-inline-end: max(10px, env(safe-area-inset-right)); bottom: calc(var(--nav-space) + 12px); display: flex; gap: 8px; }
+.calendar-launch .primary-button { width: 48px; height: 48px; padding: 0; border-radius: 50%; box-shadow: 0 4px 15px #243b3029; }
+.workspace-calendar { padding-bottom: 58px; }
+.calendar-push-status { grid-column: 2 / -1; color: var(--muted); font-size: var(--text-xs); }
+.calendar-today { margin-top: 16px; }
+.calendar-today ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.calendar-today li { display: grid; grid-template-columns: minmax(62px, max-content) minmax(0,1fr); gap: 10px; padding: 8px 0; overflow-wrap: anywhere; }
+.calendar-today li + li { border-top: 1px solid var(--line); }
+.calendar-today li p { color: var(--muted); white-space: pre-wrap; }
+.calendar-review { display: grid; gap: 8px; }
+.calendar-review :is(input, textarea) { display: block; width: 100%; padding: 7px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 .workspace-heading { gap: 8px; }
 .workspace-heading::before { right: 0; }
 .workspace-add { flex: none; min-width: 44px; min-height: 44px; padding: 0; }
@@ -1284,7 +1295,7 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .idea-link > span { min-width: 0; overflow-wrap: anywhere; }
 .idea-excerpt { display: block; margin-block: 3px; color: var(--muted); font-size: var(--text-sm); }
 @media (min-width: 1024px) {
-  .voice-launch { inset-inline-end: 24px; bottom: 24px; }
+  .voice-launch, .calendar-launch { inset-inline-end: 24px; bottom: 24px; }
 }
 [data-workspace-form] input:not([type=checkbox]), [data-workspace-form] textarea, [data-workspace-form] select {
   width: 100%;
@@ -1372,7 +1383,7 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
   .workspace-heading::before { right: 0; }
   .app-dock { grid-row: 2; display: block; position: relative; z-index: 20; }
   .app-dock .sidebar { position: static; border-bottom: 0; background: #fbf6ef; backdrop-filter: none; padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
-  .app-dock .voice-launch { position: absolute; bottom: calc(100% + 12px); }
+  .app-dock :is(.voice-launch, .calendar-launch) { position: absolute; bottom: calc(100% + 12px); }
   [data-nav-keyboard] .app-dock { visibility: hidden; }
   [data-nav-keyboard] #app > .page { position: absolute; grid-row: auto; inset: var(--keyboard-top) 0 auto; height: var(--keyboard-height); }
   .idea-editor-dialog {

@@ -135,5 +135,48 @@ do $$ begin
   begin perform * from public.tasks; raise exception 'Anonymous read accepted'; exception when insufficient_privilege then null; end;
   begin perform * from public.workspace_lists; raise exception 'Anonymous workspace read accepted'; exception when insufficient_privilege then null; end;
   begin perform public.write_workspace_list(gen_random_uuid(), 'ideas', null, '[]'); raise exception 'Anonymous workspace write accepted'; exception when insufficient_privilege then null; end;
+  begin perform public.load_calendar_events(gen_random_uuid()); raise exception 'Anonymous calendar read accepted'; exception when insufficient_privilege then null; end;
+end $$;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare
+  revision uuid;
+  payload jsonb := jsonb_build_array(jsonb_build_object('id','calendar-test','title','Cuộc hẹn đi ăn tối',
+    'date',(now() at time zone 'Asia/Ho_Chi_Minh')::date+2,'time','19:00','timezone','Asia/Ho_Chi_Minh','location','Hà Nội'));
+begin
+  revision := public.write_calendar_events(auth.uid(), null, payload);
+  if (public.load_calendar_events(auth.uid())->'items'->0->>'location') <> 'Hà Nội' or
+    (select start_at at time zone 'UTC' from public.calendar_events where id='calendar-test')::time <> '12:00'::time then
+    raise exception 'Calendar location or timezone was not saved';
+  end if;
+  if (select count(*) from public.calendar_push_jobs where wanted and (scheduled_at at time zone 'UTC')::time in ('11:00'::time,'11:45'::time)) <> 2 then
+    raise exception 'Calendar must queue both reminders at the correct UTC time';
+  end if;
+  begin perform public.write_calendar_events(auth.uid(), null, payload); raise exception 'Calendar accepted a stale write'; exception when serialization_failure then null; end;
+  revision := public.write_calendar_events(auth.uid(), revision, jsonb_set(payload,'{0,time}','"20:00"'));
+  if (select count(*) from public.calendar_push_jobs where not wanted) <> 2 or
+     (select count(*) from public.calendar_push_jobs where wanted and (scheduled_at at time zone 'UTC')::time in ('12:00'::time,'12:45'::time)) <> 2 then
+    raise exception 'Calendar edit failed to replace the reminders';
+  end if;
+  revision := public.write_calendar_events(auth.uid(), revision, jsonb_set(payload,'{0,removed}','true'));
+  perform public.write_calendar_events(auth.uid(), revision, payload);
+  if exists(select 1 from public.calendar_push_jobs where wanted) or not (select removed from public.calendar_events where id='calendar-test') then
+    raise exception 'Calendar deletion did not cancel reminders or allowed a stale import';
+  end if;
+  begin update public.calendar_events set title='Direct write'; raise exception 'Calendar accepts direct writes'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $$ begin
+  if exists(select 1 from public.calendar_events) or exists(select 1 from public.calendar_push_jobs) or
+    public.load_calendar_events('11111111-1111-4111-8111-111111111111') is not null then raise exception 'Calendar data visible across accounts'; end if;
+  begin perform public.write_calendar_events('11111111-1111-4111-8111-111111111111', null, '[]'); raise exception 'Calendar accepted a foreign owner'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set local role service_role;
+do $$ begin
+  if exists(select 1 from public.claim_calendar_push(null,false)) then raise exception 'A deleted event produced a notification'; end if;
+  if (select count(*) from public.calendar_push_jobs where status='cancelled') <> 4 then raise exception 'Superseded unsent notices were not discarded'; end if;
 end $$;
 rollback;

@@ -1,5 +1,6 @@
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0';
 import { notificationContent, notificationUrl } from '../_shared/notifications.js';
+import { processCalendarPush } from '../_shared/calendar-push.js';
 
 type NotificationJob = { id: string; user_id: string; kind: string; local_date: string };
 const errorCode = (err: unknown) => err instanceof Error ? err.message : 'unknown';
@@ -14,13 +15,17 @@ Deno.serve(async req => {
     cors = { 'Access-Control-Allow-Origin': new URL(appUrl).origin, 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info', 'Access-Control-Allow-Methods': 'POST, OPTIONS', 'Vary': 'Origin' };
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method !== 'POST') return json({ error: 'Phương thức không hợp lệ.' }, 405, cors);
-    const { action } = await req.json();
-    if (action !== 'test' && action !== 'cron') return json({ error: 'Thao tác không hợp lệ.' }, 400, cors);
+    const { action, retry, owner } = await req.json();
+    if (!['test', 'cron', 'calendar', 'calendar-queue'].includes(action)) return json({ error: 'Thao tác không hợp lệ.' }, 400, cors);
     const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
     let userId: string | null = null;
-    if (action === 'cron') {
+    if (action === 'cron' || action === 'calendar-queue') {
       const secret = env('REMINDER_CRON_SECRET');
       if (secret.length < 32 || req.headers.get('x-cron-secret') !== secret) return json({ error: 'Không có quyền.' }, 401, cors);
+      if (action === 'calendar-queue') {
+        if (typeof owner !== 'string' || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(owner)) return json({ error: 'Tài khoản không hợp lệ.' }, 400, cors);
+        userId = owner;
+      }
     } else {
       const token = req.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
       if (!token) return json({ error: 'Cần đăng nhập.' }, 401, cors);
@@ -29,6 +34,11 @@ Deno.serve(async req => {
       userId = data.user.id;
     }
     const appId = env('ONESIGNAL_APP_ID');
+    const calendar = () => processCalendarPush(db, { appId, key: env('ONESIGNAL_REST_API_KEY'), appUrl }, userId, action === 'calendar' && retry === true);
+    if (action === 'calendar' || action === 'calendar-queue') {
+      await calendar();
+      return json({ accepted: true }, 200, cors);
+    }
     async function send(job: NotificationJob) {
       if (job.kind !== 'test') {
         const { data: setting, error: settingError } = await db.from('reminder_settings').select('enabled').eq('user_id', job.user_id).eq('kind', job.kind).single();
@@ -75,6 +85,7 @@ Deno.serve(async req => {
       }
     }
     if (action === 'cron') {
+      const pendingCalendar = calendar().catch(() => { console.error('calendar_push_queue'); });
       const { data: jobs, error } = await db.rpc('claim_due_reminders');
       if (error) throw Error('database');
       let sent = 0, failed = 0, skipped = 0;
@@ -84,6 +95,7 @@ Deno.serve(async req => {
           catch (err) { failed++; await db.from('notification_jobs').update({ status: 'failed', error: errorCode(err) }).eq('id', job.id); }
         }));
       }
+      await pendingCalendar;
       return json({ sent, failed, skipped }, 200, cors);
     }
     return json({ error: 'Thao tác không hợp lệ.' }, 400, cors);

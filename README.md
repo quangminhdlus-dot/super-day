@@ -61,7 +61,7 @@ Danh sách địa danh được đóng gói tại [daily-places.js](src/lib/dail
 
 Thanh điều hướng gồm Hôm nay, Hành trình, Giai đoạn và Ý tưởng. Mở Lịch ngay trong Hành trình. Cài đặt nằm ở nút góc trên và có thể đóng để về đúng màn trước đó.
 
-Lịch trình lưu trên thiết bị. Ý tưởng và lộ trình đồng bộ theo tài khoản đã đăng nhập, cùng các thay đổi đã lưu ngoại tuyến khi kết nối trở lại. Bản mới nhập dữ liệu cũ từ mỗi thiết bị khi thiết bị đó mở Super Day với tài khoản tương ứng. Các mục này đều có trong tệp xuất JSON. Nhắc lịch dùng giờ Việt Nam và chạy khi Super Day đang mở trên màn hình. Anh có thể hoãn 5, 10 hoặc 15 phút tối đa ba lần, hoặc xác nhận đã xem. Các nhắc lịch mới chưa có push khi ứng dụng đã đóng. Nhắc hằng ngày qua OneSignal vẫn dùng hệ thống cũ.
+Lịch trình, ý tưởng và lộ trình đồng bộ theo tài khoản đã đăng nhập. Super Day nhập các lịch cũ chưa có trên máy chủ và gửi thay đổi ngoại tuyến khi kết nối trở lại. Các mục này đều có trong tệp xuất JSON. Trong Hành trình → Lịch, dùng dấu cộng để nhập tay hoặc micro để nói lịch bằng tiếng Việt. Lịch có giờ dùng múi giờ của sự kiện và được OneSignal lên lịch nhắc trước 60 và 15 phút khi còn đủ thời gian. Mục Hôm nay hiển thị sự kiện theo ngày trong múi giờ tài khoản. Bản trải nghiệm lưu trên thiết bị và chỉ nhắc khi ứng dụng đang mở.
 
 Âm lịch 2000–2100 dùng bảng sóc và Đông chí theo UTC+7. Tham khảo [quy tắc âm lịch Việt Nam](https://www.xemamlich.uhm.vn/calrules_en.html). Tạo lại bảng khi cần bằng `npm install --prefix work/lunar-tools --no-save astronomy-engine@2.1.19` rồi chạy `node scripts/generate-vn-lunar.mjs work/lunar-tools`. Trình duyệt không tải Astronomy Engine.
 

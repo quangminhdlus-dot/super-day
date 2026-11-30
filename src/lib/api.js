@@ -24,12 +24,25 @@ export async function loadAccount() {
 }
 export async function loadWorkspaceList(owner, kind) {
   const db = await getClient();
+  if (kind === 'events') {
+    const { data, error } = await db.rpc('load_calendar_events', { p_owner: owner });
+    if (error) throw error;
+    if (!Array.isArray(data?.items)) throw Error('Chưa nhận được lịch trình từ máy chủ.');
+    return data;
+  }
   const { data, error } = await db.from('workspace_lists').select('items,revision').eq('user_id', owner).eq('collection', kind).maybeSingle();
   if (error) throw error;
   return data || { items: [], revision: null };
 }
 export async function writeWorkspaceList(owner, kind, revision, items) {
   const db = await getClient();
+  if (kind === 'events') {
+    const { data, error } = await db.rpc('write_calendar_events', { p_owner: owner, p_revision: revision, p_items: items });
+    if (error) throw error;
+    if (typeof data !== 'string') throw Error('Chưa xác nhận được lịch trình trên máy chủ.');
+    await edge('calendar').catch(() => {}); // The server queue retains pending reminders if push is unavailable.
+    return (await loadWorkspaceList(owner, kind).catch(() => null))?.items;
+  }
   const { data, error } = await db.rpc('write_workspace_list', { p_owner: owner, p_collection: kind, p_revision: revision, p_items: items });
   if (error) throw error;
   if (typeof data !== 'string') throw Error('Chưa xác nhận được bản đồng bộ.');
@@ -41,8 +54,8 @@ export async function mutate(op) {
     : await db.rpc('mutate', { p_mutation_id: op.id, p_kind: op.kind, p_payload: op.payload });
   if (error) throw error; return data;
 }
-export async function edge(action) {
-  const db = await getClient(); const { data, error } = await db.functions.invoke('reminders', { body: { action } });
+export async function edge(action, options = {}) {
+  const db = await getClient(); const { data, error } = await db.functions.invoke('reminders', { body: { action, ...options } });
   if (error || data?.error) {
     let message = data?.error;
     if (!message && error?.context) try { message = (await error.context.json()).error; } catch {}
