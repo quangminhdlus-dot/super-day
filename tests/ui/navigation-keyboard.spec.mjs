@@ -1,6 +1,6 @@
 import { test, expect } from './existing-app.mjs';
 
-test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+test.use({ viewport: { width: 440, height: 956 }, deviceScaleFactor: 3, isMobile: true, hasTouch: true });
 
 test('The mobile navigation hides for the keyboard and returns after notes save and tabs change', async ({ page }) => {
   await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={};' }));
@@ -20,12 +20,17 @@ test('The mobile navigation hides for the keyboard and returns after notes save 
   await page.goto('./?view=today');
   const nav = page.locator('.sidebar');
   const note = page.locator('[data-reflection]');
+  await page.locator('html').evaluate(root => root.style.setProperty('--dock-bottom-inset', '34px'));
   const original = await nav.boundingBox();
-  expect(original.y + original.height).toBe(844);
+  expect(original.y + original.height).toBe(956);
+  await expect(nav).toHaveCSS('padding-bottom', '39px');
+  const navButtons = await nav.locator('nav').boundingBox();
+  expect(navButtons.y + navButtons.height).toBeLessThanOrEqual(956 - 34);
   for (const text of ['Dòng ngắn', 'Nội dung ghi chú dài. '.repeat(80).trim()]) {
     await note.focus();
     await page.evaluate(() => window.keyboardFixture(true));
     await expect(nav).toBeHidden();
+    expect(await nav.boundingBox()).toEqual(original);
     await note.fill(text);
     await note.blur();
     await expect(nav).toBeHidden();
@@ -34,6 +39,7 @@ test('The mobile navigation hides for the keyboard and returns after notes save 
     await expect.poll(() => nav.boundingBox()).toEqual(original);
   }
   await page.reload();
+  await page.locator('html').evaluate(root => root.style.setProperty('--dock-bottom-inset', '34px'));
   await expect(note).toHaveValue('Nội dung ghi chú dài. '.repeat(80).trim());
   for (const name of ['Ý tưởng', 'Giai đoạn', 'Hành trình', 'Hôm nay']) {
     await nav.getByRole('button', { name, exact: true }).tap();

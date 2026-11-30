@@ -111,14 +111,16 @@ test('The roadmap appends phases, renumbers after moving and keeps legacy fields
     localStorage.setItem('super-day:workspace:v1:demo', JSON.stringify({ phases: [phase] }));
   });
   await page.goto('./?view=phases');
-  await page.getByRole('button', { name: 'Thêm giai đoạn' }).tap();
+  const add = page.getByRole('button', { name: 'Thêm giai đoạn' });
+  await expect(add).toHaveText('');
+  await add.tap();
   await modal(page).getByLabel('Tiêu đề', { exact: true }).fill('Chuẩn bị ra mắt');
   await modal(page).getByLabel('Nội dung').fill('Viết đề cương và đọc lại.');
   await expect(modal(page).locator('input[type=date]')).toHaveCount(0);
   await save(page);
   const phases = page.locator('.roadmap h2');
   await expect(phases).toHaveText(['Việc trước', 'Chuẩn bị ra mắt']);
-  await page.getByRole('button', { name: 'Đưa Chuẩn bị ra mắt lên', exact: true }).tap();
+  await page.getByRole('button', { name: 'Kéo để di chuyển Chuẩn bị ra mắt', exact: true }).press('ArrowUp');
   await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
   await expect(page.locator('.roadmap-number')).toHaveText(['01', '02']);
   await page.getByRole('button', { name: 'Chỉnh sửa Việc trước', exact: true }).tap();
@@ -129,6 +131,9 @@ test('The roadmap appends phases, renumbers after moving and keeps legacy fields
   const previous = await page.evaluate(() => JSON.parse(localStorage.getItem('super-day:workspace:v1:demo')).phases.find(item => item.id === 'old-phase'));
   expect(previous).toMatchObject({ note: 'Nội dung sau khi sửa', start: '2026-11-03', goals: [{ text: 'Giữ mục tiêu cũ', done: true }], position: 2 });
   await page.getByRole('button', { name: 'Xóa Chuẩn bị ra mắt', exact: true }).tap();
+  await modal(page).getByRole('button', { name: 'Hủy' }).tap();
+  await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
+  await page.getByRole('button', { name: 'Xóa Chuẩn bị ra mắt', exact: true }).tap();
   await modal(page).getByRole('button',{name:'Xóa',exact:true}).tap();
   await expect(phases).toHaveText(['Việc trước']);
   await expect(page.locator('.roadmap-number')).toHaveText(['01']);
@@ -137,7 +142,9 @@ test('The roadmap appends phases, renumbers after moving and keeps legacy fields
 test('Ideas can be searched, completed, moved to trash and restored with their content', async ({ page }) => {
   await page.goto('./?view=ideas');
   await expect(page.getByRole('heading', { name: 'Chưa có ý tưởng' })).toBeVisible();
-  await page.getByRole('button', { name: 'Thêm ý tưởng' }).tap();
+  const add = page.getByRole('button', { name: 'Thêm ý tưởng' });
+  await expect(add).toHaveText('');
+  await add.tap();
   await modal(page).getByLabel('Tiêu đề').fill('Thử điều mới');
   await expect(modal(page).getByLabel('Chủ đề')).toHaveCount(0);
   await modal(page).getByRole('button', { name: 'Lưu ý tưởng' }).tap();
@@ -146,6 +153,16 @@ test('Ideas can be searched, completed, moved to trash and restored with their c
   await modal(page).getByRole('button', { name: 'Lưu ý tưởng' }).tap();
   const card = page.locator('.idea-card');
   await expect(card).toContainText('Thử điều mới');
+  const geometry = await page.locator('main').evaluate(main => {
+    const { left, right } = main.getBoundingClientRect();
+    const gutters = ['.workspace-heading', '.workspace-search', '.idea-tabs', '.idea-card'].map(selector => {
+      const box = main.querySelector(selector).getBoundingClientRect();
+      return [Math.round(box.left - left), Math.round(right - box.right)];
+    });
+    return { gutters, overflow: main.scrollWidth > main.clientWidth };
+  });
+  expect(geometry.gutters.every(([left, right]) => left === right && left === geometry.gutters[0][0])).toBe(true);
+  expect(geometry.overflow).toBe(false);
   await page.reload();
   await expect(card).toHaveCount(1);
   await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('không trùng');

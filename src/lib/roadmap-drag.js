@@ -40,6 +40,18 @@ export function installRoadmapDrag(document, move) {
     }
   }
 
+  document.addEventListener('keydown', event => {
+    const handle = event.target.closest('[data-phase-grip]');
+    if (!handle || drag || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
+    event.preventDefault();
+    const row = handle.closest(rowSelector);
+    const target = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+    if (target) move(row.dataset.roadmapPhase, target.dataset.roadmapPhase);
+  });
+  document.addEventListener('contextmenu', event => {
+    if (event.target.closest('[data-phase-grip]')) event.preventDefault();
+  });
+
   document.addEventListener('pointerdown', event => {
     const handle = event.target.closest('[data-phase-grip]');
     if (!handle || drag || event.button !== 0) return;

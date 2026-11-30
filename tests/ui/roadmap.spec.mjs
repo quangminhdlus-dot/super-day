@@ -12,6 +12,10 @@ test('Drag the roadmap handle and keep the new sequence on reload', async ({ pag
   });
   await page.goto('./?view=phases');
   const grip = page.getByRole('button', { name: 'Kéo để di chuyển Nghiên cứu' });
+  const first = page.locator('.roadmap-step').first();
+  await expect(first.getByRole('button', { name: 'Chỉnh sửa Nghiên cứu' })).toHaveText('');
+  await expect(first.getByRole('button', { name: 'Xóa Nghiên cứu' })).toHaveText('');
+  await expect(first.getByRole('button')).toHaveCount(3);
   const lower = page.locator('.roadmap-step').last();
   const a = await grip.boundingBox(), b = await lower.boundingBox();
   const x = Math.round(a.x + a.width / 2), start = Math.round(a.y + a.height / 2), end = Math.round(b.y + b.height / 2);
@@ -27,6 +31,7 @@ test('Drag the roadmap handle and keep the new sequence on reload', async ({ pag
     await page.mouse.up();
   }
   await expect(page.locator('.roadmap h2')).toHaveText(['Thiết kế', 'Ra mắt', 'Nghiên cứu']);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.roadmap h2')).toHaveText(['Thiết kế', 'Ra mắt', 'Nghiên cứu']);
   await expect(page.locator('.roadmap-number')).toHaveText(['01', '02', '03']);
@@ -78,7 +83,7 @@ test('A second device loads legacy imports and sees reordered phases and idea st
   await page.goto('./?view=phases');
   await expect.poll(() => remote.get('phases')?.items.length).toBe(2);
   await expect.poll(() => remote.get('ideas')?.items.length).toBe(1);
-  await page.getByRole('button', { name: 'Đưa Mốc sau lên' }).tap();
+  await page.getByRole('button', { name: 'Kéo để di chuyển Mốc sau' }).press('ArrowUp');
   const expected = ['Mốc sau', 'Mốc đầu', 'Thêm ở máy khác'];
   await expect.poll(() => remote.get('phases')?.items.map(item => item.title)).toEqual(expected);
 

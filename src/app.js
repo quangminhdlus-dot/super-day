@@ -15,6 +15,8 @@ installViewportGuard(document);
 
 const paths = {
   grip: '<path d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" stroke-width="3"/>',
+  pencil: '<path d="m15 5 4 4M4 20l1-5L16 4a2.8 2.8 0 0 1 4 4L9 19z"/>',
+  trash: '<path d="M4 7h16m-10 4v6m4-6v6M9 7V4h6v3M6 7l1 13h10l1-13"/>',
   more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
   bulb: '<path d="M8 16c0-2-4-3.3-4-8a8 8 0 0 1 16 0c0 4.7-4 6-4 8m-7 4h6m-5 3h4m-5-7h6"/>',
@@ -381,9 +383,10 @@ function render() {
   resizeTaskFields();
   if (id) { const input = document.getElementById(id); if (input) { input.focus({ preventScroll: true }); if (selection && input.setSelectionRange) try { input.setSelectionRange(...selection); } catch {} } }
 }
-function openDialog(title, content, { ideaEditor = false } = {}) {
-  dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-dialog-close aria-label="Đóng" ${ideaEditor ? 'autofocus' : ''}>${icon('close')}</button></div>${content}`;
+function openDialog(title, content, { ideaEditor = false, phaseEditor = false } = {}) {
+  dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-dialog-close aria-label="Đóng" ${ideaEditor || phaseEditor ? 'autofocus' : ''}>${icon('close')}</button></div>${content}`;
   dialog.classList.toggle('idea-editor-dialog', ideaEditor);
+  dialog.classList.toggle('phase-editor-dialog', phaseEditor);
   dialog.showModal();
 }
 function showLogin(mode = 'password') {
