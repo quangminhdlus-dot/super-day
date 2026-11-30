@@ -425,13 +425,10 @@ dialog form>.primary-button{width:100%;margin-top:5px}
   border-top-color:currentColor;border-right-color:currentColor;border-radius:50%;
   animation:rv-spin 1s linear infinite;
 }
-.voice-recorder-dialog[data-phase="processing"]{
-  width:104px;min-height:104px;padding:20px;border:0;border-radius:24px;overflow:hidden;
+.voice-recorder-dialog[data-phase="processing"], .voice-recorder-dialog[data-phase="complete"]{
+  width:min(280px, calc(100% - 28px));padding:20px;border:0;border-radius:24px;
 }
-.voice-recorder-dialog[data-phase="processing"] .rv-heading,
-.voice-recorder-dialog[data-phase="processing"] .rv-recording,
-.voice-recorder-dialog[data-phase="processing"] .rv-message,
-.voice-recorder-dialog[data-phase="processing"] .rv-retry{display:none!important}
+.voice-recorder-dialog:is([data-phase="processing"],[data-phase="complete"]) :is(.rv-heading,.rv-recording,.rv-retry){display:none!important}
 .voice-recorder-dialog[data-phase="error"] .rv-heading,
 .voice-recorder-dialog[data-phase="error"] .rv-recording{display:none!important}
 .voice-recorder-dialog[data-phase="error"] .rv-message{margin-top:0}
@@ -1258,10 +1255,11 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .workspace-search { display: flex; align-items: center; padding-inline: 12px; gap: 8px; border: 1px solid var(--line); background: var(--surface-raised); border-radius: 14px; }
 .workspace-search .icon { width: 18px; color: var(--dim); }
 .workspace-search input { min-width: 0; width: 100%; min-height: 44px; background: transparent; border: 0; }
-.page-ideas main { padding-inline-end: calc(70px + env(safe-area-inset-right)); }
-.idea-voice-launch {
+.page-ideas main, .page-phases main { padding-inline-end: calc(70px + env(safe-area-inset-right)); }
+.app-dock { display: contents; }
+.voice-launch {
   position: fixed;
-  z-index: 10;
+  z-index: 21;
   inset-inline-end: max(10px, env(safe-area-inset-right));
   bottom: calc(var(--nav-space) + 12px);
   width: 48px;
@@ -1269,9 +1267,6 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
   padding: 0;
   border-radius: 50%;
   box-shadow: 0 4px 15px #243b3029;
-}
-@media (max-width: 1023px) {
-  .page-ideas:has(.workspace-search:focus-within) .idea-voice-launch { visibility: hidden; }
 }
 .ideas-heading { flex-wrap: wrap; gap: 8px; }
 .ideas-heading .primary-button { padding-inline: 12px; }
@@ -1282,8 +1277,8 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .idea-link > span { min-width: 0; overflow-wrap: anywhere; }
 .idea-excerpt { display: block; margin-block: 3px; color: var(--muted); font-size: var(--text-sm); }
 @media (min-width: 1024px) {
-  .idea-voice-launch { inset-inline-end: 24px; bottom: 24px; }
-  .page-ideas main { padding-inline-end: 88px; }
+  .voice-launch { inset-inline-end: 24px; bottom: 24px; }
+  .page-ideas main, .page-phases main { padding-inline-end: 88px; }
 }
 [data-workspace-form] input:not([type=checkbox]), [data-workspace-form] textarea, [data-workspace-form] select {
   width: 100%;
@@ -1299,6 +1294,7 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .workspace-checkbox input { width: 19px; height: 19px; accent-color: var(--accent); }
 .workspace-form-status:not(:empty) { margin: 5px 0; color: var(--error); }
 .voice-recorder-dialog .rv-abandon { display: flex; margin-inline: auto; color: var(--error); }
+.rv-draft-actions { display:flex; justify-content:center; flex-wrap:wrap; gap:0 10px; }
 .voice-recorder-dialog[data-phase="review"] { width: min(510px, calc(100vw - 28px)); text-align: left; }
 .voice-recorder-dialog[data-phase="review"] :is(.rv-heading,.rv-recording) { display: none; }
 .rv-review details { margin-block: 12px; }
@@ -1306,11 +1302,8 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .roadmap-review-fields { display: grid; gap: 10px; }
 .roadmap-review-fields fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
 .roadmap-review-fields textarea { display: block; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: max(16px, var(--text-body)); }
-.roadmap-review-form .roadmap-replace { display: flex; align-items: center; margin-block: 8px; }
-.roadmap-review-form .roadmap-replace input { width: 20px; min-height: 20px; margin: 0 8px 0 0; }
 .roadmap-add, .roadmap-actions, .roadmap-moves { display: flex; align-items: center; gap: 8px; }
 .roadmap-add { flex-wrap: wrap; }
-.roadmap-mic { color: var(--accent-readable); background: var(--accent-soft); border-radius: 50%; }
 .roadmap { display: grid; gap: 14px; list-style: none; padding: 0; margin: 0; }
 .roadmap-step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: clamp(7px, 3vw, 16px); align-items: start; position: relative; }
 .roadmap-step:not(:last-child)::before { content: ''; position: absolute; left: 16px; top: 15px; bottom: -36px; width: 2px; background: var(--line); }
@@ -1340,13 +1333,24 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .idea-action-list { position: absolute; z-index: 2; inset-inline-end: 5px; top: 43px; width: max-content; max-width: 190px; display: grid; padding: 4px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); box-shadow: 0 7px 18px #243b301f; }
 .workspace-sync { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; margin-bottom: 8px; color: var(--muted); font-size: var(--text-sm); }
 @media (max-width: 1023px) {
-  [data-nav-viewport] .sidebar { inset: 0 0 auto; transform: translateY(calc(var(--nav-viewport-bottom) - 100%)); }
-  [data-nav-keyboard] .sidebar, [data-nav-keyboard] .idea-voice-launch { visibility: hidden; pointer-events: none; }
-  .idea-editor-open { overflow: hidden; overscroll-behavior: none; }
-  .idea-editor-open body { position: fixed; inset: var(--idea-background-top) 0 auto; }
-  .idea-editor-dialog[data-keyboard] {
-    inset: max(env(safe-area-inset-top), calc(var(--idea-viewport-top) + 10px)) 0 auto;
-    max-height: calc(var(--idea-viewport-height) - 20px);
+  html, body { overflow: hidden; overscroll-behavior: none; }
+  #app {
+    height: 100vh;
+    height: var(--keyboard-height, 100dvh);
+    position: absolute;
+    inset: var(--keyboard-top, 0px) 0 auto;
+    display: grid;
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  #app > .page { grid-row: 1; display: grid; grid-template-rows: auto minmax(0, 1fr); min-height: 0; padding-bottom: 0; }
+  #app > .page main { min-height: 0; margin: 0 auto; overflow: auto; overscroll-behavior: contain; scroll-padding-block: 16px; padding-inline-start: max(16px, env(safe-area-inset-left)); }
+  .app-dock { grid-row: 2; display: block; position: relative; z-index: 20; }
+  .app-dock .sidebar { position: static; padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
+  .app-dock .voice-launch { position: absolute; bottom: calc(100% + 12px); }
+  [data-nav-keyboard] .app-dock { display: none; }
+  [data-nav-keyboard] :is(.idea-editor-dialog, .voice-recorder-dialog[data-phase="review"]) {
+    inset: max(env(safe-area-inset-top), calc(var(--keyboard-top) + 10px)) 0 auto;
+    max-height: calc(var(--keyboard-height) - 20px);
     margin: 0 auto;
   }
 }

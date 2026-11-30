@@ -27,14 +27,7 @@ function reviewRoadmap(panel, signal, original, result) {
   const actions = make('div', '', 'button-row');
   actions.append(save, cancel);
 
-  const replace = document.createElement('input');
-  replace.type = 'checkbox';
-  if (result.intent === 'replace') {
-    const label = make('label', '', 'roadmap-replace');
-    label.append(replace, document.createTextNode(' Xác nhận thay thế toàn bộ lộ trình hiện tại'));
-    replace.addEventListener('change', () => { save.textContent = replace.checked ? 'Thay thế lộ trình' : 'Thêm vào cuối lộ trình'; });
-    form.append(entries, add, label, actions);
-  } else form.append(entries, add, actions);
+  form.append(entries, add, actions);
 
   function addPhase(phase = { title: '', note: '' }) {
     if (entries.children.length >= 30) return;
@@ -76,7 +69,7 @@ function reviewRoadmap(panel, signal, original, result) {
       const invalid = phases.findIndex(phase => !phase.title);
       if (invalid >= 0) { entries.children[invalid].querySelector('[name=title]').focus(); return; }
       signal.removeEventListener('abort', abort);
-      resolve({ phases, replace: replace.checked });
+      resolve(phases);
     });
   });
 }
@@ -84,12 +77,17 @@ function reviewRoadmap(panel, signal, original, result) {
 export function createRoadmapRecorder({ save, ...options }) {
   return createVoiceRecorder({
     ...options, id: 'roadmap-voice-dialog', label: 'Ghi âm lộ trình', sendAtLimit: false,
-    async processTranscript({ capture, original, progress, request, active, review }) {
-      const result = progress.result ??= await request('roadmap', original);
+    async processTranscript({ capture, original, progress, request, checkpoint, commit, active, review }) {
+      if (!progress.result) await checkpoint({ result: await request('roadmap', original) });
       if (!active()) return;
-      progress.accepted ??= result.status === 'ready' && result.intent !== 'replace' ? { phases: result.phases, replace: false } :
-        await review((panel, signal) => reviewRoadmap(panel, signal, original, result));
-      if (active() && progress.accepted) save(capture, progress.accepted);
+      const { result } = progress;
+      if (!progress.accepted) {
+        const phases = result.status === 'ready' && result.intent !== 'replace' ? result.phases :
+          await review((panel, signal) => reviewRoadmap(panel, signal, original, result));
+        if (!phases || !active()) return;
+        await checkpoint({ accepted: phases });
+      }
+      await commit(() => save(capture, progress.accepted));
     },
   });
 }

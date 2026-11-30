@@ -89,7 +89,6 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   function renderPhases() {
     const phases = snapshot().phases;
     return `<div class="page-heading simple ideas-heading"><h1>Giai đoạn</h1><div class="roadmap-add">
-      ${action('voice-roadmap', icon('mic'), 'aria-label="Ghi âm lộ trình" title="Ghi âm lộ trình"', 'icon-button roadmap-mic')}
       ${action('edit-phase', icon('plus') + ' Thêm giai đoạn', '', 'primary-button')}</div></div>
       ${syncNotice('phases')}
       ${phases.length ? `<ol class="roadmap" role="list" aria-label="Lộ trình">${phases.map((phase, index) => {
@@ -135,8 +134,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       <label class="workspace-search">${icon('search')}<span class="sr-only">Tìm ý tưởng</span><input type="search" id="idea-search" data-workspace-search placeholder="Tìm ý tưởng..." value="${e(search)}"></label>
       <div class="segmented idea-tabs" role="group" aria-label="Trạng thái ý tưởng">${Object.entries(ideaTabs).map(([value, label]) =>
         action('idea-tab', label, `data-value="${value}" aria-pressed="${value === ideaTab}"`, value === ideaTab ? 'active' : '')).join('')}</div>
-      ${syncNotice('ideas')}<div class="workspace-list" id="idea-results">${renderIdeaList()}</div>
-      ${action('voice-idea', icon('mic'), 'aria-label="Nhập ý tưởng bằng giọng nói" title="Nhập ý tưởng bằng giọng nói"', 'primary-button idea-voice-launch')}`;
+      ${syncNotice('ideas')}<div class="workspace-list" id="idea-results">${renderIdeaList()}</div>`;
   }
 
   function refreshIdeaList() {
@@ -287,10 +285,15 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     }
   }
 
-  function saveVoiceIdea(capture, idea) {
+  async function confirmVoiceSync(kind) {
+    await store.sync(kind);
+    if (store.hasPending(kind)) throw Error('Kết quả đang chờ đồng bộ. Có thể thử lại mà không tạo thêm mục.');
+  }
+
+  async function saveVoiceIdea(capture, idea) {
     if (capture.owner !== key()) throw Error('Tài khoản đã thay đổi. Ý tưởng chưa được lưu.');
     const { id } = capture;
-    if (snapshot().ideas.some(entry => entry.id === id)) return;
+    if (snapshot().ideas.some(entry => entry.id === id)) return confirmVoiceSync('ideas');
     const previousSearch = search;
     const previousTab = ideaTab;
     search = '';
@@ -300,7 +303,8 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       ideaTab = previousTab;
       throw Error('Thiết bị chưa lưu được ý tưởng. Bản ghi vẫn ở đây để thử lại.');
     }
-    toast('Đã lưu ý tưởng.');
+    await confirmVoiceSync('ideas');
+    if (capture.owner === key()) toast('Đã lưu ý tưởng.');
   }
 
   function movePhase(id, target) {
@@ -316,14 +320,15 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       ?.querySelector('[data-phase-grip]')?.focus({ preventScroll: true });
   }
 
-  function saveRoadmap(capture, draft) {
+  async function saveRoadmap(capture, phases) {
     if (capture.owner !== key()) throw Error('Tài khoản đã thay đổi. Bản ghi chưa được lưu.');
-    const additions = draft.phases.map((phase, i) => ({ ...phase, id: `${capture.id}-${i}` }));
-    if (additions.every(phase => snapshot().phases.some(item => item.id === phase.id))) return;
-    if (!update('phases', list => draft.replace ? additions : [...list, ...additions.filter(phase => !list.some(item => item.id === phase.id))])) {
+    const additions = phases.map((phase, i) => ({ ...phase, id: `${capture.id}-${i}` }));
+    const missing = additions.filter(phase => !store.contains('phases', phase.id));
+    if (missing.length && !update('phases', list => [...list, ...missing])) {
       throw Error('Thiết bị chưa lưu được lộ trình. Bản ghi vẫn ở đây để thử lại.');
     }
-    toast(`Đã lưu ${additions.length} giai đoạn.`);
+    await confirmVoiceSync('phases');
+    if (capture.owner === key()) toast(`Đã lưu ${additions.length} giai đoạn.`);
   }
 
   return { renderCalendar, renderPhases, renderIdeas, handle, submit, snapshot, tick, reset, saveVoiceIdea, saveRoadmap, movePhase, refreshIdeaList,

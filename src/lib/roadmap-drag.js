@@ -17,11 +17,12 @@ export function installRoadmapDrag(document, move) {
 
   function autoscroll() {
     if (!drag?.started || !drag.row.isConnected) return;
-    const top = window.visualViewport?.offsetTop || 0;
-    const bottom = top + (window.visualViewport?.height || window.innerHeight);
+    const mobile = window.matchMedia('(max-width: 1023px)').matches;
+    const scroller = mobile ? drag.row.closest('main') : window;
+    const { top, bottom } = mobile ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
     const margin = 65;
     const distance = drag.y < top + margin ? drag.y - top - margin : Math.max(0, drag.y - bottom + margin);
-    if (distance) window.scrollBy({ top: Math.max(-20, Math.min(20, distance / 4)), behavior: 'instant' });
+    if (distance) scroller.scrollBy({ top: Math.max(-20, Math.min(20, distance / 4)), behavior: 'instant' });
     markTarget();
     drag.frame = window.requestAnimationFrame(autoscroll);
   }

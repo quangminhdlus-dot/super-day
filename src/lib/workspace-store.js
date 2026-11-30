@@ -143,5 +143,6 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
     return job;
   }
   return { snapshot, update, sync, storageKey, syncError: kind => errors.has(storageKey() + kind),
+    contains: (kind, id) => read(storageKey())[kind]?.some(item => item.id === id),
     hasPending: kind => Boolean(read(storageKey()).sync?.[kind]?.length) };
 }
