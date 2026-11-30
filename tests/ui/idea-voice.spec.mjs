@@ -209,18 +209,26 @@ test('Manual editor restores the scroll position and navigation after keyboard, 
   await dialog.getByLabel('Nội dung', { exact: true }).focus();
   await page.evaluate(() => window.useFakeKeyboard(true));
   await expect(page.locator('html')).toHaveAttribute('data-nav-keyboard', '');
+  const note = dialog.getByLabel('Nội dung', { exact: true });
+  const draft = 'Nội dung sau khi sửa.\n' + 'Một đoạn dài với nhiều ý.\n'.repeat(80).trimEnd();
+  await note.fill(draft);
+  const editor = await dialog.boundingBox();
+  expect(editor.y + editor.height).toBeLessThanOrEqual(await page.evaluate(() => visualViewport.height + visualViewport.offsetTop));
+  expect(await note.evaluate(field => field.scrollHeight > field.clientHeight)).toBe(true);
   await dialog.getByRole('button', { name: 'Đóng' }).click();
   await page.evaluate(() => window.useFakeKeyboard(false));
   await expect.poll(() => scroller.evaluate(main => main.scrollTop)).toBe(scroll);
   await expect.poll(() => nav.boundingBox()).toEqual(bounds);
 
   await existing.click();
-  await dialog.getByLabel('Nội dung', { exact: true }).fill('Nội dung sau khi sửa.');
+  await expect(note).toHaveValue(draft);
   await dialog.getByRole('button', { name: 'Lưu ý tưởng' }).click();
   await expect(dialog).toBeHidden();
   await expect(existing).toContainText('Nội dung sau khi sửa.');
   await expect.poll(() => scroller.evaluate(main => main.scrollTop)).toBe(scroll);
   await expect.poll(() => nav.boundingBox()).toEqual(bounds);
+  await existing.click();
+  await expect(note).toHaveValue(draft);
 });
 
 test('Reload resumes at the failed stage and one ordered batch reaches the cloud even if saving first fails', async ({ page }) => {
