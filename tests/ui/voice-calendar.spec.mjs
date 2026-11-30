@@ -50,6 +50,7 @@ async function sessionFor(page, remote, { failAnalysis = false, needsTime = fals
     return route.fulfill({ json: [] });
   });
   const counts = { transcribe: 0, analysis: 0 };
+  await page.route('https://calendar-voice.example/health', route => route.fulfill({ json: { status: 'ok' } }));
   await page.route('https://calendar-voice.example/api/voice/**', route => {
     const req = route.request();
     expect(req.headers().authorization).toBe('Bearer ' + token);
