@@ -2,6 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { applyWorkspaceChanges, ideaStatus, workspaceChange } from '../src/lib/workspace-store.js';
 
+test('calendar imports preserve newer server values and do not revive deleted events', () => {
+  const local = { id: 'local', title: 'Lịch cũ' };
+  const initial = { id: 'shared', title: 'Bản cũ' };
+  const remote = { id: 'shared', title: 'Bản mới' };
+  const archived = { id: 'archived', title: 'Đã xóa', removed: true };
+  const imported = { id: 'import', import: true, add: [initial, local, archived], patches: [], remove: [], order: [] };
+  const merged = applyWorkspaceChanges('events', [remote, archived], [imported, imported]);
+  assert.deepEqual(merged, [remote, archived, local]);
+  const removed = workspaceChange('events', [remote, local], [local], 'remove');
+  assert.equal(applyWorkspaceChanges('events', merged, [removed, imported]).find(item => item.id === 'shared').removed, true);
+});
+
 test('Legacy ideas stay active and an offline status update preserves a remote content edit', () => {
   const old = { id: 'a', title: 'Ý tưởng cũ', note: 'Bản đầu', category: 'Sản phẩm' };
   assert.equal(ideaStatus(old), 'active');

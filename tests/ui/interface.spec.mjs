@@ -123,6 +123,8 @@ test('An existing signed-in account keeps its data and saves font choice through
         user.user_metadata = { ...user.user_metadata, ...update.data };
       }
       body = user;
+    } else if (path === '/rest/v1/rpc/load_calendar_events') {
+      body = { revision: null, items: [] };
     } else if (path.startsWith('/rest/v1/')) {
       if (request.method() !== 'GET') applicationWrites.push(request.postDataJSON());
       body = ({ profiles: [data.profile], days: data.days, tasks: data.tasks, reminder_settings: data.reminders })[path.split('/').at(-1)] || [];

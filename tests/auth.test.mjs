@@ -49,12 +49,13 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
   };
   runInNewContext(source, {
     ...domain, ...passwordAuth, ...appearance, installViewportGuard, mergeReflection,
-    createWorkspace: () => ({ reset() {}, tick() {}, sync() {}, onStorage() {}, snapshot: () => ({}) }),
+    createWorkspace: () => ({ reset() {}, tick() {}, sync() {}, onStorage() {}, snapshot: () => ({}), renderToday: () => '' }),
     loadWorkspaceList: async () => ({ items: [], revision: null }), writeWorkspaceList: async () => {},
     installRoadmapDrag() {}, createRoadmapRecorder: () => ({ open: async () => false, close() {} }),
     createDailyOpening: () => ({ show() {}, reconcile() {}, onStorage() {} }),
     createReflectionRecorder: () => ({ open: async () => false, isActive: () => false, close() {} }), document, navigator: {},
     createIdeaRecorder: () => ({ open: async () => false, close() {} }),
+    createCalendarRecorder: () => ({ open: async () => false, close() {} }),
     window: { addEventListener() {}, scrollTo() {}, matchMedia: () => ({ matches: false }) },
     location: { href: 'https://example.test/super-day/', origin: 'https://example.test' },
     history: { replaceState() {} },

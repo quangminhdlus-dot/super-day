@@ -59,6 +59,7 @@ async function accountFixture(page, timezone = 'Asia/Ho_Chi_Minh') {
       user.user_metadata = { ...user.user_metadata, ...body.data };
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify(user) });
     }
+    if (path === '/rest/v1/rpc/load_calendar_events') return route.fulfill({ json: { revision: null, items: [] } });
     if (path === '/rest/v1/rpc/mutate') {
       const body = request.postDataJSON(); attempts.push(body);
       if (writeGate) await writeGate;

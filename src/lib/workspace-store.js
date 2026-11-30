@@ -1,4 +1,4 @@
-const syncedCollections = ['ideas', 'phases'];
+const syncedCollections = ['ideas', 'phases', 'events'];
 
 export function ideaStatus(item) {
   return item.status === 'completed' || item.status === 'deleted' ? item.status : 'active';
@@ -42,7 +42,7 @@ export function applyWorkspaceChanges(kind, base, changes) {
     const removed = new Set(change.remove);
     const patches = new Map(change.patches.map(patch => [patch.id, patch.fields]));
     items = items.map(item => {
-      if (kind === 'phases' && removed.has(item.id)) return { ...item, removed: true };
+      if ((kind === 'phases' || kind === 'events') && removed.has(item.id)) return { ...item, removed: true };
       return !item.removed && patches.has(item.id) ? { ...item, ...patches.get(item.id) } : item;
     });
     const current = new Map(items.map(item => [item.id, item]));
@@ -69,7 +69,7 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
   }
   function list(data, kind) {
     const items = Array.isArray(data[kind]) ? data[kind] : [];
-    return kind === 'phases' ? orderedPhases(items) : items;
+    return kind === 'phases' ? orderedPhases(items) : kind === 'events' ? items.filter(item => !item.removed) : items;
   }
   function prepare(data, kind) {
     data.sync ??= {};
@@ -79,7 +79,7 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
   }
   function snapshot() {
     const data = read(storageKey());
-    return Object.fromEntries(['events', ...syncedCollections].map(kind => [kind, list(data, kind)]));
+    return Object.fromEntries(syncedCollections.map(kind => [kind, list(data, kind)]));
   }
   function update(kind, updater) {
     const key = storageKey(), data = read(key), before = list(data, kind);
@@ -93,8 +93,9 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
       prepare(data, kind);
       if (op.add.length || op.patches.length || op.remove.length || op.order.length) data.sync[kind].push(op);
     }
-    const archived = kind === 'phases' ? (data[kind] || []).filter(item => item.removed) : [];
-    data[kind] = normalize(kind, kind === 'phases' ? [...after, ...archived,
+    const keepRemoved = kind === 'phases' || (kind === 'events' && owner().startsWith('account:'));
+    const archived = keepRemoved ? (data[kind] || []).filter(item => item.removed) : [];
+    data[kind] = normalize(kind, keepRemoved ? [...after, ...archived,
       ...before.filter(item => op.remove.includes(item.id)).map(item => ({ ...item, removed: true }))] : after);
     try { localStorage.setItem(key, JSON.stringify(data)); } catch { return false; }
     void sync(kind);
@@ -110,9 +111,9 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
       const remote = await cloud.load(account, kind);
       if (storageKey() !== key) return;
       const synced = read(key).sync[kind];
-      const items = applyWorkspaceChanges(kind, remote.items, synced);
+      let items = applyWorkspaceChanges(kind, remote.items, synced);
       if (synced.length) {
-        try { await cloud.write(account, kind, remote.revision, items); }
+        try { items = await cloud.write(account, kind, remote.revision, items) || items; }
         catch (error) { if (error.code === '40001' && attempt < 4) continue; throw error; }
       }
       if (storageKey() !== key) return;
@@ -144,5 +145,6 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
   }
   return { snapshot, update, sync, storageKey, syncError: kind => errors.has(storageKey() + kind),
     contains: (kind, id) => read(storageKey())[kind]?.some(item => item.id === id),
+    hasCalendarCancellation: () => read(storageKey()).events?.some(item => item.removed && item.cancellingPush),
     hasPending: kind => Boolean(read(storageKey()).sync?.[kind]?.length) };
 }

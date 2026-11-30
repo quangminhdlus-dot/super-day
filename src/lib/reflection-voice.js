@@ -87,7 +87,7 @@ async function postVoice(base, token, operation, input, signal, uploaded) {
   try {
     if (transcribe) ({ status, data } = await uploadAudio(url, headers, input, deadline, uploaded));
     else {
-      const body = { original: input };
+      const body = operation === 'calendar_event' ? input : { original: input };
       if (operation === 'title' || operation === 'roadmap') body.purpose = operation === 'title' ? 'idea' : 'roadmap';
       const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: deadline });
       status = response.status;
@@ -106,6 +106,7 @@ async function postVoice(base, token, operation, input, signal, uploaded) {
       !['VOICE_MODEL', 'VOICE_CONFIG', 'VOICE_RESPONSE', 'VOICE_TITLE', 'VOICE_QUOTA', 'VOICE_NETWORK'].includes(data?.code);
     throw error;
   }
+  if (operation === 'calendar_event') return data;
   if (operation === 'roadmap') {
     if (data?.purpose !== 'roadmap' || !['ready', 'review'].includes(data.status) || !Array.isArray(data.phases) || data.phases.length > 30 ||
       data.phases.some(item => typeof item?.title !== 'string' || !item.title.trim() || item.title.length > 120 || typeof item.note !== 'string' || !item.note.trim() || item.note.length > MAX_CHARS) ||
@@ -133,6 +134,7 @@ const steps = {
   upload: 'Đang gửi âm thanh…',
   transcribe: 'Đang chuyển giọng nói thành văn bản…',
   roadmap: 'Đang phân tích giai đoạn…',
+  calendar_event: 'Đang xác định lịch trình…',
   title: 'Đang đặt tiêu đề ý tưởng…',
   polish: 'Đang chỉnh nhẹ bản chép…',
   save: 'Đang lưu kết quả…',
@@ -142,6 +144,7 @@ const errors = {
   upload: 'Chưa gửi được âm thanh.',
   transcribe: 'Chưa chuyển được giọng nói thành văn bản.',
   roadmap: 'Chưa phân tích được giai đoạn.',
+  calendar_event: 'Chưa phân tích được lịch trình.',
   title: 'Chưa tạo được tiêu đề ý tưởng.',
   save: 'Chưa lưu xong kết quả.',
 };
@@ -164,7 +167,7 @@ export function createReflectionRecorder({ save, ...options } = {}) {
 export function createVoiceRecorder({
   authorize, owner, capture, processTranscript, baseUrl,
   request = postVoice, root = document.body,
-  id = 'reflection-voice-dialog', label = 'Ghi âm một chút nhìn lại', sendAtLimit = true,
+  id = 'reflection-voice-dialog', label = 'Ghi âm một chút nhìn lại', sendAtLimit = true, automaticRetry = true,
 } = {}) {
   const modal = document.createElement('dialog');
   modal.id = id;
@@ -376,7 +379,7 @@ export function createVoiceRecorder({
               showStep(s, 'transcribe');
             });
           } catch (error) {
-            if (!error.retryable || attempt || !navigator.onLine) throw error;
+            if (!automaticRetry || !error.retryable || attempt || !navigator.onLine) throw error;
           } finally {
             measure(op, sentAt ?? start);
           }
@@ -556,6 +559,7 @@ export function createVoiceRecorder({
     event.returnValue = '';
   });
   window.addEventListener('online', () => {
+    if (!automaticRetry) return;
     if (session?.draft?.audio && session.durable && session.sendRequested && modal.dataset.phase === 'error' && session.offline) {
       session.offline = false;
       void process(session);
