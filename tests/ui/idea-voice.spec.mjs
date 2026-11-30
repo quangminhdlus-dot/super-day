@@ -5,12 +5,16 @@ const recorder = page => page.getByRole('dialog', { name: 'Ghi âm ý tưởng' 
 const body = 'Tôi muốn hướng dẫn người kinh doanh xây dựng thương hiệu cá nhân. Ví dụ, mỗi tuần họ có thể chia sẻ một bài học từ việc phục vụ khách hàng.';
 const aiTitle = 'Xây dựng thương hiệu cá nhân cho người kinh doanh';
 
-async function enableRecorder(page) {
+async function enableRecorder(page, { failSync = () => false } = {}) {
   const user = { id: '00000000-0000-4000-8000-000000000079', aud: 'authenticated', role: 'authenticated', email: 'owner@example.test', user_metadata: {}, app_metadata: {} };
   const expiry = Math.floor(Date.now() / 1000) + 3600;
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: user.id, exp: expiry })).toString('base64url'), 'fixture'].join('.');
   await page.addInitScript(session => {
     localStorage.setItem('super-day-auth', JSON.stringify(session));
+    for (const offset of [-86400000, 0, 86400000]) {
+      const date = new Date(Date.now() + offset).toISOString().slice(0, 10);
+      localStorage.setItem(`super-day:opening:v1:account:${session.user.id}:${date}`, '1');
+    }
     window.recordingEvents = [];
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
       getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }),
@@ -21,6 +25,7 @@ async function enableRecorder(page) {
       start() { this.state = 'recording'; window.recordingEvents.push('start'); }
       pause() { this.state = 'paused'; window.recordingEvents.push('pause'); }
       resume() { this.state = 'recording'; window.recordingEvents.push('resume'); }
+      requestData() { this.ondataavailable({ data: new Blob(['saved chunk, '], { type: this.mimeType }) }); }
       stop() {
         window.recordingEvents.push('stop');
         this.state = 'inactive';
@@ -32,10 +37,24 @@ async function enableRecorder(page) {
     };
   }, { access_token: token, refresh_token: 'fixture', expires_at: expiry, expires_in: 3600, token_type: 'bearer', user });
   await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={supabaseUrl:"https://idea-test.supabase.co",supabaseAnonKey:"fixture-anon",voiceApiUrl:"https://voice-test.example"};' }));
+  const workspace = new Map();
   await page.route('https://idea-test.supabase.co/**', route => {
-    const path = new URL(route.request().url()).pathname;
+    const url = new URL(route.request().url());
+    const path = url.pathname;
     if (path === '/auth/v1/user') return route.fulfill({ json: user });
     if (path === '/rest/v1/profiles') return route.fulfill({ json: [{ timezone: 'Asia/Ho_Chi_Minh' }] });
+    if (path === '/rest/v1/workspace_lists') {
+      const collection = url.searchParams.get('collection').slice(3);
+      const row = workspace.get(collection);
+      return route.fulfill({ json: row ? [row] : [] });
+    }
+    if (path === '/rest/v1/rpc/write_workspace_list') {
+      if (failSync()) return route.fulfill({ status: 503, json: { code: 'PGRST002', message: 'Offline fixture' } });
+      const { p_items, p_collection } = route.request().postDataJSON();
+      const revision = crypto.randomUUID();
+      workspace.set(p_collection, { items: p_items, revision });
+      return route.fulfill({ json: revision });
+    }
     return route.fulfill({ json: [] });
   });
   return token;
@@ -51,15 +70,15 @@ test('Idea mic opens the dedicated recorder, pauses without uploading, retries a
     expect(request.headers().authorization).toBe('Bearer ' + token);
     if (operation === 'transcribe') {
       expect(request.headers()['content-type']).toBe('audio/mp4');
-      if (browserName === 'chromium') expect(request.postData()).toBe('audio fixture');
-      return ++transcriptions === 1
+      if (browserName === 'chromium') expect(request.postData()).toBe('saved chunk, audio fixture');
+      return ++transcriptions <= 2
         ? route.fulfill({ status: 503, json: { error: 'Chưa chép được âm thanh.' } })
         : route.fulfill({ json: { original: body } });
     }
     expect(operation).toBe('title');
     expect(request.postDataJSON()).toEqual({ original: body, purpose: 'idea' });
     return ++titles === 1
-      ? route.fulfill({ status: 503, json: { error: 'Chưa tạo được tiêu đề.' } })
+      ? route.fulfill({ status: 502, json: { code: 'VOICE_MODEL', error: 'Chưa tạo được tiêu đề.' } })
       : route.fulfill({ json: { title: aiTitle, purpose: 'idea' } });
   });
   await page.goto('./?view=ideas');
@@ -90,7 +109,7 @@ test('Idea mic opens the dedicated recorder, pauses without uploading, retries a
   await expect(page.locator('.idea-card')).toHaveCount(1);
   await expect(page.locator('.idea-card strong')).toHaveText(aiTitle);
   expect(await page.evaluate(() => window.recordingEvents)).toEqual(['start', 'pause', 'resume', 'stop']);
-  expect({ transcriptions, titles }).toEqual({ transcriptions: 2, titles: 2 });
+  expect({ transcriptions, titles }).toEqual({ transcriptions: 3, titles: 2 });
   await page.reload();
   await expect(page.locator('.idea-card')).toHaveCount(1);
   await page.locator('.idea-link').click();
@@ -116,10 +135,10 @@ test('Voice cancellation sends nothing and leaves the mobile navigation in place
   expect(requests).toBe(0);
 });
 
-test('Roadmap voice appends multiple stages, then one more, and replacement only after review', async ({ page }) => {
+test('Roadmap voice only appends, even when an older API returns a replacement request', async ({ page }) => {
   await enableRecorder(page);
-  const original = 'Đầu tiên nghiên cứu thị trường. Sau đó xây dựng sản phẩm.';
-  const phases = [{ title: 'Nghiên cứu thị trường', note: 'Đầu tiên nghiên cứu thị trường.' },
+  const original = 'Ừm, đầu tiên nghiên cứu thị trường. Sau đó xây dựng sản phẩm.';
+  const phases = [{ title: 'Nghiên cứu thị trường', note: 'Ừm, đầu tiên nghiên cứu thị trường.' },
     { title: 'Xây dựng sản phẩm', note: 'Sau đó xây dựng sản phẩm.' }];
   let call = 0;
   await page.route('https://voice-test.example/api/voice/**', async route => {
@@ -142,6 +161,7 @@ test('Roadmap voice appends multiple stages, then one more, and replacement only
   };
   await record();
   await expect(page.locator('.roadmap h2')).toHaveText(phases.map(phase => phase.title));
+  await expect(page.locator('.roadmap .workspace-description').first()).toHaveText('Đầu tiên nghiên cứu thị trường.');
   await record();
   await expect(page.locator('.roadmap h2')).toHaveText([...phases.map(phase => phase.title), 'Mở rộng']);
   await record();
@@ -150,10 +170,10 @@ test('Roadmap voice appends multiple stages, then one more, and replacement only
   await expect(page.locator('.roadmap h2')).toHaveCount(3);
   await expect(roadmap.getByRole('button', { name: 'Thêm vào cuối lộ trình' })).toBeVisible();
   await roadmap.getByLabel('Tiêu đề').fill('Lộ trình đã xem lại');
-  await roadmap.getByRole('checkbox', { name: 'Xác nhận thay thế toàn bộ lộ trình hiện tại' }).check();
-  await roadmap.getByRole('button', { name: 'Thay thế lộ trình' }).click();
-  await expect(page.locator('.roadmap h2')).toHaveText(['Lộ trình đã xem lại']);
-  await expect(page.locator('.roadmap .workspace-description')).toHaveText(original);
+  await expect(roadmap.getByRole('checkbox')).toHaveCount(0);
+  await roadmap.getByRole('button', { name: 'Thêm vào cuối lộ trình' }).click();
+  await expect(page.locator('.roadmap h2')).toHaveText([...phases.map(phase => phase.title), 'Mở rộng', 'Lộ trình đã xem lại']);
+  await expect(page.locator('.roadmap .workspace-description').last()).toHaveText(original);
 });
 
 test('Manual editor restores the scroll position and navigation after keyboard, close and save', async ({ page }) => {
@@ -181,17 +201,17 @@ test('Manual editor restores the scroll position and navigation after keyboard, 
   await expect.poll(() => nav.boundingBox()).toEqual(bounds);
 
   const existing = page.getByRole('button', { name: /^Bản ghi 12\b/ });
-  await expect.poll(() => page.locator('html.idea-editor-open').count()).toBe(0);
-  await page.evaluate(() => window.scrollTo({ top: 900, behavior: 'instant' }));
-  await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
-  const scroll = await page.evaluate(() => scrollY);
+  const scroller = page.locator('main');
+  await scroller.evaluate(main => { main.scrollTop = 900; });
+  const scroll = await scroller.evaluate(main => main.scrollTop);
+  expect(scroll).toBeGreaterThan(0);
   await existing.click();
   await dialog.getByLabel('Nội dung', { exact: true }).focus();
   await page.evaluate(() => window.useFakeKeyboard(true));
-  await expect(dialog).toHaveAttribute('data-keyboard', '');
+  await expect(page.locator('html')).toHaveAttribute('data-nav-keyboard', '');
   await dialog.getByRole('button', { name: 'Đóng' }).click();
   await page.evaluate(() => window.useFakeKeyboard(false));
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll);
+  await expect.poll(() => scroller.evaluate(main => main.scrollTop)).toBe(scroll);
   await expect.poll(() => nav.boundingBox()).toEqual(bounds);
 
   await existing.click();
@@ -199,6 +219,84 @@ test('Manual editor restores the scroll position and navigation after keyboard, 
   await dialog.getByRole('button', { name: 'Lưu ý tưởng' }).click();
   await expect(dialog).toBeHidden();
   await expect(existing).toContainText('Nội dung sau khi sửa.');
-  await expect.poll(() => page.evaluate(() => scrollY)).toBe(scroll);
+  await expect.poll(() => scroller.evaluate(main => main.scrollTop)).toBe(scroll);
   await expect.poll(() => nav.boundingBox()).toEqual(bounds);
+});
+
+test('Reload resumes at the failed stage and one ordered batch reaches the cloud even if saving first fails', async ({ page }) => {
+  let failSync = true;
+  await enableRecorder(page, { failSync: () => failSync });
+  let transcriptions = 0, analyses = 0;
+  const original = 'Đầu tiên khảo sát khách hàng. Sau đó thử sản phẩm với nhóm nhỏ.';
+  const phases = [{ title: 'Khảo sát khách hàng', note: 'Đầu tiên khảo sát khách hàng.' },
+    { title: 'Thử sản phẩm', note: 'Sau đó thử sản phẩm với nhóm nhỏ.' }];
+  await page.route('https://voice-test.example/api/voice/**', async route => {
+    if (route.request().url().endsWith('/transcribe')) {
+      transcriptions++;
+      return route.fulfill({ json: { original } });
+    }
+    if (++analyses === 1) return route.fulfill({ status: 502, json: { code: 'VOICE_MODEL', error: 'Mô hình gặp lỗi.' } });
+    return route.fulfill({ json: { purpose: 'roadmap', status: 'ready', intent: 'append', phases } });
+  });
+  await page.goto('./?view=phases');
+  const mic = page.getByRole('button', { name: 'Ghi âm lộ trình' });
+  const panel = page.getByRole('dialog', { name: 'Ghi âm lộ trình' });
+  const send = panel.getByRole('button', { name: 'Gửi bản ghi' });
+  await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  await mic.click();
+  await expect(panel).toHaveAttribute('data-phase', 'recording');
+  await send.click();
+  await expect(panel.getByRole('status')).toContainText('Bản ghi đã được lưu');
+  await page.reload();
+  await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  await mic.click();
+  await expect(panel.getByRole('status')).toContainText('Đã tìm thấy bản ghi');
+  expect(await page.evaluate(() => window.recordingEvents)).toEqual([]);
+  await send.click();
+  await expect(panel.getByRole('status')).toContainText('chờ đồng bộ');
+  await expect(page.locator('.roadmap h2')).toHaveText(phases.map(phase => phase.title));
+  await page.reload();
+  await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  failSync = false;
+  await mic.click();
+  await expect(panel).toHaveAttribute('data-phase', 'ready');
+  await send.evaluate(button => { button.click(); button.click(); });
+  await expect(panel).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator('.roadmap h2')).toHaveText(phases.map(phase => phase.title));
+  expect({ transcriptions, analyses }).toEqual({ transcriptions: 1, analyses: 2 });
+});
+
+test('A partially recorded clip survives reload, and an offline send resumes on reconnect', async ({ page }) => {
+  await enableRecorder(page);
+  let transcriptions = 0;
+  await page.route('https://voice-test.example/api/voice/**', route => {
+    if (route.request().url().endsWith('/transcribe')) {
+      transcriptions++;
+      return route.fulfill({ json: { original: body } });
+    }
+    return route.fulfill({ json: { purpose: 'idea', title: aiTitle } });
+  });
+  await page.goto('./?view=ideas');
+  await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  await voiceButton(page).click();
+  const panel = recorder(page);
+  await panel.getByRole('button', { name: 'Tạm dừng' }).click();
+  await expect.poll(() => page.evaluate(async () => {
+    const { voiceDrafts } = await import('./src/lib/voice-drafts.js');
+    const draft = await voiceDrafts.get('00000000-0000-4000-8000-000000000079:idea-voice-dialog');
+    return (await voiceDrafts.parts(draft.id)).length;
+  })).toBe(1);
+  await page.reload();
+  await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  await voiceButton(page).click();
+  await expect(panel.getByRole('status')).toContainText('Đã phục hồi phần âm thanh');
+  await page.evaluate(() => Object.defineProperty(navigator, 'onLine', { configurable: true, value: false }));
+  await panel.getByRole('button', { name: 'Gửi bản ghi' }).click();
+  await expect(panel.getByRole('status')).toHaveText('Bản ghi đã được lưu. Bạn có thể thử lại khi có kết nối.');
+  expect(transcriptions).toBe(0);
+  await page.evaluate(() => { delete navigator.onLine; dispatchEvent(new Event('online')); });
+  await expect(panel).toHaveCount(0);
+  await expect(page.locator('.idea-card')).toHaveCount(1);
+  expect(transcriptions).toBe(1);
 });

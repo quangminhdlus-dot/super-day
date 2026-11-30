@@ -1,4 +1,4 @@
-// The shared recorder keeps audio in memory until processing and saving succeed.
+import { lockVoice, voiceDrafts } from "./voice-drafts.js";
 const MAX_MS = 10 * 60 * 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_CHARS = 20000;
@@ -45,75 +45,131 @@ const symbols = {
   cloud: svg('<path d="M4 17a4 4 0 0 1 1-7.7A7 7 0 0 1 19 10a4 4 0 0 1 1 7M12 10v9m-3-3 3 3 3-3"/>'),
 };
 
-function supportedType() {
-  if (!window.MediaRecorder) return null;
-  for (const type of ["audio/webm;codecs=opus", "audio/mp4", "audio/webm", "audio/ogg;codecs=opus"]) {
-    if (MediaRecorder.isTypeSupported?.(type)) return type;
+function mediaRecorder(stream) {
+  // Conservatively encode speech at 64 kbps (~4.8 MB for 10 minutes).
+  for (const mimeType of ['audio/mp4;codecs=mp4a.40.2', 'audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus', '']) {
+    if (mimeType && !MediaRecorder.isTypeSupported?.(mimeType)) continue;
+    try { return new MediaRecorder(stream, { audioBitsPerSecond: 64000, ...(mimeType && { mimeType }) }); }
+    catch { /* Try the next container or let the browser pick. */ }
   }
-  return "";
+  return new MediaRecorder(stream);
 }
 
-async function postVoice(base, token, operation, input, signal) {
-  const controller = new AbortController();
-  const stop = () => controller.abort();
-  signal.addEventListener("abort", stop, { once: true });
-  if (signal.aborted) controller.abort();
-  const timeout = setTimeout(() => controller.abort(), 95000);
-  try {
-    const endpoint = operation === "roadmap" ? "title" : operation;
-    const response = await fetch(base + "/api/voice/" + endpoint, {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + token,
-        "Content-Type": operation === "transcribe" ? input.type : "application/json",
-      },
-      body: operation === "transcribe" ? input : JSON.stringify(operation === "title" || operation === "roadmap"
-        ? { original: input, purpose: operation === "title" ? "idea" : "roadmap" } : { original: input }),
-      signal: controller.signal,
-    });
-    const data = await response.json().catch(() => null);
-    if (!response.ok) throw new Error(data?.error || "Không xử lý được ghi âm. Vui lòng thử lại.");
-    if (operation === "roadmap") {
-      if (data?.purpose !== "roadmap" || !["ready", "review"].includes(data.status) || !Array.isArray(data.phases) || data.phases.length > 30 ||
-          data.phases.some(item => typeof item?.title !== "string" || !item.title.trim() || item.title.length > 120 || typeof item.note !== "string" || !item.note.trim() || item.note.length > MAX_CHARS) ||
-          (data.status === "ready" && !data.phases.length)) throw Error("Chưa nhận được lộ trình hợp lệ. Bản ghi vẫn ở đây để thử lại.");
-      return data;
-    }
-    const value = operation === "transcribe" ? data?.original : operation === "title" ? data?.title : data?.polished;
-    if (operation === "title" && (data?.purpose !== "idea" || typeof value !== "string" || !value.trim() || value.length > 110 || /[\r\n]/.test(value)))
-      throw new Error("Chưa nhận được tiêu đề hợp lệ từ AI. Bản ghi vẫn ở đây để thử lại.");
-    if (typeof value !== "string" || !value.trim() || value.length > MAX_CHARS) throw new Error("Bản chép trả về không hợp lệ.");
-    return value.trim();
-  } catch (error) {
-    if (!signal.aborted && (controller.signal.aborted || error instanceof TypeError))
-      throw new Error("Kết nối gián đoạn hoặc quá thời gian. Bản ghi đang được giữ để thử lại.");
-    throw error;
-  } finally {
-    clearTimeout(timeout);
-    signal.removeEventListener("abort", stop);
-  }
+function uploadAudio(url, headers, blob, signal, uploaded) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const xhr = new XMLHttpRequest();
+    const abort = () => xhr.abort();
+    xhr.open('POST', url);
+    for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+    xhr.upload.onload = uploaded;
+    xhr.onerror = () => reject(new TypeError('Kết nối tải lên bị gián đoạn.'));
+    xhr.onabort = () => reject(signal.reason || new DOMException('Aborted', 'AbortError'));
+    xhr.onloadend = () => signal.removeEventListener('abort', abort);
+    // Parse non-JSON proxy replies as HTTP errors, including during server startup.
+    xhr.onload = () => {
+      let data;
+      try { data = JSON.parse(xhr.responseText); } catch { /* See HTTP status below. */ }
+      resolve({ status: xhr.status, data });
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    xhr.send(blob);
+  });
 }
+
+async function postVoice(base, token, operation, input, signal, uploaded) {
+  const deadline = AbortSignal.any([signal, AbortSignal.timeout(95000)]);
+  const transcribe = operation === 'transcribe';
+  const endpoint = operation === 'roadmap' ? 'title' : operation;
+  const url = `${base}/api/voice/${endpoint}`;
+  const headers = { Authorization: `Bearer ${token}`, 'Content-Type': transcribe ? input.type : 'application/json' };
+  let status, data;
+  try {
+    if (transcribe) ({ status, data } = await uploadAudio(url, headers, input, deadline, uploaded));
+    else {
+      const body = { original: input };
+      if (operation === 'title' || operation === 'roadmap') body.purpose = operation === 'title' ? 'idea' : 'roadmap';
+      const response = await fetch(url, { method: 'POST', headers, body: JSON.stringify(body), signal: deadline });
+      status = response.status;
+      data = await response.json().catch(() => null);
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+    const issue = new Error(deadline.aborted ? 'Dịch vụ phản hồi quá thời gian.' : 'Kết nối bị gián đoạn.');
+    // A timed-out request might already be billed. Let the user choose whether to send it again.
+    issue.retryable = !deadline.aborted && error instanceof TypeError;
+    throw issue;
+  }
+  if (status < 200 || status >= 300) {
+    const error = new Error(data?.error || 'Dịch vụ ghi âm tạm thời không phản hồi.');
+    error.retryable = [408, 500, 502, 503, 504].includes(status) &&
+      !['VOICE_MODEL', 'VOICE_CONFIG', 'VOICE_RESPONSE', 'VOICE_TITLE', 'VOICE_QUOTA', 'VOICE_NETWORK'].includes(data?.code);
+    throw error;
+  }
+  if (operation === 'roadmap') {
+    if (data?.purpose !== 'roadmap' || !['ready', 'review'].includes(data.status) || !Array.isArray(data.phases) || data.phases.length > 30 ||
+      data.phases.some(item => typeof item?.title !== 'string' || !item.title.trim() || item.title.length > 120 || typeof item.note !== 'string' || !item.note.trim() || item.note.length > MAX_CHARS) ||
+      (data.status === 'ready' && !data.phases.length)) throw Error('Chưa nhận được lộ trình hợp lệ.');
+    return data;
+  }
+  const value = transcribe ? data?.original : operation === 'title' ? data?.title : data?.polished;
+  if (operation === 'title' && (data?.purpose !== 'idea' || typeof value !== 'string' || !value.trim() || value.length > 110 || /[\r\n]/.test(value)))
+    throw Error('Chưa nhận được tiêu đề hợp lệ từ AI.');
+  if (typeof value !== 'string' || !value.trim() || value.length > MAX_CHARS) throw Error('Bản chép trả về không hợp lệ.');
+  return value.trim();
+}
+
+function wait(ms, signal) {
+  return new Promise((resolve, reject) => {
+    signal.throwIfAborted();
+    const timer = setTimeout(() => { signal.removeEventListener('abort', cancel); resolve(); }, ms);
+    function cancel() { clearTimeout(timer); reject(signal.reason); }
+    signal.addEventListener('abort', cancel, { once: true });
+  });
+}
+
+const steps = {
+  storage: 'Đang lưu bản ghi…',
+  upload: 'Đang gửi âm thanh…',
+  transcribe: 'Đang chuyển giọng nói thành văn bản…',
+  roadmap: 'Đang phân tích giai đoạn…',
+  title: 'Đang đặt tiêu đề ý tưởng…',
+  polish: 'Đang chỉnh nhẹ bản chép…',
+  save: 'Đang lưu kết quả…',
+};
+const errors = {
+  storage: 'Chưa lưu được bản ghi trên thiết bị.',
+  upload: 'Chưa gửi được âm thanh.',
+  transcribe: 'Chưa chuyển được giọng nói thành văn bản.',
+  roadmap: 'Chưa phân tích được giai đoạn.',
+  title: 'Chưa tạo được tiêu đề ý tưởng.',
+  save: 'Chưa lưu xong kết quả.',
+};
+const measure = (step, start) => performance.measure(`super-day:voice:${step}`, { start, end: performance.now() });
 
 export function createReflectionRecorder({ save, ...options } = {}) {
-  return createVoiceRecorder({ ...options, async processTranscript({ capture, original, progress, request, active }) {
-    progress.checkpoint ??= await save({ capture, text: original, mode: "initial" });
-    // Keep the saved transcript if optional polishing fails.
+  return createVoiceRecorder({ ...options, async processTranscript({ capture, original, progress, request, checkpoint, commit, active }) {
+    if (!progress.inserted) {
+      const inserted = await commit(() => save({ capture, text: original, mode: 'initial' }));
+      await checkpoint({ inserted });
+    }
+    // Optional polish must never put an already saved transcript at risk.
     try {
-      const polished = chooseLightPolish(original, await request("polish", original));
-      if (active() && polished !== original) await save({ capture, text: polished, mode: "polish", checkpoint: progress.checkpoint });
+      const polished = chooseLightPolish(original, await request('polish', original));
+      if (active() && polished !== original) await commit(() => save({ capture, text: polished, mode: 'polish', checkpoint: progress.inserted }));
     } catch { /* The original was saved first. */ }
   } });
 }
 
 export function createVoiceRecorder({
-  authorize, capture, processTranscript, baseUrl,
+  authorize, owner, capture, processTranscript, baseUrl,
   request = postVoice, root = document.body,
-  id = "reflection-voice-dialog", label = "Ghi âm một chút nhìn lại", sendAtLimit = true,
+  id = 'reflection-voice-dialog', label = 'Ghi âm một chút nhìn lại', sendAtLimit = true,
 } = {}) {
-  const modal = document.createElement("dialog");
+  const modal = document.createElement('dialog');
   modal.id = id;
-  modal.className = "voice-recorder-dialog";
-  modal.setAttribute("aria-label", label);
+  modal.className = 'voice-recorder-dialog';
+  modal.setAttribute('aria-label', label);
   modal.innerHTML = '<div class="rv-heading"><h2>Ghi âm</h2></div>' +
     '<div class="rv-recording"><div class="rv-orbit" aria-hidden="true">' +
       '<span class="rv-orbit-ring"></span>' +
@@ -124,25 +180,49 @@ export function createVoiceRecorder({
         '<button type="button" data-rv="pause" aria-label="Tạm dừng" title="Tạm dừng">' + symbols.pause + '</button>' +
         '<button type="button" data-rv="send" aria-label="Gửi bản ghi" title="Gửi bản ghi">' + symbols.send + '</button>' +
       '</div></div>' +
-    '<div class="rv-processing" role="img" aria-label="Đang chuyển lời nói thành văn bản và lưu" hidden>' +
-      symbols.cloud + '<span class="rv-spinner" aria-hidden="true"></span></div>' +
+    '<div class="rv-processing" aria-hidden="true" hidden>' + symbols.cloud + '<span class="rv-spinner"></span></div>' +
     '<div class="rv-review" hidden></div>' +
     '<div class="rv-message" role="status" aria-live="polite"></div>' +
     '<button type="button" class="rv-retry" data-rv="retry" hidden>Thử lại</button>' +
-    '<button type="button" class="text-button rv-abandon" data-rv="abandon" hidden>Bỏ bản ghi</button>';
-  const find = (selector) => modal.querySelector(selector);
+    '<div class="rv-draft-actions">' +
+      '<button type="button" class="text-button" data-rv="later" hidden>Xử lý sau</button>' +
+      '<button type="button" class="text-button" data-rv="download" hidden>Tải âm thanh</button>' +
+      '<button type="button" class="text-button rv-abandon" data-rv="abandon" hidden>Bỏ bản ghi</button>' +
+    '</div>';
+  const find = selector => modal.querySelector(selector);
   let session = null;
-  const setPhase = (phase) => {
+  const active = s => session === s && !s.discarding && owner() === s.owner;
+  const status = message => { find('.rv-message').textContent = message || ''; };
+  const time = ms => Math.floor(ms / 60000) + ':' + String(Math.floor(ms / 1000) % 60).padStart(2, '0');
+  function setPhase(phase) {
     modal.dataset.phase = phase;
-    find(".rv-processing").hidden = phase !== "processing";
-    find(".rv-review").hidden = phase !== "review";
-    find("[data-rv=pause]").innerHTML = session?.recorder?.state === "paused" ? symbols.play : symbols.pause;
-    find("[data-rv=pause]").disabled = !["recording", "paused"].includes(phase);
-    find("[data-rv=send]").disabled = !["recording", "paused", "ready"].includes(phase);
-    find("[data-rv=abandon]").hidden = phase !== "error" || session?.setupFailed;
-  };
-  const status = (message) => { find(".rv-message").textContent = message || ""; };
-  const time = (ms) => Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0");
+    find('.rv-processing').hidden = phase !== 'processing';
+    find('.rv-review').hidden = phase !== 'review';
+    const recording = ['recording', 'paused'].includes(phase);
+    const pause = find('[data-rv=pause]');
+    pause.disabled = !recording;
+    pause.innerHTML = phase === 'paused' ? symbols.play : symbols.pause;
+    pause.title = phase === 'paused' ? 'Tiếp tục' : 'Tạm dừng';
+    pause.setAttribute('aria-label', pause.title);
+    find('[data-rv=send]').disabled = !recording && phase !== 'ready';
+    find('[data-rv=later]').hidden = !(['ready', 'error', 'review'].includes(phase) && session?.durable);
+    find('[data-rv=download]').hidden = !(['ready', 'error'].includes(phase) && session?.draft?.audio?.size);
+    find('[data-rv=abandon]').hidden = phase !== 'error' || !(session?.draft?.finalized || session?.draft?.audio?.size);
+  }
+  function showStep(s, step) {
+    s.step = step;
+    if (active(s)) {
+      modal.dataset.step = step;
+      status(steps[step]);
+    }
+  }
+  function showError(message, retry = 'Thử lại') {
+    setPhase('error');
+    status(message);
+    find('.rv-retry').textContent = retry;
+    find('.rv-retry').hidden = false;
+    find('.rv-retry').focus({ preventScroll: true });
+  }
   function stopTracks(s) {
     for (const track of s.stream?.getTracks?.() || []) track.stop();
     s.stream = null;
@@ -150,203 +230,335 @@ export function createVoiceRecorder({
   function clearClock(s) {
     clearInterval(s.clockTimer);
     clearTimeout(s.endTimer);
-    s.clockTimer = s.endTimer = null;
   }
   function elapsed(s) {
-    return (s.elapsed || 0) + (s.recorder?.state === "recording" ? Date.now() - s.startedAt : 0);
+    return s.elapsed + (s.recorder?.state === 'recording' ? Date.now() - s.startedAt : 0);
   }
   function clockStart(s) {
     clearClock(s);
     s.clockTimer = setInterval(() => {
-      if (session === s) find(".rv-clock").textContent = time(elapsed(s));
+      if (active(s)) find('.rv-clock').textContent = time(elapsed(s));
     }, 400);
     s.endTimer = setTimeout(() => finish(s, sendAtLimit), Math.max(0, MAX_MS - elapsed(s)));
   }
-  function release(s) {
-    clearClock(s);
-    stopTracks(s);
-    if (s.recorder && s.recorder.state !== "inactive") {
-      try { s.recorder.stop(); } catch { /* already stopped */ }
-    }
-    s.controller.abort();
-    s.audio = null;
-    s.chunks = [];
-  }
-  function close({ completed = false, discard = false } = {}) {
-    const s = session;
-    if (s && ["processing", "error"].includes(modal.dataset.phase) && !completed && !discard) return false;
-    if (s && !completed && !discard && ["recording", "paused", "ready", "review"].includes(modal.dataset.phase) &&
-      !confirm("Bỏ bản ghi âm chưa gửi?")) return false;
+  function dismiss(s) {
+    if (session !== s) return;
     session = null;
-    if (s) release(s);
     if (modal.open) modal.close();
     modal.remove();
+  }
+  function close({ preserve = false } = {}) {
+    const s = session;
+    if (!s) return true;
+    if (!preserve && !(s.durable && ['ready', 'review', 'error'].includes(modal.dataset.phase))) return false;
+    if (s.recorder && s.recorder.state !== 'inactive') finish(s, false);
+    s.controller.abort();
+    dismiss(s);
+    if (!s.stopping && !s.processing && !s.finalizing) { stopTracks(s); s.release?.(); }
     return true;
   }
+  async function discard(s) {
+    if (s.discarding) return;
+    s.discarding = true;
+    try {
+      await s.chunkWrites;
+      if (s.draft) await voiceDrafts.remove(s.draft);
+      if (s.recorder?.state !== 'inactive') { try { s.recorder?.stop(); } catch { /* Already stopped. */ } }
+      clearClock(s);
+      stopTracks(s);
+      s.controller.abort();
+      dismiss(s);
+      s.release?.();
+    } catch {
+      s.discarding = false;
+      if (active(s)) status('Chưa xóa được bản ghi trên thiết bị. Hãy thử lại.');
+    }
+  }
   function pause(s) {
-    if (s.recorder?.state !== "recording") return;
+    if (s.recorder?.state !== 'recording') return;
     s.elapsed = elapsed(s);
     s.recorder.pause();
     clearClock(s);
-    setPhase("paused");
-    const button = find("[data-rv=pause]");
-    button.setAttribute("aria-label", "Tiếp tục");
-    button.title = "Tiếp tục";
+    try { s.recorder.requestData?.(); } catch { /* Final chunk still arrives on stop. */ }
+    setPhase('paused');
   }
-
   function finish(s, send = true) {
-    if (session !== s || !s.recorder || s.stopping || s.processing) return;
-    if (s.audio && send) { void process(s); return; }
-    if (!["recording", "paused"].includes(s.recorder.state)) return;
+    if (!s.recorder || s.stopping || s.processing || s.discarding) return;
+    if (!['recording', 'paused'].includes(s.recorder.state)) return;
     s.stopping = true;
     s.sendRequested = send;
     s.elapsed = elapsed(s);
     clearClock(s);
-    setPhase("processing");
-    status("");
+    if (active(s)) { setPhase('processing'); showStep(s, 'storage'); }
     try { s.recorder.stop(); }
-    catch (err) { s.stopping = false; showError(err.message || "Không dừng được ghi âm."); }
+    catch {
+      s.stopping = false;
+      if (active(s)) showError('Chưa dừng được micro. Hãy thử lại.');
+    }
   }
-  function showError(message, retry = "Thử lại") {
-    setPhase("error"); status(message);
-    find(".rv-retry").textContent = retry;
-    find(".rv-retry").hidden = false;
-    find(".rv-retry").focus({ preventScroll: true });
+  async function ensureAudio(s) {
+    if (s.durable) return;
+    showStep(s, 'storage');
+    const start = performance.now();
+    await voiceDrafts.finalize(s.draft);
+    s.draft.finalized = true;
+    s.durable = true;
+    measure('storage', start);
+  }
+  async function finalize(s) {
+    clearClock(s);
+    stopTracks(s);
+    s.stopping = false;
+    if (s.discarding) return;
+    s.finalizing = true;
+    try {
+      await s.chunkWrites;
+      if (s.discarding) return;
+      const type = s.chunks[0]?.type || s.recorder.mimeType || '';
+      const audio = new Blob(s.chunks, { type });
+      if (!audio.size) {
+        await voiceDrafts.remove(s.draft);
+        if (active(s)) { s.setupFailed = true; showError('Micro chưa thu được âm thanh.', 'Đóng'); }
+        return;
+      }
+      s.draft = { ...s.draft, audio, elapsed: s.elapsed };
+      s.chunks = [];
+      await ensureAudio(s);
+      if (!active(s)) return;
+      if (s.sendRequested) void process(s);
+      else { setPhase('ready'); status(s.interrupted ? 'Micro đã dừng. Phần âm thanh đã nhận được lưu trên thiết bị.' : 'Đã lưu bản ghi. Bấm Gửi để xử lý.'); }
+    } catch {
+      if (active(s)) showError('Chưa lưu được bản ghi trên thiết bị. Hãy thử lại hoặc tải âm thanh xuống.');
+    } finally {
+      s.finalizing = false;
+      if (!active(s)) s.release?.();
+    }
   }
   async function process(s) {
-    if (session !== s || s.processing) return;
+    if (!active(s) || s.processing || s.stopping || s.discarding) return;
     s.processing = true;
-    setPhase("processing");
-    find(".rv-retry").hidden = true;
-    status("");
+    s.sendRequested = true;
+    const signal = s.controller.signal;
+    setPhase('processing');
+    find('.rv-retry').hidden = true;
+    const checkpointDraft = async fields => {
+      s.draft = { ...s.draft, ...fields };
+      s.checkpointPending = true;
+      await voiceDrafts.put(s.draft);
+      s.checkpointPending = false;
+    };
     try {
-      if (!navigator.onLine) throw Error("Đang mất mạng. Bản ghi vẫn ở đây để thử lại.");
-      const token = await authorize();
-      if (session !== s) return;
-      const send = (op, value) => {
-        if (session !== s) throw Error("Phiên ghi âm đã kết thúc.");
-        return request(baseUrl, token, op, value, s.controller.signal);
+      await ensureAudio(s);
+      if (s.checkpointPending) { showStep(s, 'storage'); await checkpointDraft({}); }
+      if (!navigator.onLine) throw Error('offline');
+      const commit = async save => {
+        signal.throwIfAborted();
+        if (!active(s)) throw Error('Tài khoản đã thay đổi.');
+        showStep(s, 'save');
+        const start = performance.now();
+        try { return await save(); } finally { measure('save', start); }
       };
-      if (!s.original) {
-        if (!s.audio || !s.audio.size || s.audio.size > MAX_BYTES) throw Error("Bản ghi trống hoặc quá 8 MB.");
-        s.original = await send("transcribe", s.audio);
-        if (session !== s) return;
+      let token;
+      const send = async (op, value) => {
+        const step = op === 'transcribe' ? 'upload' : op;
+        showStep(s, step);
+        token ??= await authorize();
+        for (let attempt = 0; ; attempt++) {
+          signal.throwIfAborted();
+          if (!active(s)) throw Error('Tài khoản đã thay đổi.');
+          showStep(s, step);
+          const start = performance.now();
+          let sentAt;
+          try {
+            return await request(baseUrl, token, op, value, signal, () => {
+              sentAt = performance.now();
+              measure('upload', start);
+              showStep(s, 'transcribe');
+            });
+          } catch (error) {
+            if (!error.retryable || attempt || !navigator.onLine) throw error;
+          } finally {
+            measure(op, sentAt ?? start);
+          }
+          if (active(s)) status('Kết nối tạm gián đoạn. Đang thử lại…');
+          await wait(1000 + Math.random() * 500, signal);
+        }
+      };
+      if (!s.draft.original) {
+        if (!s.draft.audio?.size) throw Error('Bản ghi chưa có âm thanh.');
+        if (s.draft.audio.size > MAX_BYTES) throw Error('Bản ghi vượt 8 MB. Bạn có thể tải âm thanh xuống.');
+        if (s.warmup) { showStep(s, 'upload'); await s.warmup; s.warmup = null; }
+        const original = await send('transcribe', s.draft.audio);
+        await checkpointDraft({ original });
       }
       async function review(render) {
-        if (session !== s) return;
-        setPhase("review");
-        const panel = find(".rv-review");
-        try { return await render(panel, s.controller.signal); }
-        finally {
-          panel.replaceChildren();
-          if (session === s) setPhase("processing");
-        }
+        if (!active(s)) return;
+        status('');
+        setPhase('review');
+        const panel = find('.rv-review');
+        try { return await render(panel, signal); }
+        finally { panel.replaceChildren(); if (active(s)) setPhase('processing'); }
       }
-      await processTranscript({ capture: s.capture, original: s.original, progress: s.progress, request: send, active: () => session === s, review });
-      if (session === s) close({ completed: true });
+      const progress = s.draft.progress || {};
+      await processTranscript({ capture: s.draft.capture, original: s.draft.original, progress,
+        checkpoint: fields => { Object.assign(progress, fields); return checkpointDraft({ progress }); },
+        request: send, active: () => active(s), review, commit });
+      if (!active(s)) return;
+      showStep(s, 'storage');
+      await voiceDrafts.remove(s.draft);
+      if (!active(s)) return;
+      setPhase('complete');
+      status('Đã hoàn thành.');
+      await wait(350, signal);
+      dismiss(s);
     } catch (error) {
-      if (session !== s) return;
-      showError(error.message || "Chưa lưu được bản ghi. Hãy thử lại.");
+      if (!active(s)) return;
+      const offline = !navigator.onLine && s.durable;
+      s.offline = offline;
+      const detail = error.message && error.message !== 'offline' ? ` ${error.message}` : '';
+      showError(offline ? 'Bản ghi đã được lưu. Bạn có thể thử lại khi có kết nối.' :
+        `${errors[s.step] || 'Chưa xử lý được bản ghi.'}${detail}${s.durable ? ' Bản ghi đã được lưu trên thiết bị.' : ''}`);
     } finally {
       s.processing = false;
+      if (!active(s)) s.release?.();
     }
   }
   async function open() {
     if (session) return false;
-    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !isSecureContext)
-      throw Error("Thiết bị chưa hỗ trợ ghi âm. Hãy mở Super Day qua HTTPS và cho phép micro.");
-    if (!navigator.onLine) throw Error("Cần kết nối Internet để chuyển ghi âm thành văn bản.");
-    if (!baseUrl || !/^https:\/\/[^/]+$/i.test(baseUrl)) throw Error("Dịch vụ chuyển giọng nói chưa được cấu hình.");
-    // Request microphone inside the click gesture, before asynchronous authorization.
-    const s = {
-      capture: capture(), controller: new AbortController(), progress: {},
-      chunks: [], elapsed: 0, startedAt: 0, sendRequested: false, original: "",
-    };
-    const streamPromise = navigator.mediaDevices.getUserMedia({ audio: true });
+    const account = owner();
+    if (!account) throw Error('Đăng nhập để ghi âm.');
+    if (!baseUrl || !/^https:\/\/[^/]+$/i.test(baseUrl)) throw Error('Dịch vụ chuyển giọng nói chưa được cấu hình.');
+    const s = { owner: account, controller: new AbortController(), elapsed: 0, chunks: [], chunkWrites: Promise.resolve(), bytes: 0, savedChunks: 0 };
     session = s;
-    streamPromise.then(stream => {
-      if (session !== s || s.setupFailed) stream.getTracks().forEach(track => track.stop());
-      else s.stream = stream;
-    }, () => {});
-    find(".rv-clock").textContent = "0:00";
-    find(".rv-retry").hidden = true;
-    find("[data-rv=pause]").innerHTML = symbols.pause;
-    find("[data-rv=pause]").setAttribute("aria-label", "Tạm dừng");
-    find("[data-rv=pause]").title = "Tạm dừng";
-    setPhase("preparing");
-    status("Đang mở micro…");
+    find('.rv-clock').textContent = '0:00';
+    find('.rv-retry').hidden = true;
+    setPhase('preparing');
+    status('Đang kiểm tra bản ghi trên thiết bị…');
     root.append(modal);
     modal.showModal();
     try {
-      await authorize();
-      await streamPromise;
-      if (session !== s) return false;
-      const mimeType = supportedType();
-      s.recorder = mimeType ? new MediaRecorder(s.stream, { mimeType }) : new MediaRecorder(s.stream);
-      s.recorder.ondataavailable = event => { if (event.data?.size && session === s) s.chunks.push(event.data); };
-      s.recorder.onerror = event => {
-        if (session !== s) return;
-        clearClock(s); stopTracks(s);
-        showError(event.error?.message || "Micro bị gián đoạn.");
+      const scope = `${account}:${id}`;
+      s.release = await lockVoice(scope);
+      if (!active(s)) { s.release?.(); return false; }
+      if (!s.release) throw Error('Bản ghi này đang mở trong một cửa sổ khác.');
+      const previous = await voiceDrafts.get(scope);
+      if (!active(s)) return false;
+      if (previous) {
+        const parts = await voiceDrafts.parts(previous.id);
+        if (!active(s)) return false;
+        const audio = new Blob(parts.map(chunk => chunk.bytes), { type: parts[0]?.type || '' });
+        if (audio.size || previous.finalized || previous.original) {
+          s.draft = { ...previous, audio };
+          s.durable = Boolean(previous.finalized || previous.original);
+          find('.rv-clock').textContent = time(previous.elapsed || 0);
+          await ensureAudio(s);
+          if (!active(s)) return false;
+          setPhase('ready');
+          status(previous.finalized ? 'Đã tìm thấy bản ghi chưa hoàn thành. Bấm Gửi để tiếp tục.' :
+            'Đã phục hồi phần âm thanh trình duyệt kịp lưu. Bấm Gửi để tiếp tục.');
+          return true;
+        }
+        await voiceDrafts.remove(previous);
+      }
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder || !isSecureContext)
+        throw Error('Thiết bị chưa hỗ trợ ghi âm. Hãy mở Super Day qua HTTPS và cho phép micro.');
+      const draft = { scope, id: crypto.randomUUID(), capture: capture(), progress: {} };
+      s.draft = draft;
+      s.draft.capture.id = draft.id;
+      await voiceDrafts.put(draft);
+      if (!active(s)) return false;
+      status('Đang mở micro…');
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: { ideal: 1 }, echoCancellation: true, noiseSuppression: true } });
+      if (!active(s)) { stream.getTracks().forEach(track => track.stop()); return false; }
+      s.stream = stream;
+      s.recorder = mediaRecorder(stream);
+      s.recorder.ondataavailable = event => {
+        if (!event.data?.size || s.discarding) return;
+        const index = s.chunks.push(event.data) - 1;
+        s.bytes += event.data.size;
+        s.chunkWrites = s.chunkWrites.then(async () => {
+          if (s.discarding) return;
+          await voiceDrafts.append(draft.id, index, event.data);
+          s.savedChunks++;
+        }).catch(() => {
+          if (active(s)) status('Chưa lưu được một phần ghi âm. Hãy giữ cửa sổ mở.');
+        });
+        if (s.bytes >= MAX_BYTES * .9 && active(s)) finish(s, sendAtLimit);
       };
-      s.recorder.onstop = () => {
-        stopTracks(s);
-        if (session !== s) return;
-        s.stopping = false;
-        s.audio = new Blob(s.chunks, { type: s.recorder.mimeType || s.chunks[0]?.type || mimeType });
-        s.chunks = [];
-        if (s.sendRequested) void process(s);
-        else if (s.audio.size) { setPhase("ready"); status("Đã dừng ghi. Bấm Gửi để xử lý bản ghi."); }
-        else showError("Bản ghi trống. Hãy ghi lại.", "Đóng");
-      };
-      s.recorder.start();
+      s.recorder.onerror = () => { s.interrupted = true; finish(s, false); };
+      s.recorder.onstop = () => void finalize(s);
+      for (const track of stream.getTracks()) track.addEventListener?.('ended', () => { s.interrupted = true; finish(s, false); });
+      s.recorder.start(3000);
       s.startedAt = Date.now();
-      setPhase("recording"); status("");
+      setPhase('recording');
+      status('');
       clockStart(s);
+      // Start the free-tier service while the user is speaking, without sending audio or credentials.
+      if (navigator.onLine && new URL(baseUrl).hostname.endsWith('.onrender.com')) {
+        s.warmup = fetch(`${baseUrl}/health`, { cache: 'no-store', signal: AbortSignal.any([s.controller.signal, AbortSignal.timeout(20000)]) }).catch(() => {});
+      }
       return true;
     } catch (error) {
-      if (session === s) {
-        s.setupFailed = true;
-        clearClock(s); stopTracks(s);
-        showError(error?.name === "NotAllowedError" ? "Chưa có quyền dùng micro. Hãy kiểm tra quyền của trình duyệt." :
-          (error.message || "Không thể bắt đầu ghi âm."), "Đóng");
+      if (active(s)) {
+        s.setupFailed = !s.draft?.audio?.size;
+        stopTracks(s);
+        showError(error.name === 'NotAllowedError' ? 'Chưa có quyền dùng micro. Hãy kiểm tra quyền của trình duyệt.' :
+          (error.message || 'Không thể bắt đầu ghi âm.'), s.setupFailed ? 'Đóng' : 'Thử lại');
       }
       return false;
     }
   }
-  modal.addEventListener("click", event => {
-    const action = event.target.closest("[data-rv]")?.dataset.rv;
+
+  modal.addEventListener('click', event => {
+    const action = event.target.closest('[data-rv]')?.dataset.rv;
     const s = session;
     if (!s || !action) return;
-    if (action === "discard" || action === "abandon") close({ discard: true });
-    if (action === "send") finish(s);
-    if (action === "pause") {
-      if (!s.recorder) return;
-      if (s.recorder.state === "recording") {
-        pause(s);
-      } else if (s.recorder.state === "paused") {
-        s.recorder.resume(); s.startedAt = Date.now();
-        setPhase("recording"); clockStart(s);
-        find("[data-rv=pause]").setAttribute("aria-label", "Tạm dừng");
-        find("[data-rv=pause]").title = "Tạm dừng";
+    if (action === 'discard' || action === 'abandon') void discard(s);
+    if (action === 'later') close();
+    if (action === 'download' && s.draft?.audio) {
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(s.draft.audio);
+      const type = s.draft.audio.type.split(';')[0].split('/')[1];
+      link.href = url;
+      link.download = `super-day-ghi-am.${type === 'mp4' ? 'm4a' : type || 'audio'}`;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+    }
+    if (action === 'send') { if (s.draft?.audio) void process(s); else finish(s); }
+    if (action === 'pause') {
+      if (s.recorder?.state === 'recording') pause(s);
+      else if (s.recorder?.state === 'paused') {
+        s.recorder.resume();
+        s.startedAt = Date.now();
+        setPhase('recording');
+        clockStart(s);
       }
     }
-    if (action === "retry") {
-      if (s.setupFailed || (!s.audio?.size && s.recorder?.state === "inactive")) close({ discard: true });
-      else if (s.audio) void process(s);
+    if (action === 'retry') {
+      if (s.setupFailed) close({ preserve: true });
+      else if (s.draft?.audio) void process(s);
       else finish(s);
     }
   });
-  modal.addEventListener("cancel", event => { event.preventDefault(); close(); });
-  window.addEventListener("beforeunload", event => {
-    if (!session || !["processing", "review", "error"].includes(modal.dataset.phase)) return;
-    event.preventDefault(); event.returnValue = "";
+  modal.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (session?.setupFailed || (session?.durable && ['ready', 'review'].includes(modal.dataset.phase))) close({ preserve: true });
   });
-  window.addEventListener("pagehide", () => {
-    if (!session) return;
-    // The OS may still terminate the tab. Do not claim audio survives a reload.
-    if (session.recorder?.state === "recording") {
-      try { pause(session); } catch { /* best effort */ }
+  const suspend = () => {
+    const s = session;
+    if (s?.recorder?.state === 'recording') { try { pause(s); } catch { /* The system may have stopped it. */ } }
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) suspend(); });
+  window.addEventListener('pagehide', event => { if (event.persisted) close({ preserve: true }); else suspend(); });
+  window.addEventListener('beforeunload', event => {
+    if (!session || session.durable || (!session.draft?.audio?.size && session.savedChunks === session.chunks.length)) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+  window.addEventListener('online', () => {
+    if (session?.draft?.audio && session.durable && session.sendRequested && modal.dataset.phase === 'error' && session.offline) {
+      session.offline = false;
+      void process(session);
     }
   });
   return { open, isActive: () => !!session, close };

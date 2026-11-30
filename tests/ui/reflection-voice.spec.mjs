@@ -42,6 +42,7 @@ test('voice Send displays icon only, prevents dismissal, saves original and ligh
     };
     window.testVoice = createReflectionRecorder({
       baseUrl:'https://example.com', root:document.body,
+      owner:()=> 'test',
       authorize:async()=> 'mock-token',
       capture:()=>({date:'2026-11-24',owner:'test',base:sample.value,cursor:sample.value.length}),
       save:async p=>{window.savedVoice.push({mode:p.mode,text:p.text});return p.mode==='initial' ? {start:0,original:p.text} : p.checkpoint;},
@@ -64,10 +65,8 @@ test('voice Send displays icon only, prevents dismissal, saves original and ligh
   await expect(panel.locator('.rv-processing')).toBeVisible();
   await expect(panel.locator('.rv-spinner')).toBeVisible();
   await expect(panel.locator('.rv-heading')).toBeHidden();
-  await expect(panel.locator('.rv-message')).toBeHidden();
+  await expect(panel.getByRole('status')).toContainText('Đang gửi âm thanh');
   await expect(panel.locator('[data-rv=discard]')).toBeHidden();
-  const bounds = await panel.boundingBox();
-  expect(bounds.width).toBeLessThan(140);
   await page.keyboard.press('Escape');
   await expect(panel).toBeVisible();
   await page.evaluate(() => window.completeTranscribe());

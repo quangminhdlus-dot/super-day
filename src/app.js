@@ -3,7 +3,7 @@ import { configured, config, getClient, loadAccount, mutate, edge, loadWorkspace
 import { FONT_OPTIONS, readAppearance, storeAppearance, applyAppearance, saveAccountAppearance } from './lib/appearance.js';
 import { signInPassword, changePassword, needsPasswordReauth, passwordErrorMessage } from './lib/auth.js';
 import { preparePush, detachPush, inspectPush, registerPush, observePush, pushStateLabel, describePushError } from './lib/push.js';
-import { installViewportGuard, pinIdeaEditor } from './lib/viewport.js';
+import { installViewportGuard } from './lib/viewport.js';
 import { createReflectionRecorder, mergeReflection } from './lib/reflection-voice.js';
 import { createIdeaRecorder } from './lib/idea-voice.js';
 import { createRoadmapRecorder } from './lib/roadmap-voice.js';
@@ -49,13 +49,13 @@ const state = { appearance: readAppearance(localStorage), data: read('super-day:
 let syncPromise, loadPromise, toastTimer, stopPushObservation;
 let pushInspection = 0;
 let mutationRevision = 0;
+let voiceInsertions = {};
 let appearanceSync;
 let reminderTimeEdit = null, renderAfterTimeEdit = false;
 let reminderTimePointerOwner = null;
 const storageKey = () => `super-day:account:${state.user?.id}`;
 const today = () => localDate(new Date(), state.data.profile.timezone || DEFAULT_ZONE);
 const voiceBaseUrl = config.voiceApiUrl || 'https://super-content-ap86.onrender.com';
-const pinIdeaDialog = pinIdeaEditor(dialog);
 const workspace = createWorkspace({
   owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
   accountData: () => state.data,
@@ -81,7 +81,7 @@ const opening = createDailyOpening({
   },
   enterToday() {
     render();
-    window.scrollTo(0, 0);
+    scrollToTop();
     const heading = app.querySelector('.greeting-name');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
@@ -138,7 +138,7 @@ function celebrate(kind, x, y) {
 }
 
 function toast(message) { const t = document.querySelector('#toast'); t.textContent = message; t.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('visible'), 5000); }
-function saveLocal() { if (state.demo) persist('super-day:demo:v1', state.data); else persist(storageKey(), { data: state.data, outbox: state.outbox }); }
+function saveLocal() { if (state.demo) persist('super-day:demo:v1', state.data); else persist(storageKey(), { data: state.data, outbox: state.outbox, voiceInsertions }); }
 function updateLocation() {
   const url = new URL(location.href);
   url.searchParams.set('view', state.view);
@@ -146,6 +146,12 @@ function updateLocation() {
   else url.searchParams.delete('panel');
   if (state.view !== 'today') url.searchParams.delete('focus');
   history.replaceState(null, '', url);
+}
+function scrollToTop() {
+  mainScroller().scrollTo({ top: 0, behavior: 'instant' });
+}
+function mainScroller() {
+  return window.matchMedia('(max-width: 1023px)').matches && app.querySelector('main') || window;
 }
 function navigate(view, panel = 'overview') {
   if (!Object.hasOwn(viewLabels, view)) return;
@@ -155,7 +161,7 @@ function navigate(view, panel = 'overview') {
   state.selectedDate = null;
   updateLocation();
   render();
-  window.scrollTo({ top: 0, behavior: 'instant' });
+  scrollToTop();
   syncWorkspaceView();
 }
 function syncWorkspaceView() {
@@ -199,9 +205,11 @@ function statusText() { return state.demo ? 'Bản trải nghiệm' : editingRem
 function renderStatus() { document.querySelectorAll('[data-sync-status]').forEach(el => { el.textContent = statusText(); }); }
 function shell(content) {
   const demoBanner = state.demo ? `<div class="demo-banner"><span>${icon('leaf')} Bạn đang trải nghiệm. Dữ liệu chỉ lưu trên thiết bị này.</span><button data-action="login">${state.booting ? 'Đang kiểm tra phiên…' : 'Đăng nhập'} ${icon('arrow')}</button></div>` : '';
-  return `<aside class="sidebar"><a class="brand" href="./" aria-label="Super Day, trang chủ">${brand}</a>
+  const voice = { ideas: ['idea', 'Nhập ý tưởng bằng giọng nói'], phases: ['roadmap', 'Ghi âm lộ trình'] }[state.view];
+  return `<div class="app-dock"><aside class="sidebar"><a class="brand" href="./" aria-label="Super Day, trang chủ">${brand}</a>
     <nav aria-label="Điều hướng chính">${[['today','sun'],['journey','target'],['phases','layers'],['ideas','bulb']].map(([id, ic]) => `<button data-nav="${id}" class="nav-item ${state.view === id ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${viewLabels[id]}</span>${state.view === id ? '<span class="nav-dot"></span>' : ''}</button>`).join('')}</nav>
     <div class="sidebar-bottom"><button class="account" data-action="${state.demo ? 'login' : 'account'}"><span class="avatar">${state.demo ? icon('sun') : e((state.data.profile.display_name || state.user.email)[0].toUpperCase())}</span><span><strong>${state.demo ? 'Không gian của bạn' : e(state.data.profile.display_name || 'Tài khoản của bạn')}</strong><small>${state.demo ? 'Đăng nhập để bắt đầu' : e(state.user.email)}</small></span>${icon('chevron')}</button></div></aside>
+    ${voice ? `<button type="button" class="primary-button voice-launch" data-workspace-action="voice-${voice[0]}" aria-label="${voice[1]}" title="${voice[1]}">${icon('mic')}</button>` : ''}</div>
     <div class="page page-${state.view}"><header class="topbar"><a class="mobile-brand" href="./" aria-label="Super Day">${brand}</a><span class="breadcrumb"><strong>${viewLabels[state.view]}</strong></span><div class="topbar-right"><span class="save-state"><span class="status-dot ${state.syncError ? 'warning' : ''}"></span><span data-sync-status>${statusText()}</span></span><button class="icon-button workspace-bell" data-workspace-action="reminder-inbox" aria-label="Nhắc lịch">${icon('bell')}</button>
 ${state.view === 'settings' ? `<button class="topbar-avatar" data-action="settings-back" aria-label="Đóng cài đặt" title="${e(state.data.profile.display_name || state.user?.email || 'Tài khoản')}">${icon('close')}</button>` :
   `<button class="topbar-avatar" data-nav="settings" aria-label="Mở cài đặt" title="${e(state.data.profile.display_name || state.user?.email || 'Tài khoản')}">${icon('settings')}</button>`}</div></header>
@@ -366,14 +374,16 @@ function render() {
   applyAppearance(document.documentElement, state.appearance);
   const focused = document.activeElement, id = focused?.id, selection = typeof focused?.selectionStart === 'number' ? [focused.selectionStart, focused.selectionEnd] : null;
   const content = ({ today: todayPage, journey: journeyPage, phases: workspace.renderPhases, ideas: workspace.renderIdeas, settings: settingsPage })[state.view]();
+  const scroll = app.querySelector(`.page-${state.view} main`)?.scrollTop;
   app.innerHTML = shell(content);
+  if (scroll) app.querySelector('main').scrollTop = scroll;
   for (const [draftId, draft] of textDrafts) { const input = document.getElementById(draftId); if (input) { input.value = draft.value; textDrafts.set(draftId, input); } }
   resizeTaskFields();
   if (id) { const input = document.getElementById(id); if (input) { input.focus({ preventScroll: true }); if (selection && input.setSelectionRange) try { input.setSelectionRange(...selection); } catch {} } }
 }
 function openDialog(title, content, { ideaEditor = false } = {}) {
   dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-dialog-close aria-label="Đóng" ${ideaEditor ? 'autofocus' : ''}>${icon('close')}</button></div>${content}`;
-  if (ideaEditor) pinIdeaDialog();
+  dialog.classList.toggle('idea-editor-dialog', ideaEditor);
   dialog.showModal();
 }
 function showLogin(mode = 'password') {
@@ -514,6 +524,7 @@ async function openWorkspaceRecorder(recorder) {
 
 const ideaRecorder = createIdeaRecorder({
   baseUrl: voiceBaseUrl,
+  owner: () => state.user?.id,
   authorize: authorizeVoice,
   capture: workspace.captureVoiceIdea,
   save: workspace.saveVoiceIdea,
@@ -521,6 +532,7 @@ const ideaRecorder = createIdeaRecorder({
 
 const roadmapRecorder = createRoadmapRecorder({
   baseUrl: voiceBaseUrl,
+  owner: () => state.user?.id,
   authorize: authorizeVoice,
   capture: workspace.captureVoiceIdea,
   save: workspace.saveRoadmap,
@@ -528,6 +540,7 @@ const roadmapRecorder = createRoadmapRecorder({
 
 const reflectionRecorder = createReflectionRecorder({
   baseUrl: voiceBaseUrl,
+  owner: () => state.user?.id,
   authorize: authorizeVoice,
   capture: () => {
     const date = state.selectedDate || today();
@@ -542,10 +555,17 @@ const reflectionRecorder = createReflectionRecorder({
   save: async ({ capture, text, mode, checkpoint }) => {
     const owner = state.demo ? 'demo' : state.user?.id;
     if (capture.owner !== owner) throw Error('Tài khoản đã thay đổi. Không ghi đè dữ liệu của người khác.');
+    flushText('reflection-' + capture.date);
     const day = state.data.days.find(d => d.date === capture.date);
     const current = day?.reflection || '';
     let value, position;
     if (mode === 'initial') {
+      const prior = voiceInsertions[capture.id];
+      if (prior) {
+        await flush();
+        if (state.outbox.some(op => op.id === capture.id)) throw Error('Bản chép đang chờ đồng bộ.');
+        return { start: prior.start, original: text };
+      }
       const safeCursor = current === capture.base ? capture.cursor : current.length;
       const merged = mergeReflection(current, text, safeCursor);
       value = merged.value;
@@ -557,9 +577,19 @@ const reflectionRecorder = createReflectionRecorder({
       position = checkpoint.start;
     } else throw Error('Bước lưu ghi âm không hợp lệ.');
     if (value.length > 100000) throw Error('Ghi chép đã đạt giới hạn ký tự. Hãy rút ngắn bản ghi.');
-    if (value !== current) queue('day', {
+    const op = { id: mode === 'initial' ? capture.id : crypto.randomUUID(), kind: 'day', payload: {
       date: capture.date, patch: { reflection: value }, expected: { reflection: current },
-    }, false);
+    } };
+    const data = structuredClone(state.data);
+    applyMutation(data, op);
+    const outbox = [...state.outbox, op];
+    const insertions = mode === 'initial' ? Object.fromEntries([...Object.entries(voiceInsertions).slice(-31), [capture.id, { start: position }]]) : voiceInsertions;
+    if (!persist(storageKey(), { data, outbox, voiceInsertions: insertions })) throw Error('Thiết bị chưa lưu được bản chép.');
+    mutationRevision++;
+    state.data = data;
+    state.outbox = outbox;
+    voiceInsertions = insertions;
+    renderStatus();
     // Keep the visible textarea and its character counter in sync without replacing the editor DOM.
     const input = document.getElementById('reflection-' + capture.date);
     if (input && (!textDrafts.has(input.id))) {
@@ -567,6 +597,8 @@ const reflectionRecorder = createReflectionRecorder({
       const counter = input.closest('.reflection')?.querySelector('.reflection-bottom>span:last-child');
       if (counter) counter.textContent = value.length.toLocaleString('vi-VN') + ' ký tự';
     }
+    await flush();
+    if (mode === 'initial' && state.outbox.some(pending => pending.id === op.id)) throw Error('Bản chép đang chờ đồng bộ.');
     return mode === 'initial' ? { start: position, original: text } : checkpoint;
   },
 });
@@ -771,12 +803,11 @@ document.addEventListener('submit', async event => {
 });
 async function enterAccount(user) {
   if (state.user?.id === user.id) return;
-  ideaRecorder.close({ discard: true });
-  roadmapRecorder.close({ discard: true });
+  for (const recorder of [ideaRecorder, roadmapRecorder, reflectionRecorder]) recorder.close({ preserve: true });
   stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
   workspace.reset();
   state.user = user; receiveAppearance(user); state.demo = false; state.syncError = ''; state.push = null; state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false; state.pushStatus = 'Đang chuẩn bị kết nối…';
-  const cached = read(storageKey(), null); state.data = cached?.data || blankData(); state.outbox = cached?.outbox || []; state.loading = !cached; render();
+  const cached = read(storageKey(), null); state.data = cached?.data || blankData(); state.outbox = cached?.outbox || []; voiceInsertions = cached?.voiceInsertions || {}; state.loading = !cached?.data; render();
   workspace.sync('ideas'); workspace.sync('phases');
   await refresh(); state.loading = false; state.booting = false; render(); opening.show(); syncAppearance();
   if (config.oneSignalAppId) {
@@ -791,7 +822,19 @@ async function boot() {
   render();
   if (document.fonts) document.fonts.ready.then(resizeTaskFields);
   if (new URL(location.href).searchParams.get('focus') === 'reflection') requestAnimationFrame(() => document.querySelector('#reflection')?.scrollIntoView({ block: 'start' }));
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), { scope: new URL('../', import.meta.url).pathname }).catch(() => toast('Chưa chuẩn bị được chế độ mở ứng dụng khi ngoại tuyến.'));
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register(new URL('../sw.js', import.meta.url), {
+    scope: new URL('../', import.meta.url).pathname, updateViaCache: 'none',
+  }).then(registration => {
+    let lastCheck = Date.now();
+    const checkUpdate = () => {
+      if (document.hidden || !navigator.onLine || Date.now() - lastCheck < 30000) return;
+      lastCheck = Date.now();
+      // A fresh navigation takes the new shell without interrupting an open draft.
+      void registration.update().catch(() => {});
+    };
+    window.addEventListener('pageshow', checkUpdate);
+    document.addEventListener('visibilitychange', checkUpdate);
+  }).catch(() => toast('Chưa chuẩn bị được chế độ mở ứng dụng khi ngoại tuyến.'));
   if (configured) {
     try {
       const db = await getClient();
@@ -805,13 +848,18 @@ async function boot() {
           }
         }, 0);
         else if (event === 'SIGNED_OUT') {
-          ideaRecorder.close({ discard: true });
-          roadmapRecorder.close({ discard: true });
+          for (const recorder of [ideaRecorder, roadmapRecorder, reflectionRecorder]) recorder.close({ preserve: true });
           stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
           state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false;
           dialog.close();
           workspace.reset();
-          const previousKey = storageKey(), hadDrafts = state.outbox.length > 0; state.user = null; receiveAppearance(null); state.demo = true; state.data = read('super-day:demo:v1', null) || demoData(); state.outbox = []; state.syncError = ''; state.push = null; state.loading = false; state.booting = false; if (!hadDrafts) localStorage.removeItem(previousKey); render();
+          const previousKey = storageKey(), hadDrafts = state.outbox.length > 0;
+          if (!hadDrafts) {
+            if (Object.keys(voiceInsertions).length) persist(previousKey, { voiceInsertions });
+            else localStorage.removeItem(previousKey);
+          }
+          voiceInsertions = {};
+          state.user = null; receiveAppearance(null); state.demo = true; state.data = read('super-day:demo:v1', null) || demoData(); state.outbox = []; state.syncError = ''; state.push = null; state.loading = false; state.booting = false; render();
         }
       });
       const { data, error } = await db.auth.getSession(); if (error) throw error;

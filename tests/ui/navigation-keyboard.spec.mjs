@@ -21,6 +21,7 @@ test('The mobile navigation hides for the keyboard and returns after notes save 
   const nav = page.locator('.sidebar');
   const note = page.locator('[data-reflection]');
   const original = await nav.boundingBox();
+  expect(original.y + original.height).toBe(844);
   for (const text of ['Dòng ngắn', 'Nội dung ghi chú dài. '.repeat(80).trim()]) {
     await note.focus();
     await page.evaluate(() => window.keyboardFixture(true));
@@ -37,5 +38,17 @@ test('The mobile navigation hides for the keyboard and returns after notes save 
   for (const name of ['Ý tưởng', 'Giai đoạn', 'Hành trình', 'Hôm nay']) {
     await nav.getByRole('button', { name, exact: true }).tap();
     await expect.poll(() => nav.boundingBox()).toEqual(original);
+    if (name === 'Ý tưởng' || name === 'Giai đoạn') {
+      await expect(page.locator('.voice-launch')).toHaveCount(1);
+      const mic = await page.locator('.voice-launch').boundingBox();
+      expect(mic.y + mic.height).toBeLessThan(original.y);
+      expect(mic.x + mic.width).toBeGreaterThan(370);
+    }
   }
+  await nav.getByRole('button', { name: 'Hành trình', exact: true }).tap();
+  await page.locator('main').evaluate(main => { main.scrollTop = 200; });
+  await expect.poll(() => page.locator('main').evaluate(main => main.scrollTop)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })));
+  await expect.poll(() => nav.boundingBox()).toEqual(original);
 });

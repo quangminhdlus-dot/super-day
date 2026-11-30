@@ -20,10 +20,10 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
   data.tasks.push({ id: randomUUID(), date: domain.localDate(), slot: 1, title: 'Công việc đã lưu', completed: false, carry_count: 0, reason: '' });
   data.days.push({ date: domain.localDate(), reflection: 'Nhật ký đã lưu', closed_at: null });
   const storage = new Map(), listeners = new Map(); let authListener, activeForm;
-  const main = { innerHTML: '' }, toast = { textContent: '', classList: { add() {}, remove() {} } };
+  const main = { innerHTML: '', querySelector() { return null; } }, toast = { textContent: '', classList: { add() {}, remove() {} } };
   const closeListeners = [];
   const dialog = {
-    innerHTML: '', open: false,
+    innerHTML: '', open: false, classList: { toggle() {} },
     showModal() { this.open = true; },
     close() { if (this.open) { this.open = false; closeListeners.forEach(fn => fn()); } },
     addEventListener(name, fn) { if (name === 'close') closeListeners.push(fn); },
@@ -53,10 +53,9 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
     loadWorkspaceList: async () => ({ items: [], revision: null }), writeWorkspaceList: async () => {},
     installRoadmapDrag() {}, createRoadmapRecorder: () => ({ open: async () => false, close() {} }),
     createDailyOpening: () => ({ show() {}, reconcile() {}, onStorage() {} }),
-    createReflectionRecorder: () => ({ open: async () => false, isActive: () => false }), document, navigator: {},
+    createReflectionRecorder: () => ({ open: async () => false, isActive: () => false, close() {} }), document, navigator: {},
     createIdeaRecorder: () => ({ open: async () => false, close() {} }),
-    pinIdeaEditor: () => () => {},
-    window: { addEventListener() {}, scrollTo() {} },
+    window: { addEventListener() {}, scrollTo() {}, matchMedia: () => ({ matches: false }) },
     location: { href: 'https://example.test/super-day/', origin: 'https://example.test' },
     history: { replaceState() {} },
     localStorage: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value), removeItem: key => storage.delete(key) },

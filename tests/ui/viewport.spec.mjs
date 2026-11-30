@@ -49,13 +49,13 @@ test('Safari gesture fallback preserves normal touch events, vertical scroll and
     spacer.setAttribute('data-test-scroll-space', '');
     spacer.style.height = '1200px';
     document.querySelector('main').append(spacer);
-    window.scrollTo(0, 0);
+    document.querySelector('main').scrollTop = 0;
   });
   // Scrolling remains possible; direct DOM touch-event checks above ensure the
   // app does not block touch gestures. A synthetic CDP swipe at the screen edge
   // can be ignored by mobile Chrome even on a scrollable page.
-  await page.evaluate(() => window.scrollTo({ top: 350, behavior: 'instant' }));
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
+  await page.locator('main').evaluate(main => { main.scrollTop = 350; });
+  await expect.poll(() => page.locator('main').evaluate(main => main.scrollTop)).toBeGreaterThan(0);
   await page.locator('.topbar [data-nav="settings"]').tap();
   await expect(page.locator('.appearance-section')).toBeAttached();
   await expectDefaultScale(page);
