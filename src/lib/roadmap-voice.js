@@ -1,5 +1,11 @@
 import { createVoiceRecorder } from './reflection-voice.js';
 
+const polishNotes = phases => phases.map(phase => ({
+  ...phase,
+  note: phase.note.replace(/(^|[.!?]\s+)(?:ừm|ờm)\s*[, …]+\s*(\p{L})/giu,
+    (_, boundary, letter) => boundary + letter.toLocaleUpperCase('vi')),
+}));
+
 function reviewRoadmap(panel, signal, original, result) {
   const document = panel.ownerDocument;
   const make = (tag, text, className) => {
@@ -78,7 +84,10 @@ export function createRoadmapRecorder({ save, ...options }) {
   return createVoiceRecorder({
     ...options, id: 'roadmap-voice-dialog', label: 'Ghi âm lộ trình', sendAtLimit: false,
     async processTranscript({ capture, original, progress, request, checkpoint, commit, active, review }) {
-      if (!progress.result) await checkpoint({ result: await request('roadmap', original) });
+      if (!progress.result) {
+        const result = await request('roadmap', original);
+        await checkpoint({ result: { ...result, phases: polishNotes(result.phases) } });
+      }
       if (!active()) return;
       const { result } = progress;
       if (!progress.accepted) {

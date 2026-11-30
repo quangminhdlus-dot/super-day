@@ -1255,7 +1255,8 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .workspace-search { display: flex; align-items: center; padding-inline: 12px; gap: 8px; border: 1px solid var(--line); background: var(--surface-raised); border-radius: 14px; }
 .workspace-search .icon { width: 18px; color: var(--dim); }
 .workspace-search input { min-width: 0; width: 100%; min-height: 44px; background: transparent; border: 0; }
-.page-ideas main, .page-phases main { padding-inline-end: calc(70px + env(safe-area-inset-right)); }
+.page-ideas main { padding-inline-end: calc(70px + env(safe-area-inset-right)); }
+.page-phases main { padding-bottom: 80px; }
 .app-dock { display: contents; }
 .voice-launch {
   position: fixed;
@@ -1278,7 +1279,7 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .idea-excerpt { display: block; margin-block: 3px; color: var(--muted); font-size: var(--text-sm); }
 @media (min-width: 1024px) {
   .voice-launch { inset-inline-end: 24px; bottom: 24px; }
-  .page-ideas main, .page-phases main { padding-inline-end: 88px; }
+  .page-ideas main { padding-inline-end: 88px; }
 }
 [data-workspace-form] input:not([type=checkbox]), [data-workspace-form] textarea, [data-workspace-form] select {
   width: 100%;

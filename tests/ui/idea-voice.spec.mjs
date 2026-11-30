@@ -137,8 +137,8 @@ test('Voice cancellation sends nothing and leaves the mobile navigation in place
 
 test('Roadmap voice only appends, even when an older API returns a replacement request', async ({ page }) => {
   await enableRecorder(page);
-  const original = 'Đầu tiên nghiên cứu thị trường. Sau đó xây dựng sản phẩm.';
-  const phases = [{ title: 'Nghiên cứu thị trường', note: 'Đầu tiên nghiên cứu thị trường.' },
+  const original = 'Ừm, đầu tiên nghiên cứu thị trường. Sau đó xây dựng sản phẩm.';
+  const phases = [{ title: 'Nghiên cứu thị trường', note: 'Ừm, đầu tiên nghiên cứu thị trường.' },
     { title: 'Xây dựng sản phẩm', note: 'Sau đó xây dựng sản phẩm.' }];
   let call = 0;
   await page.route('https://voice-test.example/api/voice/**', async route => {
@@ -161,6 +161,7 @@ test('Roadmap voice only appends, even when an older API returns a replacement r
   };
   await record();
   await expect(page.locator('.roadmap h2')).toHaveText(phases.map(phase => phase.title));
+  await expect(page.locator('.roadmap .workspace-description').first()).toHaveText('Đầu tiên nghiên cứu thị trường.');
   await record();
   await expect(page.locator('.roadmap h2')).toHaveText([...phases.map(phase => phase.title), 'Mở rộng']);
   await record();
