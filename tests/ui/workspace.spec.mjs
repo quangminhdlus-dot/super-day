@@ -173,13 +173,13 @@ test('Ideas can be searched, completed, moved to trash and restored with their c
   await menu.tap();
   await card.getByRole('button', { name: 'Đánh dấu hoàn thành' }).tap();
   await expect(card).toHaveCount(0);
-  await tabs.getByRole('button', { name: 'Đã hoàn thành', exact: true }).tap();
+  await tabs.getByRole('button', { name: 'Hoàn thành', exact: true }).tap();
   await expect(card).toContainText('Thử điều mới');
   await menu.tap();
-  await card.getByRole('button', { name: 'Chuyển vào Đã xóa' }).tap();
+  await card.getByRole('button', { name: 'Chuyển vào mục Xóa' }).tap();
   await expect(card).toHaveCount(0);
   await page.reload();
-  await tabs.getByRole('button', { name: 'Đã xóa', exact: true }).tap();
+  await tabs.getByRole('button', { name: 'Xóa', exact: true }).tap();
   await card.locator('.idea-link').tap();
   await expect(modal(page)).toContainText('Làm bản nháp trong tuần.');
   await modal(page).getByRole('button', { name: 'Khôi phục' }).tap();

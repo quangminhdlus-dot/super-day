@@ -5,7 +5,7 @@ import { createWorkspaceStore, ideaStatus } from './workspace-store.js';
 const COLLECTIONS = ['events', 'phases', 'ideas'];
 const KINDS = { event: 'Sự kiện', deadline: 'Hạn chót', note: 'Ghi chú' };
 const SNOOZE_LIMIT = 3;
-const ideaTabs = { active: 'Ý tưởng', completed: 'Đã hoàn thành', deleted: 'Đã xóa' };
+const ideaTabs = { active: 'Ý tưởng', completed: 'Hoàn thành', deleted: 'Xóa' };
 const lunarLabel = lunar => lunar ? lunar.day + '/' + lunar.month + (lunar.leap ? ' nhuận' : '') : '';
 const dueTime = entry => entry.nextAt || (entry.remind && entry.time ? Date.parse(entry.date + 'T' + entry.time + ':00+07:00') : 0);
 const byTime = (a, b) => a.time.localeCompare(b.time);
@@ -132,7 +132,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     const status = ideaStatus(idea), id = `data-id="${e(idea.id)}"`;
     const first = status === 'active' ? ['completed', 'Đánh dấu hoàn thành'] : ['active', 'Khôi phục'];
     return action('idea-status', first[1], `${id} data-value="${first[0]}"`, 'text-button') + (status === 'deleted' ? '' :
-      action('idea-status', 'Chuyển vào Đã xóa', `${id} data-value="deleted"`, 'text-button roadmap-delete'));
+      action('idea-status', `Chuyển vào mục ${ideaTabs.deleted}`, `${id} data-value="deleted"`, 'text-button roadmap-delete'));
   }
 
   function renderIdeas() {
@@ -262,7 +262,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       if (dialog.contains(button) && !isCurrent()) return;
       if (update('ideas', list => list.map(item => item.id === id ? { ...item, status: value } : item))) {
         if (dialog.open && dialog.contains(button)) dialog.close();
-        toast(value === 'active' ? 'Đã khôi phục ý tưởng.' : value === 'completed' ? 'Đã đánh dấu hoàn thành.' : 'Đã chuyển ý tưởng vào Đã xóa.');
+        toast(value === 'active' ? 'Đã khôi phục ý tưởng.' : value === 'completed' ? 'Đã đánh dấu hoàn thành.' : `Đã chuyển ý tưởng vào mục ${ideaTabs.deleted}.`);
       }
       return;
     }

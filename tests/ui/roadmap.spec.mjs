@@ -100,7 +100,7 @@ test('A second device loads legacy imports and sees reordered phases and idea st
     await card.getByRole('button', { name: 'Đánh dấu hoàn thành' }).tap();
     await expect.poll(() => remote.get('ideas').items[0]).toMatchObject({ status: 'completed', note: 'Nội dung giữ nguyên' });
     await page.goto('./?view=ideas');
-    await page.getByRole('group', { name: 'Trạng thái ý tưởng' }).getByRole('button', { name: 'Đã hoàn thành' }).tap();
+    await page.getByRole('group', { name: 'Trạng thái ý tưởng' }).getByRole('button', { name: 'Hoàn thành', exact: true }).tap();
     await expect(page.locator('.idea-card')).toContainText('Một ý tưởng');
   } finally { await device.close(); }
 });
