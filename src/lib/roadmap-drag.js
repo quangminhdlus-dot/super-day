@@ -2,45 +2,138 @@ export function installRoadmapDrag(document, move) {
   let drag;
   const window = document.defaultView;
   const rowSelector = '[data-roadmap-phase]';
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const mobile = window.matchMedia('(max-width: 1023px)');
+  const slide = { duration: 190, easing: 'cubic-bezier(.2, .7, .3, 1)' };
 
-  function markTarget() {
-    if (!drag?.started) return;
-    const rows = [...drag.row.parentElement.querySelectorAll(rowSelector)];
-    const target = rows.find(row => drag.y < row.getBoundingClientRect().bottom) || rows.at(-1);
-    if (target === drag.target) return;
-    drag.target?.removeAttribute('data-drop-side');
-    drag.target = target;
-    if (target && target !== drag.row) {
-      target.dataset.dropSide = rows.indexOf(target) > rows.indexOf(drag.row) ? 'after' : 'before';
-    }
+  function rowPositions(rows) {
+    return new Map(rows.map(row => [row.dataset.roadmapPhase, row.getBoundingClientRect().top]));
   }
 
-  function autoscroll() {
-    if (!drag?.started || !drag.row.isConnected) return;
-    const mobile = window.matchMedia('(max-width: 1023px)').matches;
-    const scroller = mobile ? drag.row.closest('main') : window;
-    const { top, bottom } = mobile ? scroller.getBoundingClientRect() : { top: 0, bottom: window.innerHeight };
+  function slideRows(rows, from) {
+    if (reducedMotion.matches) return [];
+    return rows.flatMap(row => {
+      const offset = from.get(row.dataset.roadmapPhase) - row.getBoundingClientRect().top;
+      return Math.abs(offset) > 0.5 ? [row.animate([
+        { transform: `translateY(${offset}px)` }, { transform: 'none' },
+      ], slide)] : [];
+    });
+  }
+
+  function preview(current) {
+    const { list, row, peers, y } = current;
+    const top = list.getBoundingClientRect().top;
+    // Compare with the layout positions, so in-flight animations cannot move the hit targets.
+    const index = peers.filter(peer => y >= top + peer.offsetTop + peer.offsetHeight / 2).length;
+    if (index === current.index) return;
+    const before = rowPositions(peers);
+    current.slides.forEach(animation => animation.cancel());
+    const ordered = [...peers];
+    ordered.splice(index, 0, row);
+    ordered.forEach((phase, position) => {
+      phase.style.order = position;
+      phase.toggleAttribute('data-roadmap-last', position === ordered.length - 1);
+      phase.querySelector('.roadmap-number').textContent = String(position + 1).padStart(2, '0');
+    });
+    current.index = index;
+    current.slides = slideRows(peers, before);
+  }
+
+  function followPointer(current) {
+    const { lift, bounds, x, y, startX, startY } = current;
+    const dx = Math.max(-bounds.left, Math.min(window.innerWidth - bounds.right, x - startX));
+    lift.style.transform = `translate3d(${dx}px, ${y - startY}px, 0)`;
+  }
+
+  function tick() {
+    const current = drag;
+    if (!current.row.isConnected) return finish(false);
+    const { scroller, y } = current;
+    const { top, bottom } = scroller === window ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
     const margin = 65;
-    const distance = drag.y < top + margin ? drag.y - top - margin : Math.max(0, drag.y - bottom + margin);
+    const distance = y < top + margin ? y - top - margin : Math.max(0, y - bottom + margin);
     if (distance) scroller.scrollBy({ top: Math.max(-20, Math.min(20, distance / 4)), behavior: 'instant' });
-    markTarget();
-    drag.frame = window.requestAnimationFrame(autoscroll);
+    followPointer(current);
+    preview(current);
+    current.frame = window.requestAnimationFrame(tick);
   }
 
-  function finish(event, drop) {
-    if (!drag || event.pointerId !== drag.pointer) return;
+  function liftCard(current) {
+    const { row } = current;
+    const card = row.querySelector('.roadmap-card');
+    // Finish any previous landing before measuring the card for a new gesture.
+    card.getAnimations().forEach(animation => animation.cancel());
+    const bounds = card.getBoundingClientRect();
+    const lift = document.createElement('div');
+    lift.className = 'roadmap-lift';
+    lift.inert = true;
+    lift.setAttribute('aria-hidden', 'true');
+    Object.assign(lift.style, { left: `${bounds.left}px`, top: `${bounds.top}px`, width: `${bounds.width}px` });
+    lift.append(card.cloneNode(true));
+    document.body.append(lift);
+
+    const list = row.parentElement;
+    const rows = [...list.querySelectorAll(rowSelector)];
+    const index = rows.indexOf(row);
+    Object.assign(current, {
+      list, rows, index, originalIndex: index, lift, bounds, slides: [],
+      peers: rows.filter(phase => phase !== row), scroller: mobile.matches ? row.closest('main') : window,
+    });
+    list.dataset.roadmapPreview = '';
+    row.dataset.dragging = '';
+    rows.at(-1).dataset.roadmapLast = '';
+    tick();
+  }
+
+  function landCard(card, from) {
+    if (!card || reducedMotion.matches) return;
+    const to = card.getBoundingClientRect();
+    const x = from.left - to.left, y = from.top - to.top;
+    card.animate([
+      { transform: `translate(${x}px, ${y}px) scale(${from.width / to.width}, ${from.height / to.height})`,
+        transformOrigin: 'top left', boxShadow: 'var(--roadmap-lift-shadow)' },
+      { offset: .8, transform: `translate(${-Math.sign(x) * Math.min(3, Math.abs(x) * .04)}px, ${-Math.sign(y) * Math.min(4, Math.abs(y) * .04)}px)`,
+        transformOrigin: 'top left' },
+      { transform: 'none', transformOrigin: 'top left', boxShadow: 'var(--shadow-card)' },
+    ], { duration: 235, easing: 'cubic-bezier(.25, .65, .35, 1)' });
+  }
+
+  function finish(drop) {
     const current = drag;
     drag = undefined;
+    const { handle, pointer, lift, row, list, rows } = current;
+    if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
+    if (!lift) return;
     window.cancelAnimationFrame(current.frame);
-    current.row.removeAttribute('data-dragging');
-    current.target?.removeAttribute('data-drop-side');
-    if (current.handle.hasPointerCapture(current.pointer)) current.handle.releasePointerCapture(current.pointer);
-    if (drop && current.row.isConnected && current.target && current.target !== current.row) {
-      move(current.row.dataset.roadmapPhase, current.target.dataset.roadmapPhase);
-    }
+
+    const connected = row.isConnected;
+    const from = connected ? lift.firstElementChild.getBoundingClientRect() : null;
+    const before = connected ? rowPositions(current.peers) : null;
+    lift.remove();
+    current.slides.forEach(animation => animation.cancel());
+    list.removeAttribute('data-roadmap-preview');
+    row.removeAttribute('data-dragging');
+    rows.forEach((phase, index) => {
+      phase.style.removeProperty('order');
+      phase.removeAttribute('data-roadmap-last');
+      phase.querySelector('.roadmap-number').textContent = String(index + 1).padStart(2, '0');
+    });
+    if (!connected) return;
+
+    const id = row.dataset.roadmapPhase;
+    if (drop && current.index !== current.originalIndex) move(id, rows[current.index].dataset.roadmapPhase);
+
+    const displayed = list.isConnected ? rows : [...document.querySelectorAll(rowSelector)];
+    slideRows(displayed.filter(phase => phase.dataset.roadmapPhase !== id), before);
+    landCard(displayed.find(phase => phase.dataset.roadmapPhase === id)?.querySelector('.roadmap-card'), from);
   }
 
   document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && drag) {
+      event.preventDefault();
+      finish(false);
+      return;
+    }
     const handle = event.target.closest('[data-phase-grip]');
     if (!handle || drag || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
@@ -54,24 +147,34 @@ export function installRoadmapDrag(document, move) {
 
   document.addEventListener('pointerdown', event => {
     const handle = event.target.closest('[data-phase-grip]');
-    if (!handle || drag || event.button !== 0) return;
+    if (!handle || drag || !event.isPrimary || event.button !== 0) return;
     const row = handle.closest(rowSelector);
     if (!row) return;
-    drag = { handle, row, pointer: event.pointerId, anchor: event.clientY, y: event.clientY };
-    handle.setPointerCapture(event.pointerId);
+    const { pointerId: pointer, clientX: x, clientY: y } = event;
+    handle.setPointerCapture(pointer);
+    drag = { handle, row, pointer, startX: x, startY: y, x, y };
   });
   document.addEventListener('pointermove', event => {
-    if (!drag || event.pointerId !== drag.pointer) return;
-    if (!drag.row.isConnected) return finish(event, false);
+    if (event.pointerId !== drag?.pointer) return;
+    if (!drag.row.isConnected) return finish(false);
+    drag.x = event.clientX;
     drag.y = event.clientY;
-    if (!drag.started && Math.abs(drag.y - drag.anchor) >= 7) {
-      drag.started = true;
-      drag.row.dataset.dragging = '';
-      autoscroll();
-    }
-    markTarget();
+    if (!drag.lift && Math.abs(drag.y - drag.startY) >= 7) liftCard(drag);
   });
-  document.addEventListener('pointerup', event => finish(event, true));
-  document.addEventListener('pointercancel', event => finish(event, false));
-  document.addEventListener('lostpointercapture', event => finish(event, false));
+  document.addEventListener('pointerup', event => {
+    if (event.pointerId !== drag?.pointer) return;
+    if (drag.lift && drag.row.isConnected) {
+      drag.x = event.clientX;
+      drag.y = event.clientY;
+      followPointer(drag);
+      preview(drag);
+    }
+    finish(true);
+  });
+  function cancelPointer(event) {
+    if (event.pointerId === drag?.pointer) finish(false);
+  }
+  document.addEventListener('pointercancel', cancelPointer);
+  document.addEventListener('lostpointercapture', cancelPointer);
+  window.addEventListener('blur', () => { if (drag) finish(false); });
 }
