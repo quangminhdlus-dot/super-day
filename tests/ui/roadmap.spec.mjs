@@ -1,43 +1,187 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './existing-app.mjs';
 
-test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+test.use({ viewport: { width: 440, height: 956 }, isMobile: true, hasTouch: true });
 
-test('Drag the roadmap handle and keep the new sequence on reload', async ({ page, browserName }) => {
+const titles = ['Nghiên cứu', 'Thiết kế', 'Ra mắt', 'Đánh giá'];
+const demoKey = 'super-day:workspace:v1:demo';
+const gripFor = (page, title) => page.getByRole('button', { name: 'Kéo để di chuyển ' + title, exact: true });
+const phase = (page, title) => page.locator('.roadmap-step').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+
+async function openDemo(page, names = titles) {
   await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={};' }));
-  await page.addInitScript(() => {
-    if (!localStorage.getItem('super-day:workspace:v1:demo')) localStorage.setItem('super-day:workspace:v1:demo', JSON.stringify({
-      phases: ['Nghiên cứu', 'Thiết kế', 'Ra mắt'].map((title, i) => ({ id: String(i), title, note: 'Nội dung', position: i + 1 })),
+  await page.addInitScript(({ key, names }) => {
+    if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify({
+      phases: names.map((title, i) => ({ id: String(i), title, note: i % 2 ? 'Nội dung dài hơn\nDòng thứ hai\nDòng thứ ba' : 'Nội dung', position: i + 1 })),
     }));
-  });
+  }, { key: demoKey, names });
   await page.goto('./?view=phases');
-  const grip = page.getByRole('button', { name: 'Kéo để di chuyển Nghiên cứu' });
+}
+
+const center = async locator => {
+  const { x, y, width, height } = await locator.boundingBox();
+  return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
+};
+
+async function visualOrder(page) {
+  return page.locator('.roadmap-step').evaluateAll(rows => rows
+    .sort((a, b) => a.offsetTop - b.offsetTop)
+    .map(row => row.querySelector('h2').textContent));
+}
+
+async function touchPointer(page, browserName) {
+  if (browserName !== 'chromium') {
+    return {
+      start: async ({ x, y }) => { await page.mouse.move(x, y); await page.mouse.down(); },
+      move: ({ x, y }) => page.mouse.move(x, y, { steps: 6 }),
+      end: () => page.mouse.up(),
+    };
+  }
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+  return { start: point => touch('touchStart', point), move: point => touch('touchMove', point), end: () => touch('touchEnd') };
+}
+
+test('Lift the phase on iPhone, preview the final slot and keep the sequence on reload', async ({ page, browserName }) => {
+  await openDemo(page);
+  const grip = gripFor(page, titles[0]);
   const first = page.locator('.roadmap-step').first();
   await expect(first.getByRole('button', { name: 'Chỉnh sửa Nghiên cứu' })).toHaveText('');
   await expect(first.getByRole('button', { name: 'Xóa Nghiên cứu' })).toHaveText('');
   await expect(first.getByRole('button')).toHaveCount(3);
-  const lower = page.locator('.roadmap-step').last();
-  const a = await grip.boundingBox(), b = await lower.boundingBox();
-  const x = Math.round(a.x + a.width / 2), start = Math.round(a.y + a.height / 2), end = Math.round(b.y + b.height / 2);
-  if (browserName === 'chromium') {
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y: start }] });
-    for (let i = 1; i <= 6; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: Math.round(start + (end - start) * i / 6) }] });
-    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  } else {
-    await page.mouse.move(x, start);
-    await page.mouse.down();
-    await page.mouse.move(x, end, { steps: 6 });
-    await page.mouse.up();
-  }
-  await expect(page.locator('.roadmap h2')).toHaveText(['Thiết kế', 'Ra mắt', 'Nghiên cứu']);
+  const start = await center(grip);
+  const { y } = await center(phase(page, titles.at(-1)));
+  const lifted = page.locator('.roadmap-lift > .roadmap-card');
+  const pointer = await touchPointer(page, browserName);
+  await page.evaluate(key => {
+    const set = Storage.prototype.setItem;
+    window.phaseWrites = 0;
+    Storage.prototype.setItem = function (name, value) {
+      if (this === localStorage && name === key) window.phaseWrites++;
+      return set.call(this, name, value);
+    };
+  }, demoKey);
+  await pointer.start(start);
+  await pointer.move({ x: start.x, y: y + 4 });
+
+  const expected = [...titles.slice(1), titles[0]];
+  await expect.poll(() => visualOrder(page)).toEqual(expected);
+  await expect(lifted).toBeVisible();
+  await expect(lifted).toHaveCSS('opacity', '1');
+  await expect(lifted).toHaveCSS('transform', 'matrix(1.018, 0, 0, 1.018, 0, 0)');
+  await expect.poll(() => first.evaluate(row => getComputedStyle(row, '::after').borderTopStyle)).toBe('dashed');
+  expect(await page.evaluate(() => window.phaseWrites)).toBe(0);
+  await pointer.end();
+
+  await expect(page.locator('.roadmap h2')).toHaveText(expected);
+  await expect(lifted).toHaveCount(0);
+  expect(await page.evaluate(() => window.phaseWrites)).toBe(1);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
-  await expect(page.locator('.roadmap h2')).toHaveText(['Thiết kế', 'Ra mắt', 'Nghiên cứu']);
-  await expect(page.locator('.roadmap-number')).toHaveText(['01', '02', '03']);
+  await expect(page.locator('.roadmap h2')).toHaveText(expected);
+  await expect(page.locator('.roadmap-number')).toHaveText(['01', '02', '03', '04']);
 });
 
-test('A second device loads legacy imports and sees reordered phases and idea status in the same account', async ({ page, browser }, testInfo) => {
+test('Keep the lifted phase under the finger while the mobile list scrolls', async ({ page, browserName }) => {
+  const names = Array.from({ length: 14 }, (_, index) => 'Giai đoạn ' + (index + 1));
+  await openDemo(page, names);
+  const main = page.locator('main');
+  const lift = page.locator('.roadmap-lift');
+  const pointer = await touchPointer(page, browserName);
+  const scroller = await main.boundingBox();
+  const start = await center(gripFor(page, names[0]));
+  await pointer.start(start);
+  await pointer.move({ x: start.x, y: Math.round(scroller.y + scroller.height - 8) });
+  await expect(lift).toBeVisible();
+  const { y } = await lift.boundingBox();
+  await expect.poll(() => main.evaluate(node => node.scrollTop)).toBeGreaterThan(350);
+  expect((await lift.boundingBox()).y).toBeCloseTo(y, 0);
+  await expect.poll(() => visualOrder(page)).toEqual([...names.slice(1), names[0]]);
+  await pointer.end();
+  await expect(page.locator('.roadmap h2').last()).toHaveText(names[0]);
+});
+
+test.describe('Desktop roadmap', () => {
+  test.use({ viewport: { width: 1280, height: 960 }, isMobile: false, hasTouch: false });
+
+  async function moveMouse(page, source, target, side) {
+    await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+    const start = await center(gripFor(page, source));
+    const { y } = await center(phase(page, target));
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x, y + (side === 'after' ? 8 : -8), { steps: 5 });
+  }
+
+  test('Preview upward and downward swaps with the pointer, then use the keyboard', async ({ page }) => {
+    await openDemo(page);
+    await page.evaluate(() => {
+      const animate = Element.prototype.animate;
+      window.roadmapMotion = [];
+      Element.prototype.animate = function (...args) {
+        if (this.matches('.roadmap-step, .roadmap-card')) window.roadmapMotion.push(this.classList.contains('roadmap-step') ? 'slide' : 'land');
+        return animate.apply(this, args);
+      };
+    });
+    const orders = [
+      [titles[3], titles[0], 'before', [titles[3], titles[0], titles[1], titles[2]]],
+      [titles[1], titles[0], 'before', [titles[3], titles[1], titles[0], titles[2]]],
+      [titles[1], titles[0], 'after', [titles[3], titles[0], titles[1], titles[2]]],
+    ];
+    for (const [source, target, side, expected] of orders) {
+      await moveMouse(page, source, target, side);
+      await expect.poll(() => visualOrder(page)).toEqual(expected);
+      await expect(phase(page, source)).toHaveAttribute('data-dragging', '');
+      await page.mouse.up();
+      await expect(page.locator('.roadmap h2')).toHaveText(expected);
+      await expect(gripFor(page, source)).toBeFocused();
+    }
+    expect(await page.evaluate(() => window.roadmapMotion)).toEqual(expect.arrayContaining(['slide', 'land']));
+    await gripFor(page, titles[1]).press('ArrowDown');
+    await expect(page.locator('.roadmap h2')).toHaveText([titles[3], titles[0], titles[2], titles[1]]);
+    await gripFor(page, titles[1]).press('ArrowUp');
+    await expect(page.locator('.roadmap h2')).toHaveText(orders.at(-1)[3]);
+  });
+
+  test('Restore the initial order after Escape, pointercancel or losing pointer capture', async ({ page }) => {
+    await openDemo(page);
+    const original = await page.evaluate(key => localStorage.getItem(key), demoKey);
+    await gripFor(page, titles[0]).evaluate(handle => handle.addEventListener('pointerdown', event => {
+      handle.dataset.testPointer = event.pointerId;
+    }));
+    for (const reason of ['Escape', 'pointercancel', 'lostpointercapture']) {
+      await moveMouse(page, titles[0], titles[2], 'after');
+      await expect.poll(() => visualOrder(page)).toEqual([titles[1], titles[2], titles[0], titles[3]]);
+      if (reason === 'Escape') await page.keyboard.press(reason);
+      else await gripFor(page, titles[0]).evaluate((handle, reason) => {
+        const pointerId = Number(handle.dataset.testPointer);
+        if (reason === 'lostpointercapture') handle.releasePointerCapture(pointerId);
+        else handle.dispatchEvent(new PointerEvent(reason, { pointerId, bubbles: true }));
+      }, reason);
+      // The browser delivers lostpointercapture before the next pointer event.
+      await page.mouse.up();
+      await expect(page.locator('.roadmap-lift')).toHaveCount(0);
+      await expect.poll(() => visualOrder(page)).toEqual(titles);
+      await expect(page.locator('.roadmap-number')).toHaveText(['01', '02', '03', '04']);
+      expect(await page.evaluate(key => localStorage.getItem(key), demoKey)).toBe(original);
+    }
+  });
+
+  test('Keep the live order and omit motion when the system prefers reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await openDemo(page);
+    await moveMouse(page, titles[2], titles[1], 'before');
+    const expected = [titles[0], titles[2], titles[1], titles[3]];
+    await expect.poll(() => visualOrder(page)).toEqual(expected);
+    await expect(page.locator('.roadmap-lift > .roadmap-card')).toHaveCSS('transform', 'none');
+    expect(await page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+    await page.mouse.up();
+    await expect(page.locator('.roadmap h2')).toHaveText(expected);
+    expect(await page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+  });
+});
+
+test('A second device loads legacy imports and sees reordered phases and idea status in the same account', async ({ page, browser, browserName }, testInfo) => {
   const account = '00000000-0000-4000-8000-000000000079';
   const user = { id: account, aud: 'authenticated', role: 'authenticated', email: 'test@example.com', user_metadata: {}, app_metadata: {} };
   const expiry = Math.floor(Date.now() / 1000) + 3600;
@@ -45,6 +189,7 @@ test('A second device loads legacy imports and sees reordered phases and idea st
   const session = { access_token: token, refresh_token: 'fixture', expires_at: expiry, expires_in: 3600, token_type: 'bearer', user };
   const remote = new Map();
   let conflicts = 0;
+  let reorderWrites = 0;
   async function syncDevice(device, seed) {
     await device.addInitScript(({ session, seed }) => {
       localStorage.setItem('super-day-auth', JSON.stringify(session));
@@ -70,6 +215,7 @@ test('A second device loads legacy imports and sees reordered phases and idea st
           remote.set('phases', { revision: randomUUID(), items: [...row.items, { id: 'concurrent', title: 'Thêm ở máy khác', position: 3 }] });
           return route.fulfill({ status: 409, json: { code: '40001' } });
         }
+        if (p.p_collection === 'phases' && p.p_revision) reorderWrites++;
         const revision = randomUUID();
         remote.set(p.p_collection, { revision, items: p.p_items });
         return route.fulfill({ json: revision });
@@ -83,9 +229,17 @@ test('A second device loads legacy imports and sees reordered phases and idea st
   await page.goto('./?view=phases');
   await expect.poll(() => remote.get('phases')?.items.length).toBe(2);
   await expect.poll(() => remote.get('ideas')?.items.length).toBe(1);
-  await page.getByRole('button', { name: 'Kéo để di chuyển Mốc sau' }).press('ArrowUp');
+  const pointer = await touchPointer(page, browserName);
+  const start = await center(gripFor(page, 'Mốc sau'));
+  const { y } = await center(phase(page, 'Mốc đầu'));
+  await pointer.start(start);
+  await pointer.move({ x: start.x, y: y - 8 });
+  await expect.poll(() => visualOrder(page)).toEqual(['Mốc sau', 'Mốc đầu']);
+  expect(reorderWrites).toBe(0);
+  await pointer.end();
   const expected = ['Mốc sau', 'Mốc đầu', 'Thêm ở máy khác'];
   await expect.poll(() => remote.get('phases')?.items.map(item => item.title)).toEqual(expected);
+  expect(reorderWrites).toBe(1);
 
   const device = await browser.newContext({ baseURL: testInfo.project.use.baseURL, serviceWorkers: 'block', locale: 'vi-VN' });
   try {
