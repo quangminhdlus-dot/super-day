@@ -86,8 +86,11 @@ export function storyImportSql(stories) {
 select ${projection}
 from jsonb_populate_recordset(null::public.daily_stories, $daily_story_import$${payload}$daily_story_import$::jsonb)
 on conflict (id) do update set
-  ${updates.join(',\n  ')}
-where (${originalFields}) is distinct from (${importedFields});\n`;
+  ${updates.join(',\n  ')},
+  content_verified_at = null,
+  visible_from = null
+where daily_stories.publication_status = 'draft'
+  and (${originalFields}) is distinct from (${importedFields});\n`;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

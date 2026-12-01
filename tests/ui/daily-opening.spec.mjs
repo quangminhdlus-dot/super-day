@@ -98,7 +98,7 @@ test('reduced motion goes straight to Today and a failed photograph never blocks
   expect(await page.evaluate(key => localStorage.getItem(key), marker + 'demo:2026-11-29')).toBeNull();
 });
 
-test('a slow daily story still opens on the Vietnam date and only once per account', async ({ page }) => {
+test('the Vietnam daily story can retry, be reopened and be read on a second device', async ({ page, browser }) => {
   const user = { id: '00000000-0000-4000-8000-000000000009', aud: 'authenticated', role: 'authenticated', email: 'owner@example.test', user_metadata: {}, app_metadata: {} };
   const validUntil = Math.floor(firstDay.valueOf() / 1000) + 7200;
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: user.id, exp: validUntil })).toString('base64url'), 'fixture'].join('.');
@@ -123,6 +123,7 @@ test('a slow daily story still opens on the Vietnam date and only once per accou
   await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={supabaseUrl:"https://opening-fixture.supabase.co",supabaseAnonKey:"fixture-anon"};' }));
   let releaseStory;
   const firstStoryResponse = new Promise(resolve => { releaseStory = resolve; });
+  let storyRequests = 0;
   await page.route('https://opening-fixture.supabase.co/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/token') return route.fulfill({ json: session });
@@ -130,8 +131,10 @@ test('a slow daily story still opens on the Vietnam date and only once per accou
     if (path === '/auth/v1/logout') return route.fulfill({ status: 204 });
     if (path === '/rest/v1/rpc/daily_story_for_date') {
       expect(route.request().postDataJSON()).toEqual({ p_day: '2026-11-27' });
+      storyRequests++;
       await firstStoryResponse;
-      return route.fulfill({ json: story }).catch(() => {}); // The listener may already have timed out.
+      if (storyRequests === 1) return route.fulfill({ status: 503, json: { message: 'Temporary error' } });
+      return route.fulfill({ json: story });
     }
     const tables = { profiles: [fixture.profile], days: [], tasks: [], reminder_settings: fixture.reminders };
     return route.fulfill({ json: tables[path.split('/').at(-1)] || [] });
@@ -149,8 +152,11 @@ test('a slow daily story still opens on the Vietnam date and only once per accou
   };
   await signIn();
   await expect(intro).toHaveAttribute('data-date', '2026-11-27');
-  await expect(intro).toHaveAttribute('data-place', 'santorini');
+  await expect(intro.getByRole('status')).toHaveText('Đang tải câu chuyện…');
+  await expect(intro.locator('.opening-photo')).toBeHidden();
   releaseStory();
+  await expect(intro.getByRole('status')).toContainText('Chưa tải được câu chuyện');
+  await intro.getByRole('button', { name: 'Thử tải lại' }).tap();
   await expect(intro).toHaveAttribute('data-story', 'DL-06');
   await expect(intro.locator('.opening-photo')).toHaveAttribute('src', /machu-picchu\.webp$/);
   await page.reload();
@@ -163,6 +169,43 @@ test('a slow daily story still opens on the Vietnam date and only once per accou
   await intro.getByRole('button', { name: 'Quay lại ảnh' }).tap();
   await expect(readStory).toBeFocused();
   await intro.getByRole('button', { name: 'Mở Hôm nay' }).tap();
+  await page.getByRole('button', { name: 'Câu chuyện hôm nay' }).tap();
+  await expect(intro.getByRole('heading', { name: story.subtitle })).toBeVisible();
+  await intro.getByRole('button', { name: 'Về Hôm nay' }).tap();
+  await expect(intro).toHaveCount(0);
+  await page.context().setOffline(true);
+  await page.getByRole('button', { name: 'Câu chuyện hôm nay' }).tap();
+  await expect(intro.getByRole('heading', { name: story.subtitle })).toBeVisible();
+  await intro.getByRole('button', { name: 'Về Hôm nay' }).tap();
+  await page.context().setOffline(false);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Câu chuyện hôm nay' })).toBeVisible();
+  await expect(intro).toHaveCount(0);
+
+  const desktop = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const other = await desktop.newPage();
+    await other.clock.setFixedTime(firstDay);
+    await other.addInitScript(value => localStorage.setItem('super-day-auth', JSON.stringify(value)), session);
+    await other.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={supabaseUrl:"https://opening-fixture.supabase.co",supabaseAnonKey:"fixture-anon"};' }));
+    await other.route('https://opening-fixture.supabase.co/**', route => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/auth/v1/user') return route.fulfill({ json: user });
+      if (path === '/rest/v1/rpc/daily_story_for_date') {
+        expect(route.request().postDataJSON()).toEqual({ p_day: '2026-11-27' });
+        return route.fulfill({ json: { ...story, image_url: null, image_credit: null, image_source: null, image_license: null } });
+      }
+      return route.fulfill({ json: path.endsWith('/profiles') ? [fixture.profile] : [] });
+    });
+    await other.goto(new URL('./', page.url()).href);
+    const otherIntro = other.locator('.daily-opening[open]');
+    await expect(otherIntro).toHaveAttribute('data-story', 'DL-06');
+    await otherIntro.getByRole('button', { name: 'Đọc câu chuyện' }).click();
+    await expect(otherIntro.getByRole('heading', { name: story.subtitle })).toBeVisible();
+    await expect(otherIntro.locator('.opening-story-illustration')).toBeHidden();
+    await expect(otherIntro.getByRole('link', { name: 'Nguồn câu chuyện' })).toHaveAttribute('href', story.sources[0]);
+  } finally { await desktop.close(); }
+
   await page.locator('.topbar [data-nav=settings]').tap();
   await page.locator('[data-action=logout]').tap();
   await expect(page.locator('.save-state')).toContainText('Bản trải nghiệm');

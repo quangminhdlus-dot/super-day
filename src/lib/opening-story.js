@@ -1,5 +1,7 @@
 import { getClient } from './api.js';
 
+const STORY_CACHE = 'super-day:daily-story:v1';
+
 function linkTo(value, relative = false) {
   if (!value) return null;
   try {
@@ -9,40 +11,66 @@ function linkTo(value, relative = false) {
   return null;
 }
 
-export async function loadOpeningStory(date, signal) {
-  const db = await getClient();
-  const { data, error } = await db.rpc('daily_story_for_date', { p_day: date }).abortSignal(signal).maybeSingle();
-  if (error) throw error;
-  const photo = linkTo(data?.image_url, true);
-  return photo && data.story_markdown ? { ...data, photo } : null;
+export async function loadOpeningStory(account, date, signal) {
+  let cached;
+  try {
+    const entry = JSON.parse(localStorage.getItem(STORY_CACHE));
+    if (entry?.account === account && entry.date === date) cached = entry.data;
+  } catch { /* The network can still serve a story. */ }
+
+  let data;
+  try {
+    if (navigator.onLine === false) throw new Error('Offline');
+    const db = await getClient();
+    const response = await db.rpc('daily_story_for_date', { p_day: date }).abortSignal(signal).maybeSingle();
+    if (response.error) throw response.error;
+    data = response.data;
+    try {
+      if (data) localStorage.setItem(STORY_CACHE, JSON.stringify({ account, date, data }));
+      else if (cached) localStorage.removeItem(STORY_CACHE);
+    } catch { /* Reading does not require local storage. */ }
+  } catch (error) {
+    if (!cached) throw error;
+    data = cached;
+  }
+  return data?.story_markdown ? { ...data, photo: linkTo(data.image_url, true) } : null;
 }
 
-export function installOpeningStory(dialog, story) {
+export function installOpeningStory(dialog, story, onExit) {
   const copy = dialog.querySelector('.opening-copy');
   const surface = dialog.querySelector('.opening-surface');
   const trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.className = 'opening-story-trigger';
   trigger.textContent = 'Đọc câu chuyện';
-  copy.append(trigger);
+  copy.insertBefore(trigger, copy.querySelector('.opening-story-skip'));
 
   const panel = document.createElement('section');
   panel.className = 'opening-story';
   panel.hidden = true;
   panel.innerHTML = `<button type="button" class="opening-story-back">‹ Quay lại ảnh</button>
-    <article><h2 id="opening-story-title" tabindex="-1"></h2><div class="opening-story-body"></div>
+    <article><img class="opening-story-illustration" alt="" hidden><p class="opening-story-context"></p>
+    <h2 id="opening-story-title" tabindex="-1"></h2><div class="opening-story-body"></div>
     <footer></footer></article>`;
   dialog.append(panel);
 
   const heading = panel.querySelector('h2');
   heading.textContent = story.subtitle || story.title;
+  const context = panel.querySelector('.opening-story-context');
+  context.textContent = [story.title, story.location_or_lifespan]
+    .filter((value, index) => value && (index === 0 || !story.title.includes(value))).join(' · ');
+  const photo = panel.querySelector('img');
   const body = panel.querySelector('.opening-story-body');
-  for (const part of [story.story_markdown, story.afterthought]) {
-    for (const paragraph of part?.split(/\n\s*\n/) ?? []) {
-      const element = document.createElement('p');
-      element.textContent = paragraph.replace(/\n/g, ' ');
-      body.append(element);
-    }
+  for (const paragraph of story.story_markdown.split(/\n\s*\n/)) {
+    const element = document.createElement('p');
+    element.textContent = paragraph.replace(/\n/g, ' ');
+    body.append(element);
+  }
+  if (story.afterthought) {
+    const afterthought = document.createElement('p');
+    afterthought.className = 'opening-story-afterthought';
+    afterthought.textContent = story.afterthought.replace(/\n/g, ' ');
+    body.append(afterthought);
   }
 
   const footer = panel.querySelector('footer');
@@ -70,14 +98,17 @@ export function installOpeningStory(dialog, story) {
     return true;
   }
 
-  trigger.addEventListener('click', () => {
+  function open() {
     panel.hidden = false;
     panel.scrollTop = 0;
     surface.inert = true;
     copy.inert = true;
     dialog.setAttribute('aria-labelledby', heading.id);
     heading.focus({ preventScroll: true });
-  });
-  panel.querySelector('button').addEventListener('click', back);
-  return back;
+  }
+  const backButton = panel.querySelector('button');
+  if (onExit) backButton.textContent = '‹ Về Hôm nay';
+  trigger.addEventListener('click', open);
+  backButton.addEventListener('click', onExit || back);
+  return { open, back, trigger, showPhoto() { photo.src = story.photo; photo.hidden = false; } };
 }

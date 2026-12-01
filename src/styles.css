@@ -1056,6 +1056,38 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .opening-story-body p { margin: 0 0 1em; }
 .opening-story footer { display: flex; flex-wrap: wrap; gap: 8px 16px; margin-top: 26px; font-size: 13px; }
 .opening-story footer a { color: #305b43; text-underline-offset: 3px; }
+.daily-story-cover:not(.has-story-photo) .opening-surface {
+  background: radial-gradient(ellipse at 85% 80%, #d6dfc8 0%, #ece7d6 43%, #fff8ed 78%);
+}
+.daily-story-cover:not(.has-story-photo) .opening-shade { background: none; }
+.daily-story-cover .opening-copy { overflow-wrap: anywhere; }
+.daily-story-cover .opening-copy h1 { font-size: clamp(34px, 9vw, 76px); }
+.daily-story-cover .opening-copy h1.long-name { font-size: clamp(31px, 8vw, 64px); }
+.daily-story-cover .opening-country { font-size: clamp(18px, 4.5vw, 30px); }
+.opening-story-status { max-width: 28rem; margin: 16px 0 0; color: #254532; font-size: 16px; }
+.opening-story-skip, .today-story-button {
+  pointer-events: auto;
+  min-height: 44px;
+  color: #305b43;
+  font-weight: 650;
+  font-size: 14px;
+}
+.opening-story-skip { margin: 12px 0 0 4px; padding: 8px 12px; background: #fffaf2; border-radius: 999px; }
+.opening-is-breaking .opening-story-skip { pointer-events: none; }
+.today-story-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0 13px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #fffaf2;
+}
+.opening-story-illustration { display: block; width: 100%; max-height: 38dvh; object-fit: cover; border-radius: 12px; }
+.opening-story-context { margin: 16px 0 6px; font-size: 14px; color: #466353; }
+.opening-story-context + h2 { margin-top: 8px; }
+.opening-story-body .opening-story-afterthought { border-inline-start: 2px solid #9eae92; padding-inline-start: 14px; }
 
 .celebration-layer {
   position: fixed;

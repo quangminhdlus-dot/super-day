@@ -80,11 +80,10 @@ const workspace = createWorkspace({
 installRoadmapDrag(document, workspace.movePhase);
 const opening = createDailyOpening({
   background: app,
-  getContext() {
-    const missingAccountCache = state.syncError && state.user && !read(storageKey(), null)?.data;
-    if (state.booting || state.loading || state.authError || missingAccountCache ||
+  getContext(manual = false) {
+    if (state.booting || state.loading || state.authError ||
       state.view !== 'today' || state.selectedDate || dialog.open ||
-      new URL(location.href).searchParams.has('focus')) return null;
+      (!manual && new URL(location.href).searchParams.has('focus'))) return null;
     return { account: state.user?.id ? 'account:' + state.user.id : 'demo', date: localDate() };
   },
   enterToday() {
@@ -271,6 +270,7 @@ function todayPage() {
   return `<div class="page-heading today-heading"><div class="today-intro">
     <div class="date-line"><time datetime="${date}">${e(dateLabel(date, { weekday: 'long', year: 'numeric' }))}</time></div>
     <h1 class="greeting-name">Hôm nay,<br><span>bạn tập trung vào điều gì?</span></h1>
+    ${state.user ? `<button type="button" class="today-story-button" data-action="daily-story">${icon('book')} Câu chuyện hôm nay</button>` : ''}
     </div></div>${reminderHost}<div class="today-layout">${dailyEditor(date)}${workspace.renderToday(date)}</div>`;
 }
 function journeyPage() {
@@ -465,6 +465,7 @@ async function carry(id) {
   dialog.close(); state.selectedDate = null; navigate('today'); toast('Đã dành một vị trí hôm nay cho công việc này.');
 }
 async function handleAction(action) {
+  if (action === 'daily-story') return opening.reopen();
   if (action === 'login') return showLogin();
   if (action === 'email-login') return showLogin('email');
   if (action === 'change-password') return showPasswordChange();
