@@ -98,7 +98,7 @@ test('reduced motion goes straight to Today and a failed photograph never blocks
   expect(await page.evaluate(key => localStorage.getItem(key), marker + 'demo:2026-11-29')).toBeNull();
 });
 
-test('the daily story uses the Vietnam date and keeps the once-per-account opening', async ({ page }) => {
+test('a slow daily story still opens on the Vietnam date and only once per account', async ({ page }) => {
   const user = { id: '00000000-0000-4000-8000-000000000009', aud: 'authenticated', role: 'authenticated', email: 'owner@example.test', user_metadata: {}, app_metadata: {} };
   const validUntil = Math.floor(firstDay.valueOf() / 1000) + 7200;
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: user.id, exp: validUntil })).toString('base64url'), 'fixture'].join('.');
@@ -121,14 +121,17 @@ test('the daily story uses the Vietnam date and keeps the once-per-account openi
   await page.clock.setFixedTime(firstDay); // Nov 27 in Vietnam, Nov 28 in Tokyo.
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={supabaseUrl:"https://opening-fixture.supabase.co",supabaseAnonKey:"fixture-anon"};' }));
-  await page.route('https://opening-fixture.supabase.co/**', route => {
+  let releaseStory;
+  const firstStoryResponse = new Promise(resolve => { releaseStory = resolve; });
+  await page.route('https://opening-fixture.supabase.co/**', async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/auth/v1/token') return route.fulfill({ json: session });
     if (path === '/auth/v1/user') return route.fulfill({ json: user });
     if (path === '/auth/v1/logout') return route.fulfill({ status: 204 });
     if (path === '/rest/v1/rpc/daily_story_for_date') {
       expect(route.request().postDataJSON()).toEqual({ p_day: '2026-11-27' });
-      return route.fulfill({ json: story });
+      await firstStoryResponse;
+      return route.fulfill({ json: story }).catch(() => {}); // The listener may already have timed out.
     }
     const tables = { profiles: [fixture.profile], days: [], tasks: [], reminder_settings: fixture.reminders };
     return route.fulfill({ json: tables[path.split('/').at(-1)] || [] });
@@ -146,7 +149,10 @@ test('the daily story uses the Vietnam date and keeps the once-per-account openi
   };
   await signIn();
   await expect(intro).toHaveAttribute('data-date', '2026-11-27');
+  await expect(intro).toHaveAttribute('data-place', 'santorini');
+  releaseStory();
   await expect(intro).toHaveAttribute('data-story', 'DL-06');
+  await expect(intro.locator('.opening-photo')).toHaveAttribute('src', /machu-picchu\.webp$/);
   await page.reload();
   await expect(intro).toHaveAttribute('data-story', 'DL-06');
   const readStory = intro.getByRole('button', { name: 'Đọc câu chuyện' });

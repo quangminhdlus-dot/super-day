@@ -4,6 +4,8 @@ import { shatterPhoto } from './opening-shatter.js';
 import { installOpeningStory, loadOpeningStory } from './opening-story.js';
 
 const PREFIX = 'super-day:opening:v1:';
+const PHOTO_PREVIEW_DELAY = 900;
+const STORY_REQUEST_TIMEOUT = 12000;
 
 export function createDailyOpening({ background, getContext, enterToday, onClose }) {
   const seen = new Set();
@@ -19,6 +21,7 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     if (current !== opening) return;
     current = null;
     clearTimeout(opening.loadTimer);
+    clearTimeout(opening.storyTimer);
     opening.request?.abort();
     opening.stop?.();
     background.inert = false;
@@ -42,58 +45,89 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     }
     const request = new AbortController();
     opening.request = request;
-    opening.loadTimer = setTimeout(() => {
-      request.abort();
-      render(opening, null);
-    }, 900);
-    loadOpeningStory(date, request.signal).catch(() => null).then(story => {
-      if (!request.signal.aborted) render(opening, story);
+    opening.loadTimer = setTimeout(() => render(opening, null), PHOTO_PREVIEW_DELAY);
+    opening.storyTimer = setTimeout(() => request.abort(), STORY_REQUEST_TIMEOUT);
+    loadOpeningStory(date, request.signal).then(async story => {
+      if (!story || request.signal.aborted) return null;
+      const image = new Image();
+      image.src = story.photo;
+      await image.decode();
+      return { story, image };
+    }).catch(() => null).then(result => {
+      clearTimeout(opening.storyTimer);
+      if (current !== opening || opening.started || request.signal.aborted) return;
+      if (!opening.dialog) {
+        render(opening, result);
+      } else if (result && opening.dialog.open) {
+        opening.showStory(result);
+      } else if (result) {
+        render(opening, result);
+      }
     });
   }
 
-  function render(opening, story) {
+  function render(opening, preparedStory) {
     if (current !== opening) return;
     clearTimeout(opening.loadTimer);
     const { key, account, date } = opening;
-    const place = story
-      ? DAILY_PLACES.find(item => item.image === story.image_url) || {
-        id: story.id, name: story.title, country: '', address: '', keywords: [], position: [0.5, 0.5],
-      }
-      : dailyPlace(date);
+    let place = dailyPlace(date);
     if (!place) { close(opening); return; }
 
     const dialog = document.createElement('dialog');
     dialog.className = 'daily-opening';
     dialog.setAttribute('aria-labelledby', 'opening-place-name');
-    dialog.dataset.place = place.id;
     dialog.dataset.date = date;
-    if (story) dialog.dataset.story = story.id;
     dialog.innerHTML = `<button type="button" class="opening-surface" aria-label="Mở Hôm nay" autofocus><img class="opening-photo" alt=""></button>
       <div class="opening-shade"></div><canvas class="opening-fragments" aria-hidden="true" hidden></canvas>
       <div class="opening-copy"><p class="opening-wordmark" aria-hidden="true">superday<span class="brand-seed"></span></p><h1 id="opening-place-name"></h1><p class="opening-country"></p>
       <p class="opening-address"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span></span></p><ul class="opening-keywords" aria-label="Đặc điểm địa danh"></ul></div>`;
 
     const title = dialog.querySelector('h1');
-    title.textContent = place.name;
-    title.classList.toggle('long-name', place.name.length > 13);
     const country = dialog.querySelector('.opening-country');
-    country.hidden = !place.country;
-    country.textContent = place.country;
     const address = dialog.querySelector('.opening-address');
-    address.hidden = !place.address;
-    address.querySelector('span').textContent = place.address;
-    for (const text of place.keywords) {
-      const item = document.createElement('li');
-      item.textContent = text;
-      dialog.querySelector('ul').append(item);
+    const keywords = dialog.querySelector('ul');
+    const button = dialog.querySelector('.opening-surface');
+    const canvas = dialog.querySelector('canvas');
+    let image = dialog.querySelector('img');
+    let backFromStory;
+
+    function paintPlace() {
+      dialog.dataset.place = place.id;
+      title.textContent = place.name;
+      title.classList.toggle('long-name', place.name.length > 13);
+      country.hidden = !place.country;
+      country.textContent = place.country;
+      address.hidden = !place.address;
+      address.querySelector('span').textContent = place.address;
+      keywords.replaceChildren();
+      for (const text of place.keywords) {
+        const item = document.createElement('li');
+        item.textContent = text;
+        keywords.append(item);
+      }
+      image.style.objectPosition = place.position.map(part => part * 100 + '%').join(' ');
     }
 
-    const button = dialog.querySelector('button');
-    const image = dialog.querySelector('img');
-    const canvas = dialog.querySelector('canvas');
-    image.style.objectPosition = place.position.map(part => part * 100 + '%').join(' ');
+    function showStory({ story, image: storyImage }) {
+      place = DAILY_PLACES.find(item => item.image === story.image_url) || {
+        id: story.id, name: story.title, country: '', address: '', keywords: [], position: [0.5, 0.5],
+      };
+      storyImage.className = image.className;
+      storyImage.alt = image.alt;
+      image.replaceWith(storyImage);
+      image = storyImage;
+      paintPlace();
+      dialog.dataset.story = story.id;
+      backFromStory = installOpeningStory(dialog, story);
+    }
+
     opening.dialog = dialog;
-    const backFromStory = story ? installOpeningStory(dialog, story) : null;
+    opening.showStory = showStory;
+    if (preparedStory) showStory(preparedStory);
+    else {
+      paintPlace();
+      image.src = new URL(place.image, document.baseURI);
+    }
 
     function finish() {
       if (current !== opening) return;
@@ -125,11 +159,10 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     });
     function imageUnavailable() {
       if (current !== opening || opening.dialog !== dialog) return;
-      if (story) render(opening, null);
+      if (preparedStory) render(opening, null);
       else close(opening);
     }
     opening.loadTimer = setTimeout(imageUnavailable, 1600);
-    image.src = story?.photo || new URL(place.image, document.baseURI);
     image.decode().then(() => {
       if (current !== opening || opening.dialog !== dialog) return;
       const latest = getContext();
