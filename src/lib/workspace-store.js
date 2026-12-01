@@ -1,4 +1,13 @@
+import { calendarReminderKey } from './calendar-reminders.js';
+
 const syncedCollections = ['ideas', 'phases', 'events'];
+const eventSchedule = ['date', 'time', 'timezone'];
+const serverEventFields = new Set(['startAt', 'reminderVersion', 'dailySeenOn', 'upcomingSeen']);
+
+function withEventSchedule(item, previous) {
+  if (eventSchedule.every(field => item[field] === previous[field])) return item;
+  return { ...item, startAt: null, reminderVersion: null, dailySeenOn: null, upcomingSeen: false };
+}
 
 export function ideaStatus(item) {
   return item.status === 'completed' || item.status === 'deleted' ? item.status : 'active';
@@ -26,7 +35,8 @@ export function workspaceChange(kind, before, after, id) {
   for (const item of after) {
     const current = previous.get(item.id);
     if (!current) { add.push(item); continue; }
-    const changed = Object.entries(item).filter(([field, value]) => field !== 'position' && JSON.stringify(current[field]) !== JSON.stringify(value));
+    const changed = Object.entries(item).filter(([field, value]) => field !== 'position' &&
+      (kind !== 'events' || !serverEventFields.has(field)) && JSON.stringify(current[field]) !== JSON.stringify(value));
     if (changed.length) patches.push({ id: item.id, fields: Object.fromEntries(changed) });
   }
   const remove = before.filter(item => !next.has(item.id)).map(item => item.id);
@@ -43,7 +53,9 @@ export function applyWorkspaceChanges(kind, base, changes) {
     const patches = new Map(change.patches.map(patch => [patch.id, patch.fields]));
     items = items.map(item => {
       if ((kind === 'phases' || kind === 'events') && removed.has(item.id)) return { ...item, removed: true };
-      return !item.removed && patches.has(item.id) ? { ...item, ...patches.get(item.id) } : item;
+      if (item.removed || !patches.has(item.id)) return item;
+      const updated = { ...item, ...patches.get(item.id) };
+      return kind === 'events' ? withEventSchedule(updated, item) : updated;
     });
     const current = new Map(items.map(item => [item.id, item]));
     const added = change.add.filter(item => !current.has(item.id));
@@ -83,7 +95,11 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
   }
   function update(kind, updater) {
     const key = storageKey(), data = read(key), before = list(data, kind);
-    const after = updater(before);
+    let after = updater(before);
+    if (kind === 'events') {
+      const previous = new Map(before.map(item => [item.id, item]));
+      after = after.map(item => previous.has(item.id) ? withEventSchedule(item, previous.get(item.id)) : item);
+    }
     if (!syncedCollections.includes(kind)) {
       data[kind] = after;
       try { localStorage.setItem(key, JSON.stringify(data)); return true; } catch { return false; }
@@ -120,7 +136,17 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
       const current = read(key);
       const completed = new Set(synced.map(op => op.id));
       current.sync[kind] = current.sync[kind].filter(op => !completed.has(op.id));
-      const next = applyWorkspaceChanges(kind, items, current.sync[kind]);
+      let next = applyWorkspaceChanges(kind, items, current.sync[kind]);
+      if (kind === 'events') {
+        // A read that was already in flight may finish after a confirmation.
+        const currentFlags = new Map((current.events || []).map(item => [item.reminderVersion, item]));
+        next = next.map(item => {
+          const previous = item.reminderVersion && currentFlags.get(item.reminderVersion);
+          if (!previous) return item;
+          return { ...item, dailySeenOn: item.dailySeenOn ?? previous.dailySeenOn,
+            upcomingSeen: item.upcomingSeen || previous.upcomingSeen };
+        });
+      }
       const listChanged = JSON.stringify(current[kind] || []) !== JSON.stringify(next);
       current[kind] = next;
       localStorage.setItem(key, JSON.stringify(current));
@@ -143,7 +169,16 @@ export function createWorkspaceStore({ owner, cloud, changed }) {
     pending.set(id, job);
     return job;
   }
-  return { snapshot, update, sync, storageKey, syncError: kind => errors.has(storageKey() + kind),
+  function recordReminderConfirmations(items, day) {
+    const key = storageKey(), data = read(key);
+    const confirmed = new Set(items.map(item => item.key));
+    data.events = (data.events || []).map(item => {
+      if (item.removed || !confirmed.has(calendarReminderKey(item))) return item;
+      return { ...item, ...(day ? { dailySeenOn: day } : { upcomingSeen: true }) };
+    });
+    localStorage.setItem(key, JSON.stringify(data));
+  }
+  return { snapshot, update, sync, storageKey, recordReminderConfirmations, syncError: kind => errors.has(storageKey() + kind),
     contains: (kind, id) => read(storageKey())[kind]?.some(item => item.id === id),
     hasCalendarCancellation: () => read(storageKey()).events?.some(item => item.removed && item.cancellingPush),
     hasPending: kind => Boolean(read(storageKey()).sync?.[kind]?.length) };

@@ -1,5 +1,5 @@
 import { DEFAULT_ZONE, localDate, shiftDate, dateLabel, weekDates, monthDates, stats, outstanding, blankData, demoData, applyMutation } from './lib/domain.js';
-import { configured, config, getClient, loadAccount, mutate, edge, loadWorkspaceList, writeWorkspaceList } from './lib/api.js';
+import { configured, config, getClient, loadAccount, mutate, edge, loadWorkspaceList, writeWorkspaceList, confirmCalendarReminders } from './lib/api.js';
 import { FONT_OPTIONS, readAppearance, storeAppearance, applyAppearance, saveAccountAppearance } from './lib/appearance.js';
 import { signInPassword, changePassword, needsPasswordReauth, passwordErrorMessage } from './lib/auth.js';
 import { preparePush, detachPush, inspectPush, registerPush, observePush, pushStateLabel, describePushError } from './lib/push.js';
@@ -11,6 +11,7 @@ import { createCalendarRecorder } from './lib/calendar-voice.js';
 import { installRoadmapDrag } from './lib/roadmap-drag.js';
 import { createDailyOpening } from './lib/daily-opening.js';
 import { createWorkspace } from './lib/workspace.js';
+import { createCalendarReminders } from './lib/calendar-reminders.js';
 
 installViewportGuard(document);
 
@@ -65,6 +66,7 @@ const workspace = createWorkspace({
   render, icon, e, showDialog: openDialog, dialog, toast,
   cloud: { load: loadWorkspaceList, write: writeWorkspaceList },
   cloudChanged: kind => {
+    if (kind === 'events') calendarReminders.paint();
     const calendarVisible = state.view === 'today' || (state.view === 'journey' && state.journeyMode === 'calendar');
     if ((kind === 'events' ? !calendarVisible : state.view !== kind) || app.querySelector('[data-dragging]')) return;
     if (document.activeElement?.matches('[data-workspace-search]')) workspace.refreshIdeaList();
@@ -92,6 +94,28 @@ const opening = createDailyOpening({
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
   },
+  onClose: () => calendarReminders.paint(),
+});
+const reminderHost = '<div class="calendar-reminders" data-calendar-reminders aria-live="polite"></div>';
+const calendarReminders = createCalendarReminders({
+  getContext() {
+    if (state.booting || state.loading || state.authError) return null;
+    return {
+      account: state.user?.id || 'demo', demo: state.demo, today: state.view === 'today',
+      covered: opening.active || dialog.open, zone: state.data.profile.timezone || DEFAULT_ZONE,
+      events: workspace.snapshot().events,
+    };
+  },
+  sync: () => workspace.sync('events'),
+  async confirm(items, day) {
+    const account = state.user?.id;
+    const saved = account && await confirmCalendarReminders(items, day);
+    if (state.user?.id !== account) return;
+    workspace.recordReminderConfirmations(saved ? items.filter(item => saved.has(item.id)) : items, day);
+    if (saved && saved.size !== items.length) await workspace.sync('events');
+  },
+  host: () => app.querySelector('[data-calendar-reminders]'),
+  icon, e, toast,
 });
 
 const celebratedDays = new Set();
@@ -222,7 +246,7 @@ function shell(content) {
     <div class="page page-${state.view}"><header class="topbar"><a class="mobile-brand" href="./" aria-label="Super Day">${brand}</a><span class="breadcrumb"><strong>${viewLabels[state.view]}</strong></span><div class="topbar-right"><span class="save-state"><span class="status-dot ${state.syncError ? 'warning' : ''}"></span><span data-sync-status>${statusText()}</span></span><button class="icon-button workspace-bell" data-workspace-action="reminder-inbox" aria-label="Nhắc lịch">${icon('bell')}</button>
 ${state.view === 'settings' ? `<button class="topbar-avatar" data-action="settings-back" aria-label="Đóng cài đặt" title="${e(state.data.profile.display_name || state.user?.email || 'Tài khoản')}">${icon('close')}</button>` :
   `<button class="topbar-avatar" data-nav="settings" aria-label="Mở cài đặt" title="${e(state.data.profile.display_name || state.user?.email || 'Tài khoản')}">${icon('settings')}</button>`}</div></header>
-    <main id="main">${state.authError ? `<div class="notice error">${e(state.authError)}</div>` : ''}${state.syncError ? `<div class="notice error" role="alert"><strong>Thay đổi đang được giữ trên thiết bị.</strong><p>${e(state.syncError)}</p><div class="button-row"><button class="text-button" data-action="retry">Thử đồng bộ lại</button><button class="text-button" data-action="resolve">Xử lý bản nháp</button><button class="text-button" data-action="export">Xuất dữ liệu</button></div></div>` : ''}${state.loading ? '<p class="loading">Đang mở không gian của bạn…</p>' : content}${demoBanner}</main>
+    <main id="main">${state.authError ? `<div class="notice error">${e(state.authError)}</div>` : ''}${state.syncError ? `<div class="notice error" role="alert"><strong>Thay đổi đang được giữ trên thiết bị.</strong><p>${e(state.syncError)}</p><div class="button-row"><button class="text-button" data-action="retry">Thử đồng bộ lại</button><button class="text-button" data-action="resolve">Xử lý bản nháp</button><button class="text-button" data-action="export">Xuất dữ liệu</button></div></div>` : ''}${state.loading ? '<p class="loading">Đang mở không gian của bạn…</p>' : (state.view === 'today' ? '' : reminderHost) + content}${demoBanner}</main>
     </div>`;
 }
 function dailyEditor(date, historical = false) {
@@ -247,7 +271,7 @@ function todayPage() {
   return `<div class="page-heading today-heading"><div class="today-intro">
     <div class="date-line"><time datetime="${date}">${e(dateLabel(date, { weekday: 'long', year: 'numeric' }))}</time></div>
     <h1 class="greeting-name">Hôm nay,<br><span>bạn tập trung vào điều gì?</span></h1>
-    </div></div><div class="today-layout">${dailyEditor(date)}${workspace.renderToday(date)}</div>`;
+    </div></div>${reminderHost}<div class="today-layout">${dailyEditor(date)}${workspace.renderToday(date)}</div>`;
 }
 function journeyPage() {
   const heading = '<div class="page-heading simple journey-heading"><div><h1>Hành trình</h1><p>Theo dõi tiến độ theo tuần và tháng.</p></div></div>';
@@ -385,6 +409,7 @@ function render() {
   const content = ({ today: todayPage, journey: journeyPage, phases: workspace.renderPhases, ideas: workspace.renderIdeas, settings: settingsPage })[state.view]();
   const scroll = app.querySelector(`.page-${state.view} main`)?.scrollTop;
   app.innerHTML = shell(content);
+  calendarReminders.paint();
   if (scroll) app.querySelector('main').scrollTop = scroll;
   for (const [draftId, draft] of textDrafts) { const input = document.getElementById(draftId); if (input) { input.value = draft.value; textDrafts.set(draftId, input); } }
   resizeTaskFields();
@@ -719,6 +744,7 @@ document.addEventListener('change', event => {
 });
 document.addEventListener('click', async event => {
   const el = event.target.closest('button,[data-nav]'); if (!el || el.disabled) return;
+  if (el.dataset.calendarReminder) return calendarReminders.handle(el);
   flushAllText();
   const timeInput = editingReminderTime()?.element;
   if (timeInput) { finishReminderTime(timeInput); timeInput.blur(); }
@@ -774,6 +800,7 @@ dialog.addEventListener('click', event => { if (event.target === dialog) { const
 // Keep secrets only in password inputs while this dialog is open, never in saved drafts or app state.
 dialog.addEventListener('close', () => {
   dialog.querySelectorAll('input[type="password"], input[name="nonce"]').forEach(input => { input.value = ''; });
+  calendarReminders.paint();
 });
 document.addEventListener('submit', event => {
   if (!event.target.matches?.('[data-workspace-form]')) return;
@@ -827,7 +854,9 @@ async function enterAccount(user) {
   state.user = user; receiveAppearance(user); state.demo = false; state.syncError = ''; state.push = null; state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false; state.pushStatus = 'Đang chuẩn bị kết nối…';
   const cached = read(storageKey(), null); state.data = cached?.data || blankData(); state.outbox = cached?.outbox || []; voiceInsertions = cached?.voiceInsertions || {}; state.loading = !cached?.data; render();
   workspace.sync('ideas'); workspace.sync('phases'); workspace.sync('events');
-  await refresh(); state.loading = false; state.booting = false; render(); opening.show(); syncAppearance();
+  await refresh();
+  if (state.user?.id !== user.id) return;
+  state.loading = false; state.booting = false; render(); opening.show(); void calendarReminders.open(); syncAppearance();
   if (config.oneSignalAppId) {
     try { await connectPush(user.id); if (state.user?.id !== user.id) return; state.pushStatus = pushStateLabel(state.pushInfo); }
     catch (error) { if (state.user?.id === user.id) { state.pushStatus = 'Chưa chuẩn bị được đăng ký thông báo'; state.pushError = describePushError(error); } }
@@ -878,6 +907,7 @@ async function boot() {
           }
           voiceInsertions = {};
           state.user = null; receiveAppearance(null); state.demo = true; state.data = read('super-day:demo:v1', null) || demoData(); state.outbox = []; state.syncError = ''; state.push = null; state.loading = false; state.booting = false; render();
+          void calendarReminders.open();
         }
       });
       const { data, error } = await db.auth.getSession(); if (error) throw error;
@@ -886,17 +916,18 @@ async function boot() {
     state.booting = false; render();
   }
   opening.show();
+  void calendarReminders.open();
   setInterval(() => { if (!state.loading && !state.booting && !state.authError) workspace.tick(); }, 6000);
 }
 window.addEventListener('online', async () => { workspace.sync('ideas'); workspace.sync('phases'); workspace.sync('events'); if (!state.syncError.includes('CONFLICT')) state.syncError = ''; await flush(); await refresh(); syncAppearance(); render(); });
-window.addEventListener('focus', () => { syncWorkspaceView(); refresh(); });
+window.addEventListener('focus', () => { void calendarReminders.open(); syncWorkspaceView(); refresh(); });
 window.addEventListener('resize', () => requestAnimationFrame(resizeTaskFields));
-window.addEventListener('pagehide', () => { saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); });
+window.addEventListener('pagehide', () => { calendarReminders.background(); saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); }
-  else { opening.reconcile(); opening.show(); if (!state.loading && !state.booting) workspace.tick(); syncWorkspaceView(); refresh(); }
+  if (document.hidden) { calendarReminders.background(); saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); }
+  else { opening.reconcile(); opening.show(); void calendarReminders.open(); if (!state.loading && !state.booting) workspace.tick(); syncWorkspaceView(); refresh(); }
 });
-window.addEventListener('pageshow', event => { if (event.persisted) { opening.reconcile(); opening.show(); } });
+window.addEventListener('pageshow', event => { if (event.persisted) { opening.reconcile(); opening.show(); void calendarReminders.open(); } });
 window.addEventListener('storage', opening.onStorage);
 window.addEventListener('storage', workspace.onStorage);
 setInterval(() => {

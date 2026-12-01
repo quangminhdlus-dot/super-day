@@ -179,4 +179,70 @@ do $$ begin
   if exists(select 1 from public.claim_calendar_push(null,false)) then raise exception 'A deleted event produced a notification'; end if;
   if (select count(*) from public.calendar_push_jobs where status='cancelled') <> 4 then raise exception 'Superseded unsent notices were not discarded'; end if;
 end $$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$
+declare
+  owner uuid := auth.uid();
+  revision uuid := (select r.revision from public.calendar_revisions r);
+  payload jsonb := '[{"id":"timed","title":"Timed","date":"2026-12-03","time":"09:00"},
+    {"id":"untimed","title":"Untimed","date":"2026-12-03"}]';
+  timed jsonb;
+  untimed jsonb;
+  version uuid;
+  first_version uuid;
+begin
+  revision := public.write_calendar_events(owner, revision, payload);
+  select reminder_version into first_version from public.calendar_events where id='timed';
+  timed := jsonb_build_array(jsonb_build_object('id','timed','version',first_version));
+  untimed := (select jsonb_build_array(jsonb_build_object('id',id,'version',reminder_version)) from public.calendar_events where id='untimed');
+
+  if public.confirm_calendar_in_app_reminders(timed, '2026-12-03') <> '["timed"]'::jsonb
+    or exists(select 1 from public.calendar_events where upcoming_seen) then
+    raise exception 'Daily confirmation changed the upcoming flag';
+  end if;
+  if public.confirm_calendar_in_app_reminders(untimed, null) <> '[]'::jsonb then
+    raise exception 'An untimed event accepted upcoming confirmation';
+  end if;
+  if public.confirm_calendar_in_app_reminders(timed, null) <> '["timed"]'::jsonb
+    or public.confirm_calendar_in_app_reminders(timed, null) <> '["timed"]'::jsonb then
+    raise exception 'Upcoming confirmation was not idempotent';
+  end if;
+  if not exists(select 1 from jsonb_array_elements(public.load_calendar_events(owner)->'items') item
+    where item->>'id'='timed' and item->>'dailySeenOn'='2026-12-03' and (item->>'upcomingSeen')::boolean)
+    or exists(select 1 from public.calendar_events where id='untimed' and (daily_seen_on is not null or upcoming_seen)) then
+    raise exception 'Confirmation was not readable or affected a different event';
+  end if;
+
+  perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+  if public.confirm_calendar_in_app_reminders(timed, '2026-12-04') <> '[]'::jsonb then
+    raise exception 'Foreign confirmation accepted';
+  end if;
+  update public.calendar_events set upcoming_seen=false where id='timed';
+  if found then raise exception 'Direct confirmation crossed accounts'; end if;
+  perform set_config('request.jwt.claim.sub',owner::text,true);
+
+  revision := public.write_calendar_events(owner, revision, jsonb_set(payload,'{0,note}','"New note"'));
+  if not exists(select 1 from public.calendar_events where id='timed' and reminder_version=first_version
+    and daily_seen_on='2026-12-03' and upcoming_seen) then
+    raise exception 'A note edit reset confirmations';
+  end if;
+  revision := public.write_calendar_events(owner, revision, jsonb_set(payload,'{0,time}','"10:00"'));
+  revision := public.write_calendar_events(owner, revision, payload);
+  select reminder_version into version from public.calendar_events where id='timed';
+  if version=first_version or exists(select 1 from public.calendar_events where id='timed' and (daily_seen_on is not null or upcoming_seen))
+    or public.confirm_calendar_in_app_reminders(timed, null) <> '[]'::jsonb then
+    raise exception 'Changing a schedule preserved an old confirmation or accepted a stale write';
+  end if;
+  perform public.write_calendar_events(owner, revision, jsonb_set(payload,'{0,removed}','true'));
+  if public.confirm_calendar_in_app_reminders(jsonb_build_array(jsonb_build_object('id','timed','version',version)), '2026-12-03') <> '[]'::jsonb then
+    raise exception 'A deleted event accepted a confirmation';
+  end if;
+end $$;
+reset role;
+set local role anon;
+do $$ begin
+  begin perform public.confirm_calendar_in_app_reminders('[]', null); raise exception 'Anonymous confirmation accepted'; exception when insufficient_privilege then null; end;
+end $$;
 rollback;

@@ -47,6 +47,16 @@ export async function writeWorkspaceList(owner, kind, revision, items) {
   if (error) throw error;
   if (typeof data !== 'string') throw Error('Chưa xác nhận được bản đồng bộ.');
 }
+export async function confirmCalendarReminders(items, day) {
+  const db = await getClient();
+  const { data, error } = await db.rpc('confirm_calendar_in_app_reminders', {
+    p_events: items.map(item => ({ id: item.id, version: item.reminderVersion })),
+    p_day: day,
+  });
+  if (error) throw error;
+  if (!Array.isArray(data)) throw Error('Chưa nhận được xác nhận lịch từ máy chủ.');
+  return new Set(data);
+}
 export async function mutate(op) {
   const db = await getClient();
   const { data, error } = op.kind === 'delete-task'

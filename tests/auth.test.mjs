@@ -53,6 +53,7 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
     loadWorkspaceList: async () => ({ items: [], revision: null }), writeWorkspaceList: async () => {},
     installRoadmapDrag() {}, createRoadmapRecorder: () => ({ open: async () => false, close() {} }),
     createDailyOpening: () => ({ show() {}, reconcile() {}, onStorage() {} }),
+    createCalendarReminders: () => ({ open() {}, background() {}, paint() {} }),
     createReflectionRecorder: () => ({ open: async () => false, isActive: () => false, close() {} }), document, navigator: {},
     createIdeaRecorder: () => ({ open: async () => false, close() {} }),
     createCalendarRecorder: () => ({ open: async () => false, close() {} }),
