@@ -4,7 +4,7 @@ import { shatterPhoto } from './opening-shatter.js';
 
 const PREFIX = 'super-day:opening:v1:';
 
-export function createDailyOpening({ background, getContext, enterToday }) {
+export function createDailyOpening({ background, getContext, enterToday, onClose }) {
   const seen = new Set();
   let current;
 
@@ -23,6 +23,7 @@ export function createDailyOpening({ background, getContext, enterToday }) {
     opening.dialog.close();
     opening.dialog.remove();
     document.documentElement.classList.remove('has-daily-opening');
+    onClose?.();
   }
 
   function show() {
@@ -110,6 +111,7 @@ export function createDailyOpening({ background, getContext, enterToday }) {
 
   return {
     show,
+    get active() { return Boolean(current); },
     reconcile() {
       if (!current) return;
       const context = getContext();

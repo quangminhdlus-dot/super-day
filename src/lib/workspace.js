@@ -219,7 +219,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       const date = field('date'), time = field('time'), remind = values.has('remind');
       if (!validCalendarDate(date) || ((time || remind) && !calendarTime.test(time))) return error('Chọn ngày hợp lệ và nhập giờ nếu muốn nhắc.');
       const unchanged = current && current.date === date && current.time === time && current.remind === remind;
-      item = { ...item, date, time, timezone: current?.timezone || zone(), location: field('location'), remind, kind: field('kind'), snoozes: unchanged ? current.snoozes : 0,
+      item = { ...current, ...item, date, time, timezone: current?.timezone || zone(), location: field('location'), remind, kind: field('kind'), snoozes: unchanged ? current.snoozes : 0,
         nextAt: unchanged ? current.nextAt : 0, acknowledged: unchanged && current.acknowledged, alertedAt: unchanged ? current.alertedAt : 0 };
       calendarDate = date;
     }
@@ -389,6 +389,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
 
   return { renderCalendar, renderToday, renderPhases, renderIdeas, handle, submit, snapshot, tick, reset, saveVoiceIdea, saveRoadmap, saveVoiceCalendar, movePhase, refreshIdeaList,
     sync: store.sync,
+    recordReminderConfirmations: store.recordReminderConfirmations,
     captureVoiceIdea: () => ({ owner: key(), id: crypto.randomUUID() }),
     captureVoiceCalendar: () => ({ owner: key(), id: crypto.randomUUID(), timezone: zone() }),
     setSearch(value) {
