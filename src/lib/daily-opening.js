@@ -1,6 +1,7 @@
 
-import { dailyPlace } from './daily-places.js';
+import { dailyPlace, DAILY_PLACES } from './daily-places.js';
 import { shatterPhoto } from './opening-shatter.js';
+import { installOpeningStory, loadOpeningStory } from './opening-story.js';
 
 const PREFIX = 'super-day:opening:v1:';
 
@@ -18,10 +19,11 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     if (current !== opening) return;
     current = null;
     clearTimeout(opening.loadTimer);
+    opening.request?.abort();
     opening.stop?.();
     background.inert = false;
-    opening.dialog.close();
-    opening.dialog.remove();
+    opening.dialog?.close();
+    opening.dialog?.remove();
     document.documentElement.classList.remove('has-daily-opening');
     onClose?.();
   }
@@ -32,14 +34,40 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     const { account, date } = context;
     const key = PREFIX + account + ':' + date;
     if (hasSeen(key)) return;
-    const place = dailyPlace(date);
-    if (!place) return;
+    const opening = { key, account, date, started: false };
+    current = opening;
+    if (!account.startsWith('account:') || navigator.onLine === false) {
+      render(opening, null);
+      return;
+    }
+    const request = new AbortController();
+    opening.request = request;
+    opening.loadTimer = setTimeout(() => {
+      request.abort();
+      render(opening, null);
+    }, 900);
+    loadOpeningStory(date, request.signal).catch(() => null).then(story => {
+      if (!request.signal.aborted) render(opening, story);
+    });
+  }
+
+  function render(opening, story) {
+    if (current !== opening) return;
+    clearTimeout(opening.loadTimer);
+    const { key, account, date } = opening;
+    const place = story
+      ? DAILY_PLACES.find(item => item.image === story.image_url) || {
+        id: story.id, name: story.title, country: '', address: '', keywords: [], position: [0.5, 0.5],
+      }
+      : dailyPlace(date);
+    if (!place) { close(opening); return; }
 
     const dialog = document.createElement('dialog');
     dialog.className = 'daily-opening';
     dialog.setAttribute('aria-labelledby', 'opening-place-name');
     dialog.dataset.place = place.id;
     dialog.dataset.date = date;
+    if (story) dialog.dataset.story = story.id;
     dialog.innerHTML = `<button type="button" class="opening-surface" aria-label="Mở Hôm nay" autofocus><img class="opening-photo" alt=""></button>
       <div class="opening-shade"></div><canvas class="opening-fragments" aria-hidden="true" hidden></canvas>
       <div class="opening-copy"><p class="opening-wordmark" aria-hidden="true">superday<span class="brand-seed"></span></p><h1 id="opening-place-name"></h1><p class="opening-country"></p>
@@ -48,8 +76,12 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     const title = dialog.querySelector('h1');
     title.textContent = place.name;
     title.classList.toggle('long-name', place.name.length > 13);
-    dialog.querySelector('.opening-country').textContent = place.country;
-    dialog.querySelector('.opening-address span').textContent = place.address;
+    const country = dialog.querySelector('.opening-country');
+    country.hidden = !place.country;
+    country.textContent = place.country;
+    const address = dialog.querySelector('.opening-address');
+    address.hidden = !place.address;
+    address.querySelector('span').textContent = place.address;
     for (const text of place.keywords) {
       const item = document.createElement('li');
       item.textContent = text;
@@ -60,8 +92,8 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     const image = dialog.querySelector('img');
     const canvas = dialog.querySelector('canvas');
     image.style.objectPosition = place.position.map(part => part * 100 + '%').join(' ');
-    const opening = { dialog, key, account, date, started: false };
-    current = opening;
+    opening.dialog = dialog;
+    const backFromStory = story ? installOpeningStory(dialog, story) : null;
 
     function finish() {
       if (current !== opening) return;
@@ -89,13 +121,17 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
 
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      if (!opening.started) close(opening);
+      if (!opening.started && !backFromStory?.()) close(opening);
     });
-    image.addEventListener('error', () => close(opening), { once: true });
-    opening.loadTimer = setTimeout(() => close(opening), 1600);
-    image.src = new URL(place.image, document.baseURI);
+    function imageUnavailable() {
+      if (current !== opening || opening.dialog !== dialog) return;
+      if (story) render(opening, null);
+      else close(opening);
+    }
+    opening.loadTimer = setTimeout(imageUnavailable, 1600);
+    image.src = story?.photo || new URL(place.image, document.baseURI);
     image.decode().then(() => {
-      if (current !== opening) return;
+      if (current !== opening || opening.dialog !== dialog) return;
       const latest = getContext();
       if (!latest || latest.account !== account || latest.date !== date || hasSeen(key) || document.hidden) {
         close(opening);
@@ -106,7 +142,7 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
       dialog.showModal();
       background.inert = true;
       document.documentElement.classList.add('has-daily-opening');
-    }).catch(() => close(opening));
+    }).catch(imageUnavailable);
   }
 
   return {

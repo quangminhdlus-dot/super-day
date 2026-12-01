@@ -98,12 +98,24 @@ test('reduced motion goes straight to Today and a failed photograph never blocks
   expect(await page.evaluate(key => localStorage.getItem(key), marker + 'demo:2026-11-29')).toBeNull();
 });
 
-test('the Vietnam date and separate account markers survive logout and sign-in', async ({ page }) => {
+test('the daily story uses the Vietnam date and keeps the once-per-account opening', async ({ page }) => {
   const user = { id: '00000000-0000-4000-8000-000000000009', aud: 'authenticated', role: 'authenticated', email: 'owner@example.test', user_metadata: {}, app_metadata: {} };
   const validUntil = Math.floor(firstDay.valueOf() / 1000) + 7200;
   const token = ['eyJhbGciOiJIUzI1NiJ9', Buffer.from(JSON.stringify({ sub: user.id, exp: validUntil })).toString('base64url'), 'fixture'].join('.');
   const session = { access_token: token, refresh_token: 'fixture', expires_at: validUntil, expires_in: 7200, token_type: 'bearer', user };
   const fixture = blankData();
+  const story = {
+    id: 'DL-06',
+    title: 'Machu Picchu',
+    subtitle: 'Một thành phố giữa dãy Andes',
+    story_markdown: 'Đoạn thứ nhất.\n\nĐoạn thứ hai.',
+    afterthought: 'Dư âm câu chuyện.',
+    sources: ['https://whc.unesco.org/en/list/274/'],
+    image_url: 'photos/opening/machu-picchu.webp',
+    image_source: 'https://commons.wikimedia.org/wiki/File:Machu_Picchu,_Peru.jpg',
+    image_credit: 'Pedro Szekely',
+    image_license: 'https://creativecommons.org/licenses/by-sa/2.0/',
+  };
   fixture.profile.timezone = 'Asia/Tokyo';
   fixture.profile.display_name = 'Tài khoản thử';
   await page.clock.setFixedTime(firstDay); // Nov 27 in Vietnam, Nov 28 in Tokyo.
@@ -114,6 +126,10 @@ test('the Vietnam date and separate account markers survive logout and sign-in',
     if (path === '/auth/v1/token') return route.fulfill({ json: session });
     if (path === '/auth/v1/user') return route.fulfill({ json: user });
     if (path === '/auth/v1/logout') return route.fulfill({ status: 204 });
+    if (path === '/rest/v1/rpc/daily_story_for_date') {
+      expect(route.request().postDataJSON()).toEqual({ p_day: '2026-11-27' });
+      return route.fulfill({ json: story });
+    }
     const tables = { profiles: [fixture.profile], days: [], tasks: [], reminder_settings: fixture.reminders };
     return route.fulfill({ json: tables[path.split('/').at(-1)] || [] });
   });
@@ -130,8 +146,17 @@ test('the Vietnam date and separate account markers survive logout and sign-in',
   };
   await signIn();
   await expect(intro).toHaveAttribute('data-date', '2026-11-27');
-  await expect(intro).toHaveAttribute('data-place', 'santorini');
-  await intro.getByRole('button').tap();
+  await expect(intro).toHaveAttribute('data-story', 'DL-06');
+  await page.reload();
+  await expect(intro).toHaveAttribute('data-story', 'DL-06');
+  const readStory = intro.getByRole('button', { name: 'Đọc câu chuyện' });
+  await readStory.tap();
+  await expect(intro.getByRole('heading', { name: story.subtitle })).toBeFocused();
+  await expect(intro.locator('.opening-story-body p')).toHaveText(['Đoạn thứ nhất.', 'Đoạn thứ hai.', 'Dư âm câu chuyện.']);
+  await expect(intro.getByRole('link', { name: 'Giấy phép ảnh' })).toHaveAttribute('href', story.image_license);
+  await intro.getByRole('button', { name: 'Quay lại ảnh' }).tap();
+  await expect(readStory).toBeFocused();
+  await intro.getByRole('button', { name: 'Mở Hôm nay' }).tap();
   await page.locator('.topbar [data-nav=settings]').tap();
   await page.locator('[data-action=logout]').tap();
   await expect(page.locator('.save-state')).toContainText('Bản trải nghiệm');
