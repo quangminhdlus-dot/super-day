@@ -161,7 +161,10 @@ test('Roadmap voice only appends, even when an older API returns a replacement r
   };
   await record();
   await expect(page.locator('.roadmap h2')).toHaveText(phases.map(phase => phase.title));
-  await expect(page.locator('.roadmap .workspace-description').first()).toHaveText('Đầu tiên nghiên cứu thị trường.');
+  await expect(page.locator('.roadmap .workspace-description')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Chỉnh sửa Nghiên cứu thị trường', exact: true }).click();
+  await expect(page.getByRole('dialog').getByLabel('Nội dung')).toHaveValue('Đầu tiên nghiên cứu thị trường.');
+  await page.keyboard.press('Escape');
   await record();
   await expect(page.locator('.roadmap h2')).toHaveText([...phases.map(phase => phase.title), 'Mở rộng']);
   await record();
@@ -173,7 +176,9 @@ test('Roadmap voice only appends, even when an older API returns a replacement r
   await expect(roadmap.getByRole('checkbox')).toHaveCount(0);
   await roadmap.getByRole('button', { name: 'Thêm vào cuối lộ trình' }).click();
   await expect(page.locator('.roadmap h2')).toHaveText([...phases.map(phase => phase.title), 'Mở rộng', 'Lộ trình đã xem lại']);
-  await expect(page.locator('.roadmap .workspace-description').last()).toHaveText(original);
+  await expect(page.locator('.roadmap .workspace-description')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Chỉnh sửa Lộ trình đã xem lại', exact: true }).click();
+  await expect(page.getByRole('dialog').getByLabel('Nội dung')).toHaveValue(original);
 });
 
 test('Manual editor restores the scroll position and navigation after keyboard, close and save', async ({ page }) => {
