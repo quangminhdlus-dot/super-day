@@ -133,12 +133,10 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
         const id = `data-id="${e(phase.id)}"`;
         const title = e(phase.title);
         return `<li class="roadmap-step" data-roadmap-phase="${e(phase.id)}"><span class="roadmap-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
-          <article class="panel roadmap-card"><div class="roadmap-heading"><h2>${title}</h2><button type="button" class="icon-button roadmap-grip" data-phase-grip aria-label="Kéo để di chuyển ${title}" aria-keyshortcuts="ArrowUp ArrowDown" title="Kéo hoặc dùng phím lên xuống để đổi thứ tự">${icon('grip')}</button></div>
-          ${phase.note ? `<p class="workspace-description">${e(phase.note)}</p>` : ''}
-          <div class="roadmap-actions">
+          <article class="panel roadmap-card"><div class="roadmap-heading"><h2>${title}</h2><div class="roadmap-actions">
             ${action('edit-phase', icon('pencil'), `${id} aria-label="Chỉnh sửa ${title}" title="Chỉnh sửa"`, 'icon-button')}
             ${action('confirm-delete', icon('trash'), `${id} data-value="phases" aria-label="Xóa ${title}" title="Xóa"`, 'icon-button roadmap-delete')}
-          </div></article></li>`;
+          </div><button type="button" class="icon-button roadmap-grip" data-phase-grip aria-label="Kéo để di chuyển ${title}" aria-keyshortcuts="ArrowUp ArrowDown" title="Kéo hoặc dùng phím lên xuống để đổi thứ tự"><span class="roadmap-dot" aria-hidden="true"></span></button></div></article></li>`;
       }).join('')}</ol>` : `<div class="panel workspace-empty-state">${icon('target')}<h2>Chưa có giai đoạn</h2></div>`}`;
   }
 
