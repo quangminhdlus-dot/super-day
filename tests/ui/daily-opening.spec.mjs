@@ -171,7 +171,7 @@ test('the Vietnam daily story can retry, be reopened and be read on a second dev
   await expect(intro.getByRole('link', { name: 'Giấy phép ảnh' })).toHaveAttribute('href', story.image_license);
   const gallery = intro.getByRole('region', { name: 'Ảnh câu chuyện' });
   await expect(gallery.getByRole('img', { name: 'Machu Picchu' })).toBeVisible();
-  await expect(gallery.getByText('Ảnh 1 / 5')).toBeVisible();
+  await expect(gallery.getByText(/^Ảnh \d+\s*\/\s*\d+$/)).toHaveCount(0);
   if (browserName === 'chromium') {
     const track = await gallery.locator('.story-gallery-track').boundingBox();
     const y = Math.round(track.y + track.height / 2);
@@ -182,14 +182,15 @@ test('the Vietnam daily story can retry, be reopened and be read on a second dev
       await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 38 * step, y }] });
     }
     await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-    await expect(gallery.getByText('Ảnh 2 / 5')).toBeVisible();
+    await expect(gallery.getByRole('img', { name: 'Khu nhà đá bên trong Machu Picchu' })).toBeVisible();
   } else {
-    await gallery.getByRole('button', { name: 'Ảnh sau' }).click();
-    await expect(gallery.getByText('Ảnh 2 / 5')).toBeVisible();
+    await gallery.getByRole('button', { name: 'Ảnh sau' }).press('Enter');
+    await expect(gallery.getByRole('img', { name: 'Khu nhà đá bên trong Machu Picchu' })).toBeVisible();
   }
   await expect(gallery.getByRole('link', { name: 'Giấy phép ảnh' })).toBeVisible();
-  await gallery.getByRole('button', { name: 'Ảnh trước' }).tap();
-  await expect(gallery.getByText('Ảnh 1 / 5')).toBeVisible();
+  await expect(gallery.getByText('Khu nhà đá bên trong Machu Picchu', { exact: false })).toBeVisible();
+  await gallery.getByRole('button', { name: 'Ảnh trước' }).press('Enter');
+  await expect(gallery.getByRole('img', { name: 'Machu Picchu', exact: true })).toBeVisible();
   await intro.getByRole('button', { name: 'Quay lại ảnh' }).tap();
   await expect(readStory).toBeFocused();
   await intro.getByRole('button', { name: 'Mở Hôm nay' }).tap();
@@ -229,7 +230,7 @@ test('the Vietnam daily story can retry, be reopened and be read on a second dev
     await expect(otherIntro).toHaveAttribute('data-story', 'DL-06');
     await otherIntro.getByRole('button', { name: 'Đọc câu chuyện' }).click();
     await expect(otherIntro.getByRole('heading', { name: story.subtitle })).toBeVisible();
-    await expect(otherIntro.getByText('Ảnh 1 / 5')).toBeVisible();
+    await expect(otherIntro.getByRole('img', { name: 'Khu nhà đá bên trong Machu Picchu' })).toBeVisible();
     await expect(otherIntro.getByRole('link', { name: 'Nguồn câu chuyện' })).toHaveAttribute('href', story.sources[0]);
   } finally { await desktop.close(); }
 

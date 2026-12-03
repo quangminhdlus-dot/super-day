@@ -37,12 +37,11 @@ export function createStoryGallery(story) {
   gallery.innerHTML = `<div class="story-gallery-track"></div>
     <div class="story-gallery-controls" hidden>
       <button type="button" aria-label="Ảnh trước">‹</button>
-      <span aria-live="polite"></span>
       <button type="button" aria-label="Ảnh sau">›</button>
     </div>`;
   const track = gallery.firstElementChild;
   const controls = gallery.lastElementChild;
-  const [prev, count, next] = controls.children;
+  const [prev, next] = controls.children;
 
   function index() {
     return Math.max(0, Math.min(track.children.length - 1, Math.round(track.scrollLeft / (track.clientWidth || 1))));
@@ -60,8 +59,6 @@ export function createStoryGallery(story) {
     controls.hidden = total < 2;
     prev.disabled = current === 0;
     next.disabled = current >= total - 1;
-    const value = `Ảnh ${current + 1} / ${total}`;
-    if (count.textContent !== value) count.textContent = value;
   }
 
   function goTo(position, animate = true) {
