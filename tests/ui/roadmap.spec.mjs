@@ -5,7 +5,7 @@ test.use({ viewport: { width: 440, height: 956 }, isMobile: true, hasTouch: true
 
 const titles = ['Nghiên cứu', 'Thiết kế', 'Ra mắt', 'Đánh giá'];
 const demoKey = 'super-day:workspace:v1:demo';
-const gripFor = (page, title) => page.getByRole('button', { name: 'Kéo để di chuyển ' + title, exact: true });
+const titleButton = (page, title) => page.getByRole('button', { name: title, exact: true });
 const phase = (page, title) => page.locator('.roadmap-step').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
 
 async function openDemo(page, names = titles) {
@@ -23,6 +23,13 @@ const center = async locator => {
   return { x: Math.round(x + width / 2), y: Math.round(y + height / 2) };
 };
 
+const cardFor = (page, title) => phase(page, title).locator('.roadmap-card');
+async function blankPoint(page, title) {
+  const card = await cardFor(page, title).boundingBox();
+  const actions = await phase(page, title).locator('.roadmap-actions').boundingBox();
+  return { x: Math.round(card.x + card.width - 18), y: Math.round(actions.y + actions.height / 2) };
+}
+
 async function visualOrder(page) {
   return page.locator('.roadmap-step').evaluateAll(rows => rows
     .sort((a, b) => a.offsetTop - b.offsetTop)
@@ -39,17 +46,61 @@ async function touchPointer(page, browserName) {
   }
   const cdp = await page.context().newCDPSession(page);
   const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
-  return { start: point => touch('touchStart', point), move: point => touch('touchMove', point), end: () => touch('touchEnd') };
+  return {
+    start: async (point, hold = true) => {
+      await touch('touchStart', point);
+      if (hold) await expect(page.locator('.roadmap-lift')).toBeVisible();
+    },
+    move: point => touch('touchMove', point), end: () => touch('touchEnd') };
 }
+
+test('iPhone titles open the complete note, while swiping blank card space scrolls', async ({ page, browserName }) => {
+  const longTitle = 'Thiết kế chương trình phát triển bản thân và xây dựng cộng đồng'.repeat(2);
+  await openDemo(page, [longTitle, ...Array.from({ length: 15 }, (_, i) => 'Giai đoạn ' + (i + 1))]);
+  const row = phase(page, longTitle);
+  const heading = row.getByRole('heading');
+  const card = row.locator('.roadmap-card');
+  const actions = row.locator('.roadmap-actions');
+  const headingBox = await heading.boundingBox();
+  const cardBox = await card.boundingBox();
+  const actionsBox = await actions.boundingBox();
+  expect(headingBox.width).toBeGreaterThan(cardBox.width - 25);
+  expect(actionsBox.y).toBeGreaterThanOrEqual(headingBox.y + headingBox.height);
+  expect(actionsBox.x).toBe(headingBox.x);
+  await expect(card.locator('.workspace-description')).toHaveCount(0);
+  await expect(row.getByRole('button')).toHaveCount(3);
+
+  await titleButton(page, longTitle).tap();
+  const details = page.getByRole('dialog', { name: longTitle, exact: true });
+  await expect(details).toContainText('Nội dung');
+  await expect(page.locator('.roadmap-lift')).toHaveCount(0);
+  await details.getByRole('button', { name: 'Đóng' }).tap();
+  await row.getByRole('button', { name: 'Chỉnh sửa ' + longTitle, exact: true }).tap();
+  await expect(page.getByRole('dialog').getByLabel('Nội dung')).toHaveValue('Nội dung');
+  await page.getByRole('button', { name: 'Đóng', exact: true }).tap();
+  await row.getByRole('button', { name: 'Xóa ' + longTitle, exact: true }).tap();
+  await expect(page.getByRole('dialog', { name: 'Xóa mục này?' })).toBeVisible();
+  await page.getByRole('button', { name: 'Hủy', exact: true }).tap();
+
+  test.skip(browserName !== 'chromium', 'Native touch dispatch uses Chromium CDP');
+  const pointer = await touchPointer(page, browserName);
+  const start = await blankPoint(page, 'Giai đoạn 4');
+  await pointer.start(start, false);
+  await pointer.move({ x: start.x, y: start.y - 40 });
+  await pointer.move({ x: start.x, y: start.y - 150 });
+  await pointer.end();
+  await expect.poll(() => page.locator('main').evaluate(main => main.scrollTop)).toBeGreaterThan(30);
+  await expect(page.locator('.roadmap-lift')).toHaveCount(0);
+  await expect(page.locator('.roadmap h2').first()).toHaveText(longTitle);
+});
 
 test('Lift the phase on iPhone, preview the final slot and keep the sequence on reload', async ({ page, browserName }) => {
   await openDemo(page);
-  const grip = gripFor(page, titles[0]);
   const first = page.locator('.roadmap-step').first();
   await expect(first.getByRole('button', { name: 'Chỉnh sửa Nghiên cứu' })).toHaveText('');
   await expect(first.getByRole('button', { name: 'Xóa Nghiên cứu' })).toHaveText('');
   await expect(first.getByRole('button')).toHaveCount(3);
-  const start = await center(grip);
+  const start = await blankPoint(page, titles[0]);
   const { y } = await center(phase(page, titles.at(-1)));
   const lifted = page.locator('.roadmap-lift > .roadmap-card');
   const pointer = await touchPointer(page, browserName);
@@ -89,7 +140,7 @@ test('Keep the lifted phase under the finger while the mobile list scrolls', asy
   const lift = page.locator('.roadmap-lift');
   const pointer = await touchPointer(page, browserName);
   const scroller = await main.boundingBox();
-  const start = await center(gripFor(page, names[0]));
+  const start = await blankPoint(page, names[0]);
   await pointer.start(start);
   await pointer.move({ x: start.x, y: Math.round(scroller.y + scroller.height - 8) });
   await expect(lift).toBeVisible();
@@ -106,7 +157,7 @@ test.describe('Desktop roadmap', () => {
 
   async function moveMouse(page, source, target, side) {
     await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
-    const start = await center(gripFor(page, source));
+    const start = await blankPoint(page, source);
     const { y } = await center(phase(page, target));
     await page.mouse.move(start.x, start.y);
     await page.mouse.down();
@@ -134,26 +185,26 @@ test.describe('Desktop roadmap', () => {
       await expect(phase(page, source)).toHaveAttribute('data-dragging', '');
       await page.mouse.up();
       await expect(page.locator('.roadmap h2')).toHaveText(expected);
-      await expect(gripFor(page, source)).toBeFocused();
+      await expect(titleButton(page, source)).toBeFocused();
     }
     expect(await page.evaluate(() => window.roadmapMotion)).toEqual(expect.arrayContaining(['slide', 'land']));
-    await gripFor(page, titles[1]).press('ArrowDown');
+    await titleButton(page, titles[1]).press('ArrowDown');
     await expect(page.locator('.roadmap h2')).toHaveText([titles[3], titles[0], titles[2], titles[1]]);
-    await gripFor(page, titles[1]).press('ArrowUp');
+    await titleButton(page, titles[1]).press('ArrowUp');
     await expect(page.locator('.roadmap h2')).toHaveText(orders.at(-1)[3]);
   });
 
   test('Restore the initial order after Escape, pointercancel or losing pointer capture', async ({ page }) => {
     await openDemo(page);
     const original = await page.evaluate(key => localStorage.getItem(key), demoKey);
-    await gripFor(page, titles[0]).evaluate(handle => handle.addEventListener('pointerdown', event => {
+    await cardFor(page, titles[0]).evaluate(handle => handle.addEventListener('pointerdown', event => {
       handle.dataset.testPointer = event.pointerId;
     }));
     for (const reason of ['Escape', 'pointercancel', 'lostpointercapture']) {
       await moveMouse(page, titles[0], titles[2], 'after');
       await expect.poll(() => visualOrder(page)).toEqual([titles[1], titles[2], titles[0], titles[3]]);
       if (reason === 'Escape') await page.keyboard.press(reason);
-      else await gripFor(page, titles[0]).evaluate((handle, reason) => {
+      else await cardFor(page, titles[0]).evaluate((handle, reason) => {
         const pointerId = Number(handle.dataset.testPointer);
         if (reason === 'lostpointercapture') handle.releasePointerCapture(pointerId);
         else handle.dispatchEvent(new PointerEvent(reason, { pointerId, bubbles: true }));
@@ -230,7 +281,7 @@ test('A second device loads legacy imports and sees reordered phases and idea st
   await expect.poll(() => remote.get('phases')?.items.length).toBe(2);
   await expect.poll(() => remote.get('ideas')?.items.length).toBe(1);
   const pointer = await touchPointer(page, browserName);
-  const start = await center(gripFor(page, 'Mốc sau'));
+  const start = await blankPoint(page, 'Mốc sau');
   const { y } = await center(phase(page, 'Mốc đầu'));
   await pointer.start(start);
   await pointer.move({ x: start.x, y: y - 8 });

@@ -1422,17 +1422,21 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .roadmap-review-fields { display: grid; gap: 10px; }
 .roadmap-review-fields fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
 .roadmap-review-fields textarea { display: block; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: max(16px, var(--text-body)); }
-.roadmap { display: grid; gap: 14px; list-style: none; padding: 0; margin: 0; }
+.roadmap { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
 .roadmap-step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: clamp(7px, 3vw, 16px); align-items: start; position: relative; }
 .roadmap-step:not(:last-child)::before,
 .roadmap[data-roadmap-preview] .roadmap-step:last-child::before { content: ''; position: absolute; left: 16px; top: 15px; bottom: -36px; width: 2px; background: var(--line); }
 .roadmap-number { z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; margin-top: 13px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-readable); font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
-.roadmap-card { --roadmap-lift-shadow: 0 14px 32px #30251924, 0 3px 8px #30251914; min-width: 0; padding: 8px 10px; }
-.roadmap-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.roadmap-heading h2 { flex: 1 1 10ch; min-width: 0; margin: 0; overflow-wrap: anywhere; font: 400 var(--text-section) / 1.2 var(--display); }
-.icon-button.roadmap-grip, .icon-button.roadmap-grip:hover:not(:disabled) { width: 44px; height: 44px; padding: 0; border: 0; background: transparent; box-shadow: none; }
-.roadmap-dot { width: 5px; height: 5px; border-radius: 50%; background: #82948a; pointer-events: none; }
-.roadmap-grip { touch-action: none; user-select: none; -webkit-touch-callout: none; cursor: grab; }
+.roadmap-card {
+  --roadmap-lift-shadow: 0 14px 32px #30251924, 0 3px 8px #30251914;
+  min-width: 0;
+  padding: 6px 10px 2px;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+.roadmap-title { margin: 0; font: 400 var(--text-section) / 1.2 var(--display); }
+.roadmap-title-button { max-width: 100%; min-height: 30px; padding: 0; line-height: inherit; text-align: start; overflow-wrap: anywhere; }
+dialog:has(.roadmap-detail) .dialog-header h2 { overflow-wrap: anywhere; }
 .roadmap[data-roadmap-preview] { position: relative; }
 .roadmap[data-roadmap-preview] [data-roadmap-last]::before { content: none; }
 html:has(.roadmap[data-roadmap-preview]),
@@ -1450,21 +1454,37 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 }
 @keyframes roadmap-lift { from { transform: scale(1); } to { transform: scale(1.018); } }
 @media (pointer: fine) {
+  .roadmap-card { cursor: grab; }
   html:has(.roadmap[data-roadmap-preview]),
   .roadmap[data-roadmap-preview] * { cursor: grabbing; }
 }
 @media (prefers-reduced-motion: reduce) {
   .roadmap-lift > .roadmap-card { animation: none; }
 }
-.roadmap-actions { display: flex; flex: none; align-items: center; gap: 6px; margin-left: auto; }
-.roadmap-delete { color: var(--error); }
-.icon-button.roadmap-delete { background: #f8eae6; }
-.icon-button.roadmap-delete:hover:not(:disabled) { color: var(--error); background: #f4ded9; }
-.roadmap-actions .icon-button, .roadmap-actions .icon-button:hover:not(:disabled) {
-  padding: 8px;
-  border-radius: 9px;
+.roadmap-actions { display: flex; width: max-content; }
+.roadmap-action {
+  position: relative;
+  display: grid;
+  place-items: center start;
+  width: 32px;
+  height: 44px;
+  padding: 0 0 0 5px;
+  color: var(--muted);
 }
-.roadmap-actions .icon-button > .icon { width: 16px; height: 16px; }
+.roadmap-action::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--surface-raised);
+}
+.roadmap-action > .icon { z-index: 0; width: 14px; height: 14px; }
+.roadmap-action-delete, .roadmap-delete { color: var(--error); }
+.roadmap-action-delete::before, .icon-button.roadmap-delete { background: #f8eae6; }
+.roadmap-action-delete:hover::before, .icon-button.roadmap-delete:hover:not(:disabled) { background: #f4ded9; }
+.icon-button.roadmap-delete:hover:not(:disabled) { color: var(--error); }
 .idea-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-block: 10px; background: var(--surface-raised); }
 .idea-tabs button { padding-inline: 4px; }
 .idea-tabs button.active { background: var(--accent-soft); }

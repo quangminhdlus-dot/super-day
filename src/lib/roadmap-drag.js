@@ -52,9 +52,9 @@ export function installRoadmapDrag(document, move) {
     const { top, bottom } = scroller === window ? { top: 0, bottom: window.innerHeight } : scroller.getBoundingClientRect();
     const margin = 65;
     const distance = y < top + margin ? y - top - margin : Math.max(0, y - bottom + margin);
-    if (distance) scroller.scrollBy({ top: Math.max(-20, Math.min(20, distance / 4)), behavior: 'instant' });
+    if (current.moved && distance) scroller.scrollBy({ top: Math.max(-20, Math.min(20, distance / 4)), behavior: 'instant' });
     followPointer(current);
-    preview(current);
+    if (current.moved) preview(current);
     current.frame = window.requestAnimationFrame(tick);
   }
 
@@ -102,7 +102,9 @@ export function installRoadmapDrag(document, move) {
     const current = drag;
     drag = undefined;
     const { handle, pointer, lift, row, list, rows } = current;
-    if (handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
+    window.clearTimeout(current.hold);
+    if (current.touchId !== undefined) document.removeEventListener('touchmove', touchMove);
+    if (pointer !== undefined && handle.hasPointerCapture(pointer)) handle.releasePointerCapture(pointer);
     if (!lift) return;
     window.cancelAnimationFrame(current.frame);
 
@@ -134,47 +136,100 @@ export function installRoadmapDrag(document, move) {
       finish(false);
       return;
     }
-    const handle = event.target.closest('[data-phase-grip]');
+    const handle = event.target.closest('.roadmap-title-button');
     if (!handle || drag || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     const row = handle.closest(rowSelector);
     const target = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
     if (target) move(row.dataset.roadmapPhase, target.dataset.roadmapPhase);
   });
-  document.addEventListener('contextmenu', event => {
-    if (event.target.closest('[data-phase-grip]')) event.preventDefault();
-  });
+  function blankCard(target) {
+    const card = target.closest('.roadmap-card');
+    return card && !target.closest('button, a, input, select, textarea, summary, label, [contenteditable], [tabindex]') ? card : null;
+  }
 
-  document.addEventListener('pointerdown', event => {
-    const handle = event.target.closest('[data-phase-grip]');
-    if (!handle || drag || !event.isPrimary || event.button !== 0) return;
-    const row = handle.closest(rowSelector);
-    if (!row) return;
-    const { pointerId: pointer, clientX: x, clientY: y } = event;
-    handle.setPointerCapture(pointer);
-    drag = { handle, row, pointer, startX: x, startY: y, x, y };
-  });
-  document.addEventListener('pointermove', event => {
-    if (event.pointerId !== drag?.pointer) return;
-    if (!drag.row.isConnected) return finish(false);
-    drag.x = event.clientX;
-    drag.y = event.clientY;
-    if (!drag.lift && Math.abs(drag.y - drag.startY) >= 7) liftCard(drag);
-  });
-  document.addEventListener('pointerup', event => {
-    if (event.pointerId !== drag?.pointer) return;
-    if (drag.lift && drag.row.isConnected) {
-      drag.x = event.clientX;
-      drag.y = event.clientY;
+  function start(handle, x, y, input) {
+    drag = { handle, row: handle.closest(rowSelector), startX: x, startY: y, x, y, ...input };
+  }
+
+  function moveDrag(x, y) {
+    drag.x = x;
+    drag.y = y;
+    if (Math.hypot(x - drag.startX, y - drag.startY) >= 8) drag.moved = true;
+  }
+
+  function dropAt(x, y) {
+    if (drag.lift && drag.row.isConnected && drag.moved) {
+      moveDrag(x, y);
       followPointer(drag);
       preview(drag);
     }
     finish(true);
+  }
+
+  document.addEventListener('contextmenu', event => {
+    if (blankCard(event.target)) event.preventDefault();
+  });
+
+  document.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'touch' || drag || !event.isPrimary || event.button !== 0) return;
+    const card = blankCard(event.target);
+    if (!card) return;
+    card.setPointerCapture(event.pointerId);
+    start(card, event.clientX, event.clientY, { pointer: event.pointerId });
+  });
+  document.addEventListener('pointermove', event => {
+    if (event.pointerId !== drag?.pointer) return;
+    if (!drag.row.isConnected) return finish(false);
+    moveDrag(event.clientX, event.clientY);
+    if (!drag.lift && drag.moved) liftCard(drag);
+  });
+  document.addEventListener('pointerup', event => {
+    if (event.pointerId === drag?.pointer) dropAt(event.clientX, event.clientY);
   });
   function cancelPointer(event) {
     if (event.pointerId === drag?.pointer) finish(false);
   }
   document.addEventListener('pointercancel', cancelPointer);
   document.addEventListener('lostpointercapture', cancelPointer);
+
+  function touchMove(event) {
+    const touch = [...event.changedTouches].find(touch => touch.identifier === drag?.touchId);
+    if (!touch) return;
+    if (!drag.row.isConnected) return finish(false);
+    moveDrag(touch.clientX, touch.clientY);
+    if (!drag.lift) {
+      if (drag.moved) finish(false);
+      return;
+    }
+    if (!event.cancelable) return finish(false);
+    event.preventDefault();
+  }
+
+  document.addEventListener('touchstart', event => {
+    if (event.touches.length !== 1) {
+      if (drag?.touchId !== undefined) finish(false);
+      return;
+    }
+    const card = blankCard(event.target);
+    if (!card || drag) return;
+    const touch = event.changedTouches[0];
+    start(card, touch.clientX, touch.clientY, { touchId: touch.identifier });
+    const current = drag;
+    // Keep native scrolling until the finger has rested on the card.
+    document.addEventListener('touchmove', touchMove, { passive: false });
+    current.hold = window.setTimeout(() => {
+      if (!current.row.isConnected) return finish(false);
+      liftCard(current);
+    }, 350);
+  }, { passive: true });
+
+  document.addEventListener('touchend', event => {
+    const touch = [...event.changedTouches].find(touch => touch.identifier === drag?.touchId);
+    if (touch) dropAt(touch.clientX, touch.clientY);
+  });
+  document.addEventListener('touchcancel', event => {
+    if ([...event.changedTouches].some(touch => touch.identifier === drag?.touchId)) finish(false);
+  });
   window.addEventListener('blur', () => { if (drag) finish(false); });
 }

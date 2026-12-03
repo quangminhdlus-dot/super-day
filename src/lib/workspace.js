@@ -133,10 +133,13 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
         const id = `data-id="${e(phase.id)}"`;
         const title = e(phase.title);
         return `<li class="roadmap-step" data-roadmap-phase="${e(phase.id)}"><span class="roadmap-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
-          <article class="panel roadmap-card"><div class="roadmap-heading"><h2>${title}</h2><div class="roadmap-actions">
-            ${action('edit-phase', icon('pencil'), `${id} aria-label="Chỉnh sửa ${title}" title="Chỉnh sửa"`, 'icon-button')}
-            ${action('confirm-delete', icon('trash'), `${id} data-value="phases" aria-label="Xóa ${title}" title="Xóa"`, 'icon-button roadmap-delete')}
-          </div><button type="button" class="icon-button roadmap-grip" data-phase-grip aria-label="Kéo để di chuyển ${title}" aria-keyshortcuts="ArrowUp ArrowDown" title="Kéo hoặc dùng phím lên xuống để đổi thứ tự"><span class="roadmap-dot" aria-hidden="true"></span></button></div></article></li>`;
+          <article class="panel roadmap-card">
+            <h2 class="roadmap-title"><button type="button" class="roadmap-title-button" data-workspace-action="view-phase" ${id} aria-keyshortcuts="ArrowUp ArrowDown">${title}</button></h2>
+            <div class="roadmap-actions">
+              ${action('edit-phase', icon('pencil'), `${id} aria-label="Chỉnh sửa ${title}" title="Chỉnh sửa"`, 'roadmap-action')}
+              ${action('confirm-delete', icon('trash'), `${id} data-value="phases" aria-label="Xóa ${title}" title="Xóa"`, 'roadmap-action roadmap-action-delete')}
+            </div>
+          </article></li>`;
       }).join('')}</ol>` : `<div class="panel workspace-empty-state">${icon('target')}<h2>Chưa có giai đoạn</h2></div>`}`;
   }
 
@@ -283,6 +286,11 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     }
     if (name === 'edit-event') return edit('events', id);
     if (name === 'edit-phase') return edit('phases', id);
+    if (name === 'view-phase') {
+      const phase = snapshot().phases.find(item => item.id === id);
+      if (phase) open(e(phase.title), `<p class="workspace-description roadmap-detail">${e(phase.note || 'Chưa có nội dung.')}</p>`);
+      return;
+    }
     if (name === 'edit-idea') return edit('ideas', id);
     if (name === 'voice-idea') return startIdeaVoice();
     if (name === 'voice-roadmap') return startRoadmapVoice();
@@ -361,7 +369,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       return reordered;
     });
     if (moved) [...document.querySelectorAll('[data-roadmap-phase]')].find(row => row.dataset.roadmapPhase === id)
-      ?.querySelector('[data-phase-grip]')?.focus({ preventScroll: true });
+      ?.querySelector('.roadmap-title-button')?.focus({ preventScroll: true });
   }
 
   async function saveVoiceCalendar(capture, event) {

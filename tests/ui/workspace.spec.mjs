@@ -120,7 +120,7 @@ test('The roadmap appends phases, renumbers after moving and keeps legacy fields
   await save(page);
   const phases = page.locator('.roadmap h2');
   await expect(phases).toHaveText(['Việc trước', 'Chuẩn bị ra mắt']);
-  await page.getByRole('button', { name: 'Kéo để di chuyển Chuẩn bị ra mắt', exact: true }).press('ArrowUp');
+  await page.getByRole('button', { name: 'Chuẩn bị ra mắt', exact: true }).press('ArrowUp');
   await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
   await expect(page.locator('.roadmap-number')).toHaveText(['01', '02']);
   await page.getByRole('button', { name: 'Chỉnh sửa Việc trước', exact: true }).tap();
