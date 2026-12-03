@@ -1,4 +1,5 @@
 import { getClient } from './api.js';
+import { createStoryGallery } from './story-gallery.js';
 
 const STORY_CACHE = 'super-day:daily-story:v1';
 
@@ -49,7 +50,7 @@ export function installOpeningStory(dialog, story, onExit) {
   panel.className = 'opening-story';
   panel.hidden = true;
   panel.innerHTML = `<button type="button" class="opening-story-back">‹ Quay lại ảnh</button>
-    <article><img class="opening-story-illustration" alt="" hidden><p class="opening-story-context"></p>
+    <article><p class="opening-story-context"></p>
     <h2 id="opening-story-title" tabindex="-1"></h2><div class="opening-story-body"></div>
     <footer></footer></article>`;
   dialog.append(panel);
@@ -59,7 +60,8 @@ export function installOpeningStory(dialog, story, onExit) {
   const context = panel.querySelector('.opening-story-context');
   context.textContent = [story.title, story.location_or_lifespan]
     .filter((value, index) => value && (index === 0 || !story.title.includes(value))).join(' · ');
-  const photo = panel.querySelector('img');
+  const { gallery, reset } = createStoryGallery(story);
+  context.before(gallery);
   const body = panel.querySelector('.opening-story-body');
   for (const paragraph of story.story_markdown.split(/\n\s*\n/)) {
     const element = document.createElement('p');
@@ -85,8 +87,6 @@ export function installOpeningStory(dialog, story, onExit) {
     footer.append(link);
   }
   story.sources.forEach((url, i) => addLink(story.sources.length === 1 ? 'Nguồn câu chuyện' : `Nguồn ${i + 1}`, url));
-  addLink(story.image_credit, story.image_source);
-  addLink('Giấy phép ảnh', story.image_license);
 
   function back() {
     if (panel.hidden) return false;
@@ -101,6 +101,7 @@ export function installOpeningStory(dialog, story, onExit) {
   function open() {
     panel.hidden = false;
     panel.scrollTop = 0;
+    reset();
     surface.inert = true;
     copy.inert = true;
     dialog.setAttribute('aria-labelledby', heading.id);
@@ -110,5 +111,5 @@ export function installOpeningStory(dialog, story, onExit) {
   if (onExit) backButton.textContent = '‹ Về Hôm nay';
   trigger.addEventListener('click', open);
   backButton.addEventListener('click', onExit || back);
-  return { open, back, trigger, showPhoto() { photo.src = story.photo; photo.hidden = false; } };
+  return { open, back, trigger };
 }

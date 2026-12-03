@@ -189,7 +189,6 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
             if (current !== opening || opening.started) return;
             image.hidden = false;
             dialog.classList.add('has-story-photo');
-            reader.showPhoto();
           }).catch(() => {});
         }
       } catch {
