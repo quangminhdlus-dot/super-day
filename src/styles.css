@@ -1319,6 +1319,8 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .agenda, .phase-card { padding: 16px 15px; }
 .workspace-heading time { font-family: var(--display); font-size: var(--text-section); line-height: 1.22; text-transform: capitalize; }
 .workspace-heading h2 { font: 400 var(--text-section) / 1.22 var(--display); }
+.agenda-relative { flex: none; white-space: nowrap; color: var(--accent-readable); font-size: var(--text-ui); font-weight: 700; }
+span.agenda-relative { padding: 8px 0; }
 .workspace-heading small, .workspace-item-link small, .reminder-inbox-row small {
   display: block;
   margin-top: 3px;

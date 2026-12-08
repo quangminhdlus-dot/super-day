@@ -1,4 +1,4 @@
-import { dateLabel, localDate, monthDates, DEFAULT_ZONE } from './domain.js';
+import { dateLabel, localDate, monthDates, relativeDayLabel, DEFAULT_ZONE } from './domain.js';
 import { vietnameseLunar } from './vn-lunar.js';
 import { createWorkspaceStore, ideaStatus } from './workspace-store.js';
 import { calendarTime, validCalendarDate } from './calendar-voice.js';
@@ -94,7 +94,8 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       <section class="panel agenda" aria-label="Lịch trình trong ngày">
         <div class="workspace-heading"><div><time datetime="${selectedDate}">${e(dateLabel(selectedDate, { weekday: 'long', year: 'numeric' }))}</time>
           <small>${day ? 'Âm lịch ' + lunarLabel(day) + '/' + day.year : 'Âm lịch hỗ trợ năm 2000–2100'} · ${e(zone() === DEFAULT_ZONE ? 'Giờ Việt Nam' : zone())}</small></div>
-          ${action('calendar-today', 'Hôm nay', '', 'text-button')}</div>
+          ${selectedDate === today ? '<span class="agenda-relative">Hôm nay</span>' :
+            action('calendar-today', e(relativeDayLabel(selectedDate, today)), 'aria-label="' + e(relativeDayLabel(selectedDate, today)) + ', về hôm nay" title="Về hôm nay"', 'text-button agenda-relative')}</div>
         ${events.length ? events.map(event => `<div class="workspace-row event-row">
           <span class="event-time">${event.time || 'Cả ngày'}</span>
           ${action('edit-event', `<strong>${e(event.title)}</strong><small>${KINDS[event.kind] || 'Sự kiện'}${event.location ? ' · ' + e(event.location) : ''}${event.note ? ' · ' + e(event.note) : ''}</small>`, 'data-id="' + e(event.id) + '"', 'workspace-item-link')}
