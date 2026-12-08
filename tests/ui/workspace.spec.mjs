@@ -241,3 +241,18 @@ test('New records are isolated from a signed-in account and reappear on sign-out
   await expect(page.locator('.idea-card')).toHaveText(/Ý tưởng bản trải nghiệm/);
   await expect(page.locator('.idea-card')).not.toContainText('Ý tưởng tài khoản');
 });
+
+test('Calendar agenda labels the selected day relative to today and returns to today', async ({ page }) => {
+  await page.goto('./?view=journey&panel=calendar');
+  const agenda = page.locator('.agenda');
+  const label = agenda.locator('.agenda-relative');
+  await expect(label).toHaveText('Hôm nay');
+  await expect(agenda.getByRole('button', { name: /về hôm nay/ })).toHaveCount(0);
+  for (const [day, text] of [[21, '1 tuần trước'], [20, '8 ngày trước'], [27, 'Hôm qua'], [29, 'Ngày mai'], [30, '2 ngày nữa']]) {
+    await page.getByRole('button', { name: new RegExp(`^${day} tháng 11`) }).tap();
+    await expect(label).toHaveText(text);
+  }
+  await page.getByRole('button', { name: '2 ngày nữa, về hôm nay' }).tap();
+  await expect(label).toHaveText('Hôm nay');
+  await expect(page.locator('.lunar-cell[aria-pressed="true"]')).toHaveAttribute('aria-current', 'date');
+});

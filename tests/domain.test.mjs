@@ -34,3 +34,18 @@ test('Notification links retain the GitHub Pages subdirectory and correct destin
   assert.match(notificationContent('noon', 1, 2), /1\/2/);
   assert.doesNotMatch(notificationContent('morning'), /0\/3/);
 });
+
+test('relative day label counts calendar days, not hours', async () => {
+  const { relativeDayLabel, daysBetween } = await import('../src/lib/domain.js');
+  const today = '2026-12-08';
+  assert.equal(relativeDayLabel('2026-12-08', today), 'Hôm nay');
+  assert.equal(relativeDayLabel('2026-12-07', today), 'Hôm qua');
+  assert.equal(relativeDayLabel('2026-12-09', today), 'Ngày mai');
+  assert.equal(relativeDayLabel('2026-12-01', today), '1 tuần trước');
+  assert.equal(relativeDayLabel('2026-11-30', today), '8 ngày trước');
+  assert.equal(relativeDayLabel('2026-12-22', today), '2 tuần nữa');
+  assert.equal(relativeDayLabel('2026-12-11', today), '3 ngày nữa');
+  assert.equal(relativeDayLabel('2026-10-27', today), '42 ngày trước');
+  assert.equal(daysBetween('2026-03-28', '2026-03-30'), 2);
+  assert.equal(daysBetween('2025-12-31', '2026-01-01'), 1);
+});
