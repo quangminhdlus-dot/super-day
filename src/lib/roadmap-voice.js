@@ -91,7 +91,8 @@ export function createRoadmapRecorder({ save, ...options }) {
       if (!active()) return;
       const { result } = progress;
       if (!progress.accepted) {
-        const phases = result.status === 'ready' && result.intent !== 'replace' ? result.phases :
+        // Save straight away whenever the AI produced titled phases; only an empty result needs the person.
+        const phases = result.phases.length && result.intent !== 'replace' ? result.phases :
           await review((panel, signal) => reviewRoadmap(panel, signal, original, result));
         if (!phases || !active()) return;
         await checkpoint({ accepted: phases });

@@ -148,7 +148,7 @@ test('Roadmap voice only appends, even when an older API returns a replacement r
     expect(request.postDataJSON()).toEqual({ original, purpose: 'roadmap' });
     call++;
     return route.fulfill({ json: call === 1 ? { purpose: 'roadmap', status: 'ready', intent: 'append', phases } :
-      call === 2 ? { purpose: 'roadmap', status: 'ready', intent: 'append', phases: [{ title: 'Mở rộng', note: 'Nội dung mở rộng' }] } :
+      call === 2 ? { purpose: 'roadmap', status: 'review', intent: 'append', phases: [{ title: 'Mở rộng', note: 'Nội dung mở rộng' }] } :
       { purpose: 'roadmap', status: 'review', intent: 'replace', phases: [] } });
   });
   await page.goto('./?view=phases');
