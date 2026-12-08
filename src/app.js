@@ -7,6 +7,7 @@ import { installViewportGuard } from './lib/viewport.js';
 import { createReflectionRecorder, mergeReflection } from './lib/reflection-voice.js';
 import { createIdeaRecorder } from './lib/idea-voice.js';
 import { createRoadmapRecorder } from './lib/roadmap-voice.js';
+import { createVoiceWarmup } from './lib/voice-warmup.js';
 import { createCalendarRecorder } from './lib/calendar-voice.js';
 import { installRoadmapDrag } from './lib/roadmap-drag.js';
 import { createDailyOpening } from './lib/daily-opening.js';
@@ -60,6 +61,7 @@ let reminderTimePointerOwner = null;
 const storageKey = () => `super-day:account:${state.user?.id}`;
 const today = () => localDate(new Date(), state.data.profile.timezone || DEFAULT_ZONE);
 const voiceBaseUrl = config.voiceApiUrl || 'https://super-content-ap86.onrender.com';
+const wakeVoice = createVoiceWarmup(voiceBaseUrl);
 const workspace = createWorkspace({
   owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
   accountData: () => state.data,
@@ -926,9 +928,9 @@ window.addEventListener('resize', () => requestAnimationFrame(resizeTaskFields))
 window.addEventListener('pagehide', () => { calendarReminders.background(); saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); });
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { calendarReminders.background(); saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); }
-  else { opening.reconcile(); opening.show(); void calendarReminders.open(); if (!state.loading && !state.booting) workspace.tick(); syncWorkspaceView(); refresh(); }
+  else { wakeVoice(); opening.reconcile(); opening.show(); void calendarReminders.open(); if (!state.loading && !state.booting) workspace.tick(); syncWorkspaceView(); refresh(); }
 });
-window.addEventListener('pageshow', event => { if (event.persisted) { opening.reconcile(); opening.show(); void calendarReminders.open(); } });
+window.addEventListener('pageshow', event => { if (event.persisted) { wakeVoice(); opening.reconcile(); opening.show(); void calendarReminders.open(); } });
 window.addEventListener('storage', opening.onStorage);
 window.addEventListener('storage', workspace.onStorage);
 setInterval(() => {
@@ -936,4 +938,5 @@ setInterval(() => {
   if (document.visibilityState === 'visible') { syncWorkspaceView(); refresh(); }
 }, 60000);
 let lastDate = today();
+wakeVoice();
 boot();
