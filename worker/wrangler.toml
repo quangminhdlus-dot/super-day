@@ -1,0 +1,17 @@
+# Máy chủ giọng nói riêng của Super Day. Đăng tự động bằng .github/workflows/voice-worker.yml.
+name = "super-day-voice"
+main = "src/index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+preview_urls = false
+
+[observability]
+enabled = true
+
+[vars]
+# Chỉ giá trị công khai. Khóa OpenAI đặt bằng "wrangler secret put OPENAI_API_KEY".
+ALLOWED_ORIGINS = "https://quangminhdlus-dot.github.io"
+SUPABASE_URL = "https://gpevojdpnpfqamcwbtse.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_ZR7Lxvdp3K-K_-z9wZZk2A_-cMdnuoy"
+OPENAI_TRANSCRIBE_MODEL = "gpt-transcribe"
+OPENAI_VOICE_EDIT_MODEL = "gpt-6.1-terra"
