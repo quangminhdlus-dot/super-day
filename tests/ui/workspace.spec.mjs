@@ -1,4 +1,4 @@
-import { expect, test } from './existing-app.mjs';
+import { expect, test, swipeOpen } from './existing-app.mjs';
 
 const FIXED_DATE = '2026-11-28';
 const time = new Date(FIXED_DATE + 'T01:58:00Z');
@@ -123,6 +123,8 @@ test('The roadmap appends phases, renumbers after moving and keeps legacy fields
   await page.getByRole('button', { name: 'Chuẩn bị ra mắt', exact: true }).press('ArrowUp');
   await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
   await expect(page.locator('.roadmap-number')).toHaveText(['01', '02']);
+  const phaseCard = title => page.locator('.roadmap-card').filter({ has: page.getByRole('button', { name: title, exact: true }) });
+  await swipeOpen(page, phaseCard('Việc trước'));
   await page.getByRole('button', { name: 'Chỉnh sửa Việc trước', exact: true }).tap();
   await modal(page).getByLabel('Nội dung').fill('Nội dung sau khi sửa');
   await save(page);
@@ -130,13 +132,86 @@ test('The roadmap appends phases, renumbers after moving and keeps legacy fields
   await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
   const previous = await page.evaluate(() => JSON.parse(localStorage.getItem('super-day:workspace:v1:demo')).phases.find(item => item.id === 'old-phase'));
   expect(previous).toMatchObject({ note: 'Nội dung sau khi sửa', start: '2026-11-03', goals: [{ text: 'Giữ mục tiêu cũ', done: true }], position: 2 });
+  const undo = () => page.locator('#toast').getByRole('button', { name: 'Hoàn tác' }).tap();
+  const tabs = page.getByRole('group', { name: 'Trạng thái giai đoạn' });
+  await swipeOpen(page, phaseCard('Chuẩn bị ra mắt'));
   await page.getByRole('button', { name: 'Xóa Chuẩn bị ra mắt', exact: true }).tap();
-  await modal(page).getByRole('button', { name: 'Hủy' }).tap();
-  await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
-  await page.getByRole('button', { name: 'Xóa Chuẩn bị ra mắt', exact: true }).tap();
-  await modal(page).getByRole('button',{name:'Xóa',exact:true}).tap();
+  await expect(modal(page)).not.toBeVisible();
   await expect(phases).toHaveText(['Việc trước']);
   await expect(page.locator('.roadmap-number')).toHaveText(['01']);
+  await expect(page.locator('#toast')).toContainText('Đã chuyển giai đoạn vào mục Xóa.');
+  await undo();
+  await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
+
+  await swipeOpen(page, phaseCard('Chuẩn bị ra mắt'));
+  await page.getByRole('button', { name: 'Hoàn thành Chuẩn bị ra mắt', exact: true }).tap();
+  await expect(phases).toHaveText(['Việc trước']);
+  await page.reload();
+  await expect(phases).toHaveText(['Việc trước']);
+  await tabs.getByRole('button', { name: 'Hoàn thành', exact: true }).tap();
+  const archived = page.locator('.phase-archive h2');
+  await expect(archived).toHaveText(['Chuẩn bị ra mắt']);
+  await page.getByRole('button', { name: 'Chuẩn bị ra mắt', exact: true }).tap();
+  await expect(modal(page)).toContainText('Viết đề cương và đọc lại.');
+  await modal(page).getByRole('button', { name: 'Đóng' }).tap();
+  await swipeOpen(page, phaseCard('Chuẩn bị ra mắt'));
+  await page.getByRole('button', { name: 'Đưa lại Chuẩn bị ra mắt', exact: true }).tap();
+  await expect(page.getByRole('heading', { name: 'Chưa có giai đoạn hoàn thành' })).toBeVisible();
+  await tabs.getByRole('button', { name: 'Đang làm', exact: true }).tap();
+  // A phase brought back goes to the end of the roadmap.
+  await expect(phases).toHaveText(['Việc trước', 'Chuẩn bị ra mắt']);
+  await expect(page.locator('.roadmap-number')).toHaveText(['01', '02']);
+
+  await swipeOpen(page, phaseCard('Việc trước'));
+  await page.getByRole('button', { name: 'Xóa Việc trước', exact: true }).tap();
+  await tabs.getByRole('button', { name: 'Xóa', exact: true }).tap();
+  await expect(archived).toHaveText(['Việc trước']);
+  await swipeOpen(page, phaseCard('Việc trước'));
+  await page.getByRole('button', { name: 'Khôi phục Việc trước', exact: true }).tap();
+  await tabs.getByRole('button', { name: 'Đang làm', exact: true }).tap();
+  await expect(phases).toHaveText(['Chuẩn bị ra mắt', 'Việc trước']);
+  const restored = await page.evaluate(() => JSON.parse(localStorage.getItem('super-day:workspace:v1:demo')).phases.find(item => item.id === 'old-phase'));
+  expect(restored).toMatchObject({ status: 'active', note: 'Nội dung sau khi sửa', goals: [{ text: 'Giữ mục tiêu cũ', done: true }] });
+});
+
+test('An idea becomes a phase in two taps, moves to Completed and can be undone', async ({ page }) => {
+  await page.addInitScript(() => {
+    if (localStorage.getItem('super-day:workspace:v1:demo')) return;
+    localStorage.setItem('super-day:workspace:v1:demo', JSON.stringify({
+      phases: [{ id: 'p1', title: 'Giai đoạn có sẵn', note: 'Nội dung', position: 1 }],
+      ideas: [{ id: 'i1', title: 'Chuỗi video 30 ngày', note: 'Mỗi ngày một video ngắn.' }, { id: 'i2', title: 'Nhóm đọc sách', note: 'Tối thứ Năm.' }],
+    }));
+  });
+  await page.goto('./?view=ideas');
+  const card = page.locator('.idea-card');
+  const idea = title => card.filter({ hasText: title });
+  await expect(card.locator('summary')).toHaveCount(0);
+  await swipeOpen(page, idea('Chuỗi video 30 ngày'));
+  await page.getByRole('button', { name: 'Chuyển thành giai đoạn: Chuỗi video 30 ngày' }).tap();
+  await expect(modal(page).getByRole('heading', { name: 'Chuyển thành giai đoạn' })).toBeVisible();
+  await expect(modal(page).getByLabel('Tiêu đề', { exact: true })).toHaveValue('Chuỗi video 30 ngày');
+  await expect(modal(page).getByLabel('Nội dung')).toHaveValue('Mỗi ngày một video ngắn.');
+  await modal(page).getByLabel('Tiêu đề', { exact: true }).fill('Quay chuỗi video 30 ngày');
+  await modal(page).getByRole('button', { name: 'Thêm vào Giai đoạn' }).tap();
+  await expect(card).toHaveCount(1);
+  await expect(page.locator('#toast')).toContainText('Đã thêm vào Giai đoạn.');
+  await page.locator('#toast').getByRole('button', { name: 'Hoàn tác' }).tap();
+  await expect(card).toHaveCount(2);
+  let stored = await page.evaluate(() => JSON.parse(localStorage.getItem('super-day:workspace:v1:demo')));
+  expect(stored.phases.filter(item => !item.removed).map(item => item.title)).toEqual(['Giai đoạn có sẵn']);
+  expect(stored.ideas.find(item => item.id === 'i1')).toMatchObject({ status: 'active', phaseId: null });
+
+  // From inside the idea editor, the button carries over edits that were not saved yet.
+  await idea('Nhóm đọc sách').locator('.idea-link').tap();
+  await modal(page).getByLabel('Nội dung').fill('Đọc cùng nhau mỗi tối thứ Năm.');
+  await modal(page).getByRole('button', { name: 'Chuyển thành giai đoạn' }).tap();
+  await expect(modal(page).getByLabel('Nội dung')).toHaveValue('Đọc cùng nhau mỗi tối thứ Năm.');
+  await modal(page).getByRole('button', { name: 'Thêm vào Giai đoạn' }).tap();
+  await page.locator('#toast').getByRole('button', { name: 'Xem' }).tap();
+  await expect(page.locator('.roadmap h2')).toHaveText(['Giai đoạn có sẵn', 'Nhóm đọc sách']);
+  await nav(page, 'ideas').tap();
+  await page.getByRole('group', { name: 'Trạng thái ý tưởng' }).getByRole('button', { name: 'Hoàn thành', exact: true }).tap();
+  await expect(idea('Nhóm đọc sách')).toContainText('Đã thành giai đoạn');
 });
 
 test('Ideas can be searched, completed, moved to trash and restored with their content', async ({ page }) => {
@@ -168,15 +243,15 @@ test('Ideas can be searched, completed, moved to trash and restored with their c
   await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('không trùng');
   await expect(page.getByRole('heading', { name: 'Không tìm thấy ý tưởng' })).toBeVisible();
   await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('bản nháp');
-  const menu = card.locator('summary');
   const tabs = page.getByRole('group', { name: 'Trạng thái ý tưởng' });
-  await menu.tap();
-  await card.getByRole('button', { name: 'Đánh dấu hoàn thành' }).tap();
+  await expect(card.locator('summary')).toHaveCount(0);
+  await swipeOpen(page, card);
+  await page.getByRole('button', { name: 'Hoàn thành Thử điều mới' }).tap();
   await expect(card).toHaveCount(0);
   await tabs.getByRole('button', { name: 'Hoàn thành', exact: true }).tap();
   await expect(card).toContainText('Thử điều mới');
-  await menu.tap();
-  await card.getByRole('button', { name: 'Chuyển vào mục Xóa' }).tap();
+  await swipeOpen(page, card);
+  await page.getByRole('button', { name: 'Xóa Thử điều mới' }).tap();
   await expect(card).toHaveCount(0);
   await page.reload();
   await tabs.getByRole('button', { name: 'Xóa', exact: true }).tap();

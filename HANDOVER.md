@@ -1,6 +1,25 @@
 # Bàn giao Super Day
 
-Cập nhật lần cuối: 11/12/2026.
+Cập nhật lần cuối: 11/12/2026 (tối).
+
+## Đợt 11/12/2026 (tối): vuốt ngang trong Giai đoạn và Ý tưởng
+
+### Đã làm
+- Bỏ bút chì và thùng rác trong thẻ Giai đoạn, bỏ menu ba chấm trong thẻ Ý tưởng. Trên điện thoại: vuốt thẻ từ phải sang trái hiện nút (Giai đoạn: Sửa, Xong, Xóa; Ý tưởng: Giai đoạn, Xong, Xóa). Trên máy tính: rê chuột hoặc Tab tới thẻ thì nút hiện ở mép phải. Mã: `src/lib/swipe-actions.js` (dùng chung), `swipeRow` trong `src/lib/workspace.js`.
+- Giai đoạn có ba khu Đang làm, Hoàn thành, Xóa (giống Ý tưởng). Trạng thái lưu trong trường `status` của từng giai đoạn trong `workspace_lists.items` (JSONB), không đổi bảng Supabase. Giai đoạn cũ không có `status` được hiểu là Đang làm. Đưa lại từ Hoàn thành hoặc Khôi phục từ Xóa thì về cuối lộ trình. Số 01, 02 chỉ đếm giai đoạn đang làm.
+- Xóa giai đoạn không còn hỏi "Xóa mục này?" mà chuyển vào mục Xóa, có nút Hoàn tác 6 giây (thông báo có nút: `toast(message, actions)` trong `src/app.js`).
+- Ý tưởng chuyển thành giai đoạn: nút "Giai đoạn" khi vuốt, hoặc "Chuyển thành giai đoạn" trong hộp sửa ý tưởng. Mở hộp "Chuyển thành giai đoạn" điền sẵn để sửa, lưu xong ý tưởng sang Hoàn thành với nhãn "Đã thành giai đoạn" (trường `phaseId`). Hoàn tác bỏ giai đoạn vừa thêm và trả ý tưởng về chỗ cũ.
+- Vuốt không giẫm lên kéo đổi thứ tự: giữ yên 0,35 giây mới nhấc thẻ, vuốt ngang trước đó là mở nút; vuốt dọc vẫn cuộn trang.
+- Kiểm thử: `npm test` 56/56, `npx playwright test` 64/64 (thêm kiểm thử vuốt, Hoàn tác, khu Hoàn thành, chuyển ý tưởng, rê chuột trên máy tính). Ảnh bằng chứng 390x844 và 1440x900 ở thư mục dự án `super-day/vuot-ngang/`.
+
+### Còn lại
+- Anh vuốt thử trên iPhone thật (máy kiểm thử chỉ giả lập cảm ứng bằng Chrome).
+- Lỗi nhắc giờ khi tắt màn hình vẫn chưa sửa (việc B0 cũ).
+
+### Lỗi đã gặp
+- Bấm nhanh liên tiếp sau khi vuốt từng bị nuốt mất một lần bấm; đã sửa bằng cách chỉ bỏ qua cú bấm "ma" ngay sau cử chỉ, xóa cờ đó khi có lần chạm mới.
+- Kiểm thử `reminder-time.spec.mjs` (phần giờ nhắc, không đụng tới) chập chờn một lần khi chạy song song, chạy lại đạt.
+
 
 ## Đợt 11/12/2026: giọng nói của Super Day độc lập với Super-Content
 
