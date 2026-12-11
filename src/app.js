@@ -60,7 +60,7 @@ let reminderTimeEdit = null, renderAfterTimeEdit = false;
 let reminderTimePointerOwner = null;
 const storageKey = () => `super-day:account:${state.user?.id}`;
 const today = () => localDate(new Date(), state.data.profile.timezone || DEFAULT_ZONE);
-const voiceBaseUrl = config.voiceApiUrl || 'https://super-content-ap86.onrender.com';
+const voiceBaseUrl = config.voiceApiUrl || 'https://super-day-voice.quangminh-dlus.workers.dev';
 const wakeVoice = createVoiceWarmup(voiceBaseUrl);
 const workspace = createWorkspace({
   owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
