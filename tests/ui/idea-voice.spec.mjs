@@ -83,6 +83,7 @@ test('Idea mic opens the dedicated recorder, pauses without uploading, retries a
   });
   await page.goto('./?view=ideas');
   await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  await page.getByRole('button', { name: 'Tìm ý tưởng' }).click();
   await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('Một từ khóa không trùng');
   await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).blur();
   await voiceButton(page).click();
