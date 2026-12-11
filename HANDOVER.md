@@ -2,6 +2,11 @@
 
 Cập nhật lần cuối: 11/12/2026 (tối).
 
+## Đợt 11/12/2026 (khuya): nút vuốt chỉ biểu tượng, ô tìm ý tưởng thu vào kính lúp
+- Nút vuốt chỉ còn biểu tượng (tên đầy đủ vẫn có trong aria-label và title cho đọc màn hình, rê chuột).
+- Ô tìm ý tưởng ẩn sau nút kính lúp cạnh dấu cộng, để Ý tưởng và Giai đoạn cùng khung (tiêu đề, ba khu, danh sách). Bấm kính lúp mở ô và bật bàn phím; dấu X đóng và xóa chữ. Giai đoạn chưa có ô tìm (anh chọn).
+- Kiểm thử: `npm test` 56/56, `npx playwright test` 64/64. Ảnh ở thư mục dự án `super-day/vuot-ngang-v2/`.
+
 ## Đợt 11/12/2026 (tối): vuốt ngang trong Giai đoạn và Ý tưởng
 
 ### Đã làm
