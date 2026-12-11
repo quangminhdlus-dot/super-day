@@ -14,3 +14,15 @@ export const test = base.extend({
     await use(page);
   },
 });
+
+// Swipe a card from right to left with a real touch sequence (Chromium) to reveal its buttons.
+export async function swipeOpen(page, card, distance = 220) {
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, point) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: point ? [point] : [] });
+  const box = await card.boundingBox();
+  const y = Math.round(box.y + box.height / 2), x = Math.round(box.x + box.width - 24);
+  await touch('touchStart', { x, y });
+  for (let step = 1; step <= 8; step++) await touch('touchMove', { x: x - Math.round(step * distance / 8), y });
+  await touch('touchEnd');
+  await cdp.detach();
+}

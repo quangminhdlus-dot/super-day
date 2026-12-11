@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { test, expect } from './existing-app.mjs';
+import { test, expect, swipeOpen } from './existing-app.mjs';
 
 test.use({ viewport: { width: 440, height: 956 }, isMobile: true, hasTouch: true });
 
@@ -25,9 +25,10 @@ const center = async locator => {
 
 const cardFor = (page, title) => phase(page, title).locator('.roadmap-card');
 async function blankPoint(page, title) {
+  // Blank card space sits between the title and the right edge (where mouse users see the actions).
   const card = await cardFor(page, title).boundingBox();
-  const actions = await phase(page, title).locator('.roadmap-actions').boundingBox();
-  return { x: Math.round(card.x + card.width - 18), y: Math.round(actions.y + actions.height / 2) };
+  const label = await titleButton(page, title).boundingBox();
+  return { x: Math.round(Math.min(label.x + label.width + 16, card.x + card.width - 18)), y: Math.round(card.y + card.height / 2) };
 }
 
 async function visualOrder(page) {
@@ -60,29 +61,37 @@ test('iPhone titles open the complete note, while swiping blank card space scrol
   const row = phase(page, longTitle);
   const heading = row.getByRole('heading');
   const card = row.locator('.roadmap-card');
-  const actions = row.locator('.roadmap-actions');
   const headingBox = await heading.boundingBox();
   const cardBox = await card.boundingBox();
-  const actionsBox = await actions.boundingBox();
   expect(headingBox.width).toBeGreaterThan(cardBox.width - 25);
-  expect(actionsBox.y).toBeGreaterThanOrEqual(headingBox.y + headingBox.height);
-  expect(actionsBox.x).toBe(headingBox.x);
   await expect(card.locator('.workspace-description')).toHaveCount(0);
-  await expect(row.getByRole('button')).toHaveCount(3);
+  // The title is the only control inside the card; the actions sit behind it until a swipe.
+  await expect(card.getByRole('button')).toHaveCount(1);
+  await expect(row.locator('.swipe-actions')).toHaveCSS('opacity', '0');
 
   await titleButton(page, longTitle).tap();
   const details = page.getByRole('dialog', { name: longTitle, exact: true });
   await expect(details).toContainText('Nội dung');
   await expect(page.locator('.roadmap-lift')).toHaveCount(0);
   await details.getByRole('button', { name: 'Đóng' }).tap();
+
+  test.skip(browserName !== 'chromium', 'Native touch dispatch uses Chromium CDP');
+  await swipeOpen(page, card);
+  await expect(row.locator('[data-swipe-open]')).toHaveCount(1);
+  await expect(row.locator('.swipe-actions')).toHaveCSS('opacity', '1');
+  await expect(page.locator('.roadmap-lift')).toHaveCount(0);
   await row.getByRole('button', { name: 'Chỉnh sửa ' + longTitle, exact: true }).tap();
   await expect(page.getByRole('dialog').getByLabel('Nội dung')).toHaveValue('Nội dung');
   await page.getByRole('button', { name: 'Đóng', exact: true }).tap();
-  await row.getByRole('button', { name: 'Xóa ' + longTitle, exact: true }).tap();
-  await expect(page.getByRole('dialog', { name: 'Xóa mục này?' })).toBeVisible();
-  await page.getByRole('button', { name: 'Hủy', exact: true }).tap();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(row.locator('[data-swipe-open]')).toHaveCount(0);
 
-  test.skip(browserName !== 'chromium', 'Native touch dispatch uses Chromium CDP');
+  // A swipe that goes back to the right closes the card again.
+  await swipeOpen(page, card);
+  await expect(row.locator('[data-swipe-open]')).toHaveCount(1);
+  await swipeOpen(page, card, -220);
+  await expect(row.locator('[data-swipe-open]')).toHaveCount(0);
+
   const pointer = await touchPointer(page, browserName);
   const start = await blankPoint(page, 'Giai đoạn 4');
   await pointer.start(start, false);
@@ -97,9 +106,9 @@ test('iPhone titles open the complete note, while swiping blank card space scrol
 test('Lift the phase on iPhone, preview the final slot and keep the sequence on reload', async ({ page, browserName }) => {
   await openDemo(page);
   const first = page.locator('.roadmap-step').first();
-  await expect(first.getByRole('button', { name: 'Chỉnh sửa Nghiên cứu' })).toHaveText('');
-  await expect(first.getByRole('button', { name: 'Xóa Nghiên cứu' })).toHaveText('');
-  await expect(first.getByRole('button')).toHaveCount(3);
+  await expect(first.getByRole('button', { name: 'Chỉnh sửa Nghiên cứu' })).toHaveText('Sửa');
+  await expect(first.getByRole('button', { name: 'Xóa Nghiên cứu' })).toHaveText('Xóa');
+  await expect(first.getByRole('button')).toHaveCount(4);
   const start = await blankPoint(page, titles[0]);
   const { y } = await center(phase(page, titles.at(-1)));
   const lifted = page.locator('.roadmap-lift > .roadmap-card');
@@ -134,7 +143,7 @@ test('Lift the phase on iPhone, preview the final slot and keep the sequence on 
 });
 
 test('Keep the lifted phase under the finger while the mobile list scrolls', async ({ page, browserName }) => {
-  const names = Array.from({ length: 14 }, (_, index) => 'Giai đoạn ' + (index + 1));
+  const names = Array.from({ length: 20 }, (_, index) => 'Giai đoạn ' + (index + 1));
   await openDemo(page, names);
   const main = page.locator('main');
   const lift = page.locator('.roadmap-lift');
@@ -154,6 +163,27 @@ test('Keep the lifted phase under the finger while the mobile list scrolls', asy
 
 test.describe('Desktop roadmap', () => {
   test.use({ viewport: { width: 1280, height: 960 }, isMobile: false, hasTouch: false });
+
+  test('Mouse users see Edit, Complete and Delete on hover instead of swiping', async ({ page }) => {
+    await openDemo(page);
+    const row = phase(page, 'Thiết kế');
+    const actions = row.locator('.swipe-actions');
+    await expect(actions).toHaveCSS('opacity', '0');
+    await row.locator('.roadmap-card').hover();
+    await expect(actions).toHaveCSS('opacity', '1');
+    const title = await titleButton(page, 'Thiết kế').boundingBox();
+    const box = await actions.boundingBox();
+    expect(box.x).toBeGreaterThan(title.x + title.width);
+    await row.getByRole('button', { name: 'Hoàn thành Thiết kế' }).click();
+    await expect(page.locator('.roadmap h2')).toHaveText(['Nghiên cứu', 'Ra mắt', 'Đánh giá']);
+    await page.locator('#toast').getByRole('button', { name: 'Hoàn tác' }).click();
+    await expect(page.locator('.roadmap h2')).toHaveText(titles);
+    // Keyboard users reach the same buttons with Tab.
+    await titleButton(page, 'Ra mắt').focus();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Chỉnh sửa Ra mắt' })).toBeFocused();
+    await expect(phase(page, 'Ra mắt').locator('.swipe-actions')).toHaveCSS('opacity', '1');
+  });
 
   async function moveMouse(page, source, target, side) {
     await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
@@ -292,7 +322,7 @@ test('A second device loads legacy imports and sees reordered phases and idea st
   await expect.poll(() => remote.get('phases')?.items.map(item => item.title)).toEqual(expected);
   expect(reorderWrites).toBe(1);
 
-  const device = await browser.newContext({ baseURL: testInfo.project.use.baseURL, serviceWorkers: 'block', locale: 'vi-VN' });
+  const device = await browser.newContext({ baseURL: testInfo.project.use.baseURL, serviceWorkers: 'block', locale: 'vi-VN', viewport: { width: 440, height: 956 }, isMobile: true, hasTouch: true });
   try {
     const other = await device.newPage();
     await syncDevice(other);
@@ -301,8 +331,8 @@ test('A second device loads legacy imports and sees reordered phases and idea st
     await other.getByRole('navigation').getByRole('button', { name: 'Ý tưởng' }).tap();
     const card = other.locator('.idea-card');
     await expect(card).toContainText('Một ý tưởng');
-    await card.locator('summary').tap();
-    await card.getByRole('button', { name: 'Đánh dấu hoàn thành' }).tap();
+    await swipeOpen(other, card);
+    await other.getByRole('button', { name: 'Hoàn thành Một ý tưởng' }).tap();
     await expect.poll(() => remote.get('ideas').items[0]).toMatchObject({ status: 'completed', note: 'Nội dung giữ nguyên' });
     await page.goto('./?view=ideas');
     await page.getByRole('group', { name: 'Trạng thái ý tưởng' }).getByRole('button', { name: 'Hoàn thành', exact: true }).tap();

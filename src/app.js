@@ -10,6 +10,7 @@ import { createRoadmapRecorder } from './lib/roadmap-voice.js';
 import { createVoiceWarmup } from './lib/voice-warmup.js';
 import { createCalendarRecorder } from './lib/calendar-voice.js';
 import { installRoadmapDrag } from './lib/roadmap-drag.js';
+import { installSwipeActions } from './lib/swipe-actions.js';
 import { createDailyOpening } from './lib/daily-opening.js';
 import { createWorkspace } from './lib/workspace.js';
 import { createCalendarReminders } from './lib/calendar-reminders.js';
@@ -28,7 +29,7 @@ const paths = {
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18m-13 5h2m4 0h2"/>',
   settings: '<path d="m9 3-1 3-3 1 1 4-2 2 2 3 3-1 2 3h3l1-3 3-1-1-4 2-2-2-3-3 1-2-3z"/><circle cx="11.5" cy="10.5" r="3"/>',
-  check: '<path d="m5 12 4 4L19 6"/>', arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
+  check: '<path d="m5 12 4 4L19 6"/>', undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
   leaf: '<path d="M20 3C9 2 3 7 4 14c1 7 13 7 16-11Z"/><path d="M4 21 16 9"/>',
   book: '<path d="M12 5C8 2 4 3 2 4v16c4-2 7-1 10 1m0-16c4-3 8-2 10-1v16c-4-2-7-1-10 1V5Z"/>',
   bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/>',
@@ -65,7 +66,7 @@ const wakeVoice = createVoiceWarmup(voiceBaseUrl);
 const workspace = createWorkspace({
   owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
   accountData: () => state.data,
-  render, icon, e, showDialog: openDialog, dialog, toast,
+  render, icon, e, showDialog: openDialog, dialog, toast, goTo: view => navigate(view),
   cloud: { load: loadWorkspaceList, write: writeWorkspaceList },
   cloudChanged: kind => {
     if (kind === 'events') calendarReminders.paint();
@@ -80,6 +81,7 @@ const workspace = createWorkspace({
   retryCalendarPush: () => edge('calendar', { retry: true }),
 });
 installRoadmapDrag(document, workspace.movePhase);
+installSwipeActions(document);
 const opening = createDailyOpening({
   background: app,
   getContext(manual = false) {
@@ -168,7 +170,27 @@ function celebrate(kind, x, y) {
   }, duration + 130);
 }
 
-function toast(message) { const t = document.querySelector('#toast'); t.textContent = message; t.classList.add('visible'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('visible'), 5000); }
+function toast(message, actions = []) {
+  const t = document.querySelector('#toast');
+  t.textContent = message;
+  t.classList.toggle('has-actions', actions.length > 0);
+  if (actions.length) {
+    const row = document.createElement('span');
+    row.className = 'toast-actions';
+    for (const { label, run } of actions) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'toast-action';
+      button.textContent = label;
+      button.addEventListener('click', () => { t.classList.remove('visible'); clearTimeout(toastTimer); run(); }, { once: true });
+      row.append(button);
+    }
+    t.append(row);
+  }
+  t.classList.add('visible');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('visible'), actions.length ? 6000 : 5000);
+}
 function saveLocal() { if (state.demo) persist('super-day:demo:v1', state.data); else persist(storageKey(), { data: state.data, outbox: state.outbox, voiceInsertions }); }
 function updateLocation() {
   const url = new URL(location.href);
