@@ -19,6 +19,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   let search = '';
   let ideaTab = 'active';
   let phaseTab = 'active';
+  let searchOpen = false;
   let dialogOwner;
   const ideaDrafts = new Map();
   const store = createWorkspaceStore({ owner, cloud, changed: cloudChanged });
@@ -36,6 +37,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     search = '';
     ideaTab = 'active';
     phaseTab = 'active';
+    searchOpen = false;
     ideaDrafts.clear();
     if (dialog.open && dialogOwner) dialog.close();
     dialogOwner = undefined;
@@ -136,7 +138,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
 
   function swipeButton(name, kind, label, text, extras) {
     const glyph = { edit: 'pencil', complete: 'check', delete: 'trash', restore: 'undo', phase: 'layers' }[kind];
-    return `<button type="button" class="swipe-action swipe-${kind}" data-workspace-action="${name}" ${extras} aria-label="${label}" title="${label}">${icon(glyph)}<span aria-hidden="true">${text}</span></button>`;
+    return `<button type="button" class="swipe-action swipe-${kind}" data-workspace-action="${name}" ${extras} aria-label="${label}" title="${label}">${icon(glyph)}</button>`;
   }
 
   function phaseButtons(phase) {
@@ -199,9 +201,14 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       action('idea-status', `Chuyển vào mục ${ideaTabs.deleted}`, `${id} data-value="deleted"`, 'text-button roadmap-delete'));
   }
 
+  // Same skeleton as Giai đoạn (heading, tabs, list): search hides behind a magnifier until needed.
   function renderIdeas() {
-    return `<div class="page-heading simple workspace-heading"><h1>Ý tưởng</h1>${action('edit-idea', icon('plus'), 'aria-label="Thêm ý tưởng" title="Thêm ý tưởng"', 'primary-button workspace-add')}</div>
-      <label class="workspace-search">${icon('search')}<span class="sr-only">Tìm ý tưởng</span><input type="search" id="idea-search" data-workspace-search placeholder="Tìm ý tưởng..." value="${e(search)}"></label>
+    const open = searchOpen || !!search;
+    return `<div class="page-heading simple workspace-heading"><h1>Ý tưởng</h1><div class="workspace-heading-actions">
+      ${action('toggle-search', icon('search'), `aria-label="Tìm ý tưởng" title="Tìm ý tưởng" aria-expanded="${open}" aria-controls="idea-search"`, `secondary-button workspace-add workspace-search-toggle${open ? ' active' : ''}`)}
+      ${action('edit-idea', icon('plus'), 'aria-label="Thêm ý tưởng" title="Thêm ý tưởng"', 'primary-button workspace-add')}</div></div>
+      ${open ? `<label class="workspace-search">${icon('search')}<span class="sr-only">Tìm ý tưởng</span><input type="search" id="idea-search" data-workspace-search placeholder="Tìm ý tưởng..." value="${e(search)}">
+        ${action('close-search', icon('close'), 'aria-label="Đóng tìm kiếm" title="Đóng tìm kiếm"', 'icon-button workspace-search-close')}</label>` : ''}
       <div class="segmented idea-tabs" role="group" aria-label="Trạng thái ý tưởng">${Object.entries(ideaTabs).map(([value, label]) =>
         action('idea-tab', label, `data-value="${value}" aria-pressed="${value === ideaTab}"`, value === ideaTab ? 'active' : '')).join('')}</div>
       ${syncNotice('ideas')}<div class="workspace-list" id="idea-results">${renderIdeaList()}</div>`;
@@ -395,6 +402,15 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       return;
     }
     if (name === 'phase-tab' && Object.hasOwn(phaseTabs, value)) { phaseTab = value; return render(); }
+    if (name === 'toggle-search' || name === 'close-search') {
+      const opening = name === 'toggle-search' && !(searchOpen || search);
+      searchOpen = opening;
+      if (!opening) search = '';
+      render();
+      if (opening) document.getElementById('idea-search')?.focus();
+      else document.querySelector('.workspace-search-toggle')?.focus();
+      return;
+    }
     if (name === 'phase-status' && Object.hasOwn(phaseTabs, value)) {
       if (dialog.contains(button) && !isCurrent()) return;
       if (setStatus('phases', id, value) && dialog.open && dialog.contains(button)) dialog.close();

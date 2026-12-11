@@ -106,8 +106,8 @@ test('iPhone titles open the complete note, while swiping blank card space scrol
 test('Lift the phase on iPhone, preview the final slot and keep the sequence on reload', async ({ page, browserName }) => {
   await openDemo(page);
   const first = page.locator('.roadmap-step').first();
-  await expect(first.getByRole('button', { name: 'Chỉnh sửa Nghiên cứu' })).toHaveText('Sửa');
-  await expect(first.getByRole('button', { name: 'Xóa Nghiên cứu' })).toHaveText('Xóa');
+  await expect(first.getByRole('button', { name: 'Chỉnh sửa Nghiên cứu' })).toHaveText('');
+  await expect(first.getByRole('button', { name: 'Xóa Nghiên cứu' })).toHaveText('');
   await expect(first.getByRole('button')).toHaveCount(4);
   const start = await blankPoint(page, titles[0]);
   const { y } = await center(phase(page, titles.at(-1)));

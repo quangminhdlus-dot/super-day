@@ -228,6 +228,11 @@ test('Ideas can be searched, completed, moved to trash and restored with their c
   await modal(page).getByRole('button', { name: 'Lưu ý tưởng' }).tap();
   const card = page.locator('.idea-card');
   await expect(card).toContainText('Thử điều mới');
+  // Like Giai đoạn, the page opens with heading, tabs and list; search waits behind the magnifier.
+  const searchbox = page.getByRole('searchbox', { name: 'Tìm ý tưởng' });
+  await expect(searchbox).toHaveCount(0);
+  await page.getByRole('button', { name: 'Tìm ý tưởng' }).tap();
+  await expect(searchbox).toBeFocused();
   const geometry = await page.locator('main').evaluate(main => {
     const { left, right } = main.getBoundingClientRect();
     const gutters = ['.workspace-heading', '.workspace-search', '.idea-tabs', '.idea-card'].map(selector => {
@@ -238,11 +243,19 @@ test('Ideas can be searched, completed, moved to trash and restored with their c
   });
   expect(geometry.gutters.every(([left, right]) => left === right && left === geometry.gutters[0][0])).toBe(true);
   expect(geometry.overflow).toBe(false);
+  await page.getByRole('button', { name: 'Đóng tìm kiếm' }).tap();
+  await expect(searchbox).toHaveCount(0);
   await page.reload();
   await expect(card).toHaveCount(1);
-  await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('không trùng');
+  await page.getByRole('button', { name: 'Tìm ý tưởng' }).tap();
+  await searchbox.fill('không trùng');
   await expect(page.getByRole('heading', { name: 'Không tìm thấy ý tưởng' })).toBeVisible();
-  await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('bản nháp');
+  await page.getByRole('button', { name: 'Đóng tìm kiếm' }).tap();
+  await expect(searchbox).toHaveCount(0);
+  await expect(card).toHaveCount(1);
+  await page.getByRole('button', { name: 'Tìm ý tưởng' }).tap();
+  await expect(searchbox).toHaveValue('');
+  await searchbox.fill('bản nháp');
   const tabs = page.getByRole('group', { name: 'Trạng thái ý tưởng' });
   await expect(card.locator('summary')).toHaveCount(0);
   await swipeOpen(page, card);
