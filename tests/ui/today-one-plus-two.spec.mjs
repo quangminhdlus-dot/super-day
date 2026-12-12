@@ -28,7 +28,8 @@ test('Ca nghiệm thu: việc cũ ở ô 2 và 3 từ trước khi nâng cấp v
   ]);
   await page.goto('./?view=today');
   await expect(page.locator('.task-group-label.first-label')).toHaveText('Việc số 1');
-  await expect(page.locator('.task-group-label.small-label')).toContainText('Việc nhỏ hoặc lời nhắc');
+  // Anh bỏ phần Việc nhỏ khỏi Hôm nay (12/12/2026 19:56); việc nhỏ đã có sẵn vẫn hiện để không mất dữ liệu.
+  await expect(page.locator('.task-group-label.small-label')).toHaveText('Việc nhỏ còn lại');
   await expect(page.locator('[data-task="1"]')).toHaveValue('Việc quan trọng cũ');
   await expect(page.locator('[data-task="2"]')).toHaveValue('Việc thứ hai cũ');
   await expect(page.locator('[data-task="3"]')).toHaveValue('Việc thứ ba cũ');
@@ -40,20 +41,20 @@ test('Ca nghiệm thu: việc cũ ở ô 2 và 3 từ trước khi nâng cấp v
   await page.screenshot({ path: 'work/screenshots/p1-dot-2/legacy-today-390.png', fullPage: true });
 });
 
-test('Việc số 1 lưu câu "nếu… thì…", việc nhỏ lưu và bỏ được giờ nhắc, giữ sau khi tải lại', async ({ page }) => {
+test('Việc số 1 lưu câu "nếu… thì…", việc nhỏ có sẵn lưu và bỏ được giờ nhắc, giữ sau khi tải lại', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await seed(page, []);
+  // Một việc nhỏ có sẵn từ trước vẫn hiện và sửa được giờ nhắc; ô việc nhỏ trống không còn hiện để tạo mới.
+  await seed(page, [{ id: 'small-2', date: sunday, slot: 2, title: 'Gọi điện cho mẹ', completed: false, carry_count: 0, reason: '', previous_task_id: null, if_then: '', remind_time: null }]);
   await page.goto('./?view=today');
+  await expect(page.locator('.task-small')).toHaveCount(1);
+  await expect(page.locator('.small-label')).toHaveText('Việc nhỏ còn lại');
   // Empty slots keep their extra fields locked until a title exists, so no orphan plan is written.
   await expect(page.locator('[data-if-then]')).toBeDisabled();
-  await expect(page.locator('[data-task-time="2"]')).toBeDisabled();
   await page.locator('[data-task="1"]').fill('Viết chương 3');
   await page.locator('[data-task="1"]').blur();
   await expect(page.locator('[data-if-then]')).toBeEnabled();
   await page.locator('[data-if-then]').fill('Nếu 8 giờ chưa mở máy thì viết 10 phút trên giấy');
   await page.locator('[data-if-then]').blur();
-  await page.locator('[data-task="2"]').fill('Gọi điện cho mẹ');
-  await page.locator('[data-task="2"]').blur();
   const time = page.locator('[data-task-time="2"]');
   await expect(time).toBeEnabled();
   await time.fill('15:30');
