@@ -180,7 +180,7 @@ test('Compact settings preserve saved values and fixed reminder order after edit
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./?view=settings');
   await expect(page.locator('.settings-heading')).toHaveText('Cài đặt');
-  await expect(page.locator('.settings-section h2')).toHaveText(['Tài khoản', 'Cỡ chữ', 'Nếp sống', 'Thông báo hằng ngày', 'Sao lưu & đồng bộ', 'Dữ liệu cá nhân', 'Giới thiệu & hỗ trợ']);
+  await expect(page.locator('.settings-section h2')).toHaveText(['Tài khoản', 'Cỡ chữ', 'Nhịp sống', 'Thông báo hằng ngày', 'Sao lưu & đồng bộ', 'Dữ liệu cá nhân', 'Giới thiệu & hỗ trợ']);
   await expect(page.getByLabel('Tên', { exact: true })).toHaveValue(data.profile.display_name);
   await expect(page.locator('.font-option')).toHaveText(['Nhỏ', 'Trung bình', 'Lớn']);
   await expect(page.locator('button[data-font-size="large"]')).toHaveAttribute('aria-pressed', 'true');

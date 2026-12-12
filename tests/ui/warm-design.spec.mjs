@@ -14,9 +14,9 @@ test('Today keeps the three editable tasks above their progress and navigation',
   await expect(page.locator('.greeting-name')).toContainText('bạn tập trung vào điều gì?');
   await expect(page.locator('.world-photo,.week-card')).toHaveCount(0);
   const navTop = await page.locator('.sidebar').evaluate(el => el.getBoundingClientRect().top);
-  const dailyControls = page.locator('.priorities .task-check, .priorities .progress-track');
-  await expect(dailyControls).toHaveCount(4);
-  for (const control of await dailyControls.all()) {
+  // Đợt A: khối Nhịp sống nằm giữa Việc số 1 và việc nhỏ, nên chỉ Việc số 1 và thói quen đầu tiên chắc chắn ở màn đầu.
+  await expect(page.locator('.priorities .task-check, .priorities .progress-track')).toHaveCount(4);
+  for (const control of [page.locator('.task-first .task-check'), page.locator('.rhythm-habit').first()]) {
     expect(await control.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(navTop);
   }
   const carry = page.locator('.attention-note');

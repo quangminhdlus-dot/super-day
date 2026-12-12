@@ -50,7 +50,7 @@ const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 const initialUrl = new URL(location.href);
 const initialView = initialUrl.searchParams.get('view');
-const viewLabels = { today: 'Hôm nay', habits: 'Nếp sống', journey: 'Hành trình', phases: 'Giai đoạn', ideas: 'Ý tưởng', settings: 'Cài đặt' };
+const viewLabels = { today: 'Hôm nay', habits: 'Nhịp sống', journey: 'Hành trình', phases: 'Giai đoạn', ideas: 'Ý tưởng', settings: 'Cài đặt' };
 let settingsBack = { view: 'today', panel: 'overview' };
 const state = { appearance: readAppearance(localStorage), data: normalizeData(read('super-day:demo:v1', null) || demoData()), demo: true, user: null, view: Object.hasOwn(viewLabels, initialView) ? initialView : 'today', journeyMode: initialUrl.searchParams.get('panel') === 'calendar' ? 'calendar' : 'overview', selectedDate: null, anchor: localDate(), range: 'week', outbox: [], syncing: false, syncError: '', loading: false, push: null, pushStatus: '', pushInfo: null, pushError: '', pushBusy: false, pushSending: false, booting: configured, authError: '' };
 let syncPromise, loadPromise, toastTimer, stopPushObservation;
@@ -264,7 +264,7 @@ function shell(content) {
   const voice = { ideas: ['idea', 'Nhập ý tưởng bằng giọng nói'], phases: ['roadmap', 'Ghi âm lộ trình'] }[state.view];
   const calendar = state.view === 'journey' && state.journeyMode === 'calendar' && !state.loading && !state.booting;
   return `<div class="app-dock"><aside class="sidebar"><a class="brand" href="./" aria-label="Super Day, trang chủ">${brand}</a>
-    <nav aria-label="Điều hướng chính">${[['today','sun'],['habits','sprout'],['journey','target'],['phases','layers'],['ideas','bulb']].map(([id, ic]) => `<button data-nav="${id}" class="nav-item ${state.view === id ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${viewLabels[id]}</span>${state.view === id ? '<span class="nav-dot"></span>' : ''}</button>`).join('')}</nav>
+    <nav aria-label="Điều hướng chính">${[['today','sun'],['journey','target'],['phases','layers'],['ideas','bulb']].map(([id, ic]) => { const on = (state.view === 'habits' ? 'today' : state.view) === id; return `<button data-nav="${id}" class="nav-item ${on ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${viewLabels[id]}</span>${on ? '<span class="nav-dot"></span>' : ''}</button>`; }).join('')}</nav>
     <div class="sidebar-bottom"><button class="account" data-action="${state.demo ? 'login' : 'account'}"><span class="avatar">${state.demo ? icon('sun') : e((state.data.profile.display_name || state.user.email)[0].toUpperCase())}</span><span><strong>${state.demo ? 'Không gian của bạn' : e(state.data.profile.display_name || 'Tài khoản của bạn')}</strong><small>${state.demo ? 'Đăng nhập để bắt đầu' : e(state.user.email)}</small></span>${icon('chevron')}</button></div></aside>
     ${voice ? `<button type="button" class="primary-button voice-launch" data-workspace-action="voice-${voice[0]}" aria-label="${voice[1]}" title="${voice[1]}">${icon('mic')}</button>` : ''}
     ${calendar ? `<div class="calendar-launch" role="group" aria-label="Tạo lịch trình"><button type="button" class="primary-button" data-workspace-action="edit-event" aria-label="Thêm lịch trình" title="Thêm lịch trình">${icon('plus')}</button><button type="button" class="primary-button" data-workspace-action="voice-calendar" aria-label="Ghi âm lịch trình" title="Ghi âm lịch trình">${icon('mic')}</button></div>` : ''}</div>
@@ -294,6 +294,7 @@ function dailyEditor(date, historical = false) {
 
   return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''}"><section class="priorities" aria-label="Việc số 1 và việc nhỏ">
     <div class="tasks"><p class="task-group-label first-label" id="first-label-${date}">Việc số 1</p>${row(1)}
+    ${historical ? '' : habits.todayBlock(date)}
     <p class="task-group-label small-label">Việc nhỏ hoặc lời nhắc <span>không bắt buộc</span></p>${row(2)}${row(3)}</div>
     <div class="daily-progress"><div class="progress-summary"><strong>${first?.completed ? 1 : 0}/1<span> Việc số 1</span></strong>${small.total ? `<small class="small-progress">Việc nhỏ ${small.done}/${small.total}</small>` : ''}</div>
     <div class="progress-track" role="progressbar" aria-label="Tiến độ Việc số 1" aria-valuenow="${first?.completed ? 1 : 0}" aria-valuemin="0" aria-valuemax="1"><span style="width:${first?.completed ? 100 : 0}%"></span></div></div></section>
@@ -408,7 +409,7 @@ function chooseMaxSlots(value) {
 }
 function lifestyleSettings() {
   const current = Number(state.data.lifestyle.max_slots) || 3;
-  return `<section class="panel settings-section lifestyle-section"><div class="section-title-icon">${icon('sprout')}<h2>Nếp sống</h2></div><p class="section-description">Số thói quen bạn xây cùng lúc. Ít khe giúp mỗi thói quen được chú ý trọn vẹn.</p><div class="setting-row"><span id="max-slots-label">Số khe tối đa</span><div class="segmented max-slots" role="group" aria-labelledby="max-slots-label">${[2, 3].map(value => `<button type="button" data-max-slots="${value}" class="${current === value ? 'active' : ''}" aria-pressed="${current === value}">${value} khe</button>`).join('')}</div></div></section>`;
+  return `<section class="panel settings-section lifestyle-section"><div class="section-title-icon">${icon('sprout')}<h2>Nhịp sống</h2></div><p class="section-description">Số thói quen bạn xây cùng lúc. Ít khe giúp mỗi thói quen được chú ý trọn vẹn.</p><div class="setting-row"><span id="max-slots-label">Số khe tối đa</span><div class="segmented max-slots" role="group" aria-labelledby="max-slots-label">${[2, 3].map(value => `<button type="button" data-max-slots="${value}" class="${current === value ? 'active' : ''}" aria-pressed="${current === value}">${value} khe</button>`).join('')}</div></div></section>`;
 }
 function resizeTaskFields() {
   document.querySelectorAll('textarea[data-task], textarea[data-if-then], textarea[data-reason]').forEach(input => {
@@ -881,6 +882,7 @@ dialog.addEventListener('close', () => {
   calendarReminders.paint();
 });
 document.addEventListener('submit', event => {
+  if (event.target.id === 'habit-wizard') { event.preventDefault(); return habits.submitWizard(event.target); }
   if (event.target.id !== 'habit-form') return;
   event.preventDefault();
   habits.submit(event.target);

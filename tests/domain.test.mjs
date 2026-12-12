@@ -106,3 +106,22 @@ test('Nếp sống: optimistic habit changes match the server rules', async () =
   assert.deepEqual(data.habits.map(h => h.id).sort(), ['a', 'c']);
   assert.equal(data.lifestyle.max_slots, 2);
 });
+
+test('Nhịp sống: tích mỗi ngày và tỉ lệ tuần không phạt ngày chưa tích hôm nay', async () => {
+  const { applyMutation, weekRate, normalizeData, blankData } = await import('../src/lib/domain.js');
+  const data = normalizeData(blankData());
+  // 2026-12-14 là thứ Hai; thói quen thứ 2 đến thứ 6, vào khe từ thứ Ba.
+  data.habits.push({ id: 'h1', name: 'Vận động', kind: 'build', zone: 'slot', position: 0, days: [1, 2, 3, 4, 5], slot_started_on: '2026-12-15' });
+  applyMutation(data, { kind: 'habit-log', payload: { habit_id: 'h1', date: '2026-12-15', status: 'tiny' } });
+  applyMutation(data, { kind: 'habit-log', payload: { habit_id: 'h1', date: '2026-12-16', status: 'missed' } });
+  // Thứ Năm chưa tích: mẫu số chỉ gồm thứ Ba và thứ Tư; bản nhỏ nhất vẫn tính đạt; thứ Hai trước ngày vào khe không tính.
+  assert.deepEqual(weekRate(data, data.habits[0], '2026-12-17'), { done: 1, planned: 2 });
+  applyMutation(data, { kind: 'habit-log', payload: { habit_id: 'h1', date: '2026-12-17', status: 'full' } });
+  assert.deepEqual(weekRate(data, data.habits[0], '2026-12-17'), { done: 2, planned: 3 });
+  // Bấm lại để bỏ tích thì dòng tích biến mất, không để lại trạng thái rỗng.
+  applyMutation(data, { kind: 'habit-log', payload: { habit_id: 'h1', date: '2026-12-17', status: null } });
+  assert.equal(data.habitLogs.filter(l => l.date === '2026-12-17').length, 0);
+  // Xóa thói quen thì xóa luôn các lần tích của nó, giống ràng buộc ở cơ sở dữ liệu.
+  applyMutation(data, { kind: 'habit-delete', payload: { id: 'h1' } });
+  assert.equal(data.habitLogs.length, 0);
+});

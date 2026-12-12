@@ -1,6 +1,22 @@
 # Bàn giao Super Day
 
-Cập nhật lần cuối: 12/12/2026 (P1 đợt 3).
+Cập nhật lần cuối: 12/12/2026 (đợt A).
+
+## Đợt A, 12/12/2026: Nhịp sống trong màn Hôm nay
+
+Anh thấy bản đợt 2, 3 chưa ổn: Nếp sống là mục riêng và chưa thêm được thói quen. Kế hoạch đổi sang xây theo lát dùng được (đợt A, B, C, xem SPEC Lịch sử thay đổi 18:14). Nhánh đợt A gồm luôn mã đợt 3 (PR 27), nên gộp PR đợt A thay cho PR 27.
+
+### Đã làm
+- Migration `20261212120000_habit_logs.sql`: bảng `habit_logs` (một dòng mỗi thói quen mỗi ngày, trạng thái full, tiny, missed, kept, lapsed; xóa theo thói quen) và loại `habit-log` trong RPC `mutate` (status rỗng là bỏ tích, không tích ngày sau hôm nay, trạng thái phải hợp kiểu xây hay bỏ).
+- Khối "Nhịp sống hôm nay" giữa Việc số 1 và việc nhỏ: tích một chạm, bấm lại để bỏ tích, tỉ lệ tuần (mẫu số là ngày có lịch từ thứ Hai, kể từ ngày vào khe, hôm nay chỉ tính khi đã tích; bản nhỏ và giữ được tính đạt).
+- "Thêm thói quen" mở bộ mẫu 9 thói quen (theo danh sách trong SPEC; khe đầy thì vào Hàng chờ; không thêm trùng tên) và "Tự tạo" ba bước.
+- Thanh điều hướng bốn mục; trang Quản lý nhịp sống (đường dẫn `?view=habits`) mở từ khối, có nút quay về Hôm nay.
+- Kiểm thử: `npm test` 62/62, `npm run test:db` đạt, Playwright 82 ca (thêm `tests/ui/rhythm-today.spec.mjs`, có ca mất mạng khi tích). Ảnh ở thư mục dự án `super-day/dot-a/`.
+
+### Còn lại
+- Migration đợt A PHẢI chạy lên Supabase thật TRƯỚC khi gộp PR: mã mới đọc bảng `habit_logs`, thiếu bảng thì tài khoản thật không tải được dữ liệu.
+- Đợt B: màn chi tiết thói quen (điểm làm 6 tuần, điểm tự động), nghi thức tối Chủ nhật với 4 câu SRBAI, gợi ý tốt nghiệp, câu hỏi "Hôm qua điều gì cản trở?" (P1.4, P1.6, P1.7, P1.9).
+- Đợt C: chuỗi nhắc đúng giờ (P1.5, P1.8).
 
 ## P1 đợt 3, 12/12/2026: màn Nếp sống ba vùng, thẻ thói quen năm ô, số khe
 

@@ -324,4 +324,35 @@ do $$ begin
   if (select name from public.habits where id = 'a0000000-0000-4000-8000-000000000001') <> 'Vận động' then raise exception 'Another account changed a habit'; end if;
   if (select count(*) from public.habits where user_id = '11111111-1111-4111-8111-111111111111') <> 4 then raise exception 'Another account deleted a habit'; end if;
 end $$;
+-- Đợt A: tích thói quen mỗi ngày qua mutate, đúng kiểu, không tích ngày tương lai, cách ly tài khoản, xóa theo thói quen.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare r jsonb; a uuid := 'a0000000-0000-4000-8000-000000000001'; b uuid := 'a0000000-0000-4000-8000-000000000002'; op uuid := gen_random_uuid(); begin
+  r := public.mutate(op, 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-01', 'status', 'tiny'));
+  if r->>'status' <> 'tiny' or r ? 'user_id' then raise exception 'Habit log wrong: %', r; end if;
+  perform public.mutate(op, 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-01', 'status', 'full'));
+  if (select status from public.habit_logs where habit_id = a) <> 'tiny' then raise exception 'Habit log replay applied twice'; end if;
+  perform public.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-01', 'status', 'full'));
+  if (select count(*) from public.habit_logs where habit_id = a) <> 1 or (select status from public.habit_logs where habit_id = a) <> 'full' then raise exception 'Habit log update wrong'; end if;
+  perform public.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', b, 'date', '2026-12-01', 'status', 'kept'));
+  begin perform public.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', b, 'date', '2026-12-02', 'status', 'full')); raise exception 'Build status on break habit'; exception when raise_exception then if sqlerrm = 'Build status on break habit' then raise; end if; end;
+  begin perform public.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-02', 'status', 'kept')); raise exception 'Break status on build habit'; exception when raise_exception then if sqlerrm = 'Break status on build habit' then raise; end if; end;
+  begin perform public.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', (current_date + 3)::text, 'status', 'full')); raise exception 'Future log accepted'; exception when raise_exception then if sqlerrm = 'Future log accepted' then raise; end if; end;
+  perform public.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', b, 'date', '2026-12-01', 'status', null));
+  if exists(select 1 from public.habit_logs where habit_id = b) then raise exception 'Unlog failed'; end if;
+  begin insert into public.habit_logs(user_id, habit_id, date, status) values (auth.uid(), a, '2026-12-03', 'full'); raise exception 'Direct log write accepted'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $$ begin
+  if (select count(*) from public.habit_logs) <> 0 then raise exception 'Cross-account log read'; end if;
+  begin perform public.mutate(gen_random_uuid(), 'habit-log', '{"habit_id":"a0000000-0000-4000-8000-000000000001","date":"2026-12-01","status":"missed"}'); raise exception 'Cross-account log write'; exception when raise_exception then if sqlerrm = 'Cross-account log write' then raise; end if; end;
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ begin
+  perform public.mutate(gen_random_uuid(), 'habit-delete', '{"id":"a0000000-0000-4000-8000-000000000001"}');
+end $$;
+reset role;
+do $$ begin
+  if exists(select 1 from public.habit_logs where habit_id = 'a0000000-0000-4000-8000-000000000001') then raise exception 'Logs kept after habit delete'; end if;
+end $$;
 rollback;

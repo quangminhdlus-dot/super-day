@@ -45,11 +45,28 @@ export function habitsIn(data, zone) { return (data.habits || []).filter(h => h.
 // Accounts and devices cached before đợt 3 have no Nếp sống fields yet.
 export function normalizeData(data) {
   data.habits ||= [];
+  data.habitLogs ||= [];
   data.lifestyle = { ...defaultLifestyle(), ...(data.lifestyle || {}) };
   return data;
 }
+// Đợt A: tích mỗi ngày. Bản nhỏ nhất và "giữ được" đều tính là đạt (SPEC P1.3).
+export const DONE_STATUSES = Object.freeze(['full', 'tiny', 'kept']);
+export function habitLog(data, habitId, date) { return (data.habitLogs || []).find(l => l.habit_id === habitId && l.date === date) || null; }
+// Tỉ lệ tuần (SPEC P1.4): mẫu số là số ngày có lịch từ thứ Hai đến hôm qua, cộng hôm nay nếu đã tích,
+// và chỉ tính từ ngày thói quen vào khe. Không dùng chuỗi ngày liên tục.
+export function weekRate(data, habit, date) {
+  const start = shiftDate(date, -(isoWeekday(date) - 1));
+  let planned = 0, done = 0;
+  for (let day = start; day <= date; day = shiftDate(day, 1)) {
+    if (!scheduledOn(habit, day) || (habit.slot_started_on && day < habit.slot_started_on)) continue;
+    const log = habitLog(data, habit.id, day);
+    if (day === date && !log) continue;
+    planned += 1; if (log && DONE_STATUSES.includes(log.status)) done += 1;
+  }
+  return { done, planned };
+}
 export function outstanding(tasks) { const parents = new Set(tasks.map(t => t.previous_task_id).filter(Boolean)); return tasks.filter(t => !t.completed && !t.carry_canceled && !parents.has(t.id)); }
-export function blankData() { return { profile: { display_name: '', timezone: DEFAULT_ZONE }, days: [], tasks: [], habits: [], lifestyle: defaultLifestyle(), reminders: [{ kind: 'morning', time: '06:00', enabled: true }, { kind: 'noon', time: '13:00', enabled: true }, { kind: 'evening', time: '20:30', enabled: true }] }; }
+export function blankData() { return { profile: { display_name: '', timezone: DEFAULT_ZONE }, days: [], tasks: [], habits: [], habitLogs: [], lifestyle: defaultLifestyle(), reminders: [{ kind: 'morning', time: '06:00', enabled: true }, { kind: 'noon', time: '13:00', enabled: true }, { kind: 'evening', time: '20:30', enabled: true }] }; }
 export function demoData(today = localDate()) {
   const data = blankData(); data.profile.display_name = 'bạn';
   const titles = ['Hoàn thành bản đề xuất đang ấp ủ', 'Dành 30 phút đọc sách', 'Đi bộ và trò chuyện cùng người thân'];
@@ -70,6 +87,14 @@ export function demoData(today = localDate()) {
     { id: 'demo-habit-4', name: 'Học tiếng Anh', kind: 'build', zone: 'queue', position: 0, cue: '', full_version: '', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: null },
     { id: 'demo-habit-5', name: 'Viết Việc số 1 cho ngày mai', kind: 'build', zone: 'queue', position: 1, cue: 'Sau khi khép lại ngày', full_version: '', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: null },
   ];
+  // Vài lần tích mẫu từ thứ Hai tuần này đến hôm qua, để bản trải nghiệm hiện được tỉ lệ tuần.
+  data.habitLogs = [];
+  for (let day = shiftDate(today, -(isoWeekday(today) - 1)); day < today; day = shiftDate(day, 1)) {
+    for (const habit of data.habits.filter(h => h.zone === 'slot' && scheduledOn(h, day))) {
+      const status = habit.kind === 'break' ? (isoWeekday(day) === 3 ? 'lapsed' : 'kept') : (isoWeekday(day) === 2 ? 'tiny' : 'full');
+      data.habitLogs.push({ habit_id: habit.id, date: day, status });
+    }
+  }
   if (parent && child) { parent.completed = false; child.title = parent.title; child.previous_task_id = parent.id; child.carry_count = 1; data.tasks[2].title = parent.title; data.tasks[2].previous_task_id = child.id; data.tasks[2].carry_count = 2; }
   return data;
 }
@@ -101,7 +126,11 @@ export function applyMutation(data, op) {
     if (patch.days) patch.days = [...new Set(patch.days.map(Number))].sort((a, b) => a - b);
     Object.assign(habit, patch);
   } else if (op.kind === 'habit-delete') {
-    normalizeData(data); data.habits = data.habits.filter(h => h.id !== p.id);
+    normalizeData(data); data.habits = data.habits.filter(h => h.id !== p.id); data.habitLogs = data.habitLogs.filter(l => l.habit_id !== p.id);
+  } else if (op.kind === 'habit-log') {
+    normalizeData(data);
+    data.habitLogs = data.habitLogs.filter(l => !(l.habit_id === p.habit_id && l.date === p.date));
+    if (p.status) data.habitLogs.push({ habit_id: p.habit_id, date: p.date, status: p.status });
   } else if (op.kind === 'habit-order') {
     normalizeData(data); p.ids.forEach((id, index) => { const habit = data.habits.find(h => h.id === id && h.zone === p.zone); if (habit) habit.position = index; });
   } else if (op.kind === 'lifestyle') {

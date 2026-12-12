@@ -20,8 +20,8 @@ async function rows(table) {
   }
 }
 export async function loadAccount() {
-  const [profiles, days, tasks, reminders, habits, lifestyle] = await Promise.all(['profiles', 'days', 'tasks', 'reminder_settings', 'habits', 'lifestyle_settings'].map(rows));
-  return normalizeData({ profile: profiles[0] || blankData().profile, days, tasks, reminders, habits, lifestyle: lifestyle[0] });
+  const [profiles, days, tasks, reminders, habits, lifestyle, habitLogs] = await Promise.all(['profiles', 'days', 'tasks', 'reminder_settings', 'habits', 'lifestyle_settings', 'habit_logs'].map(rows));
+  return normalizeData({ profile: profiles[0] || blankData().profile, days, tasks, reminders, habits, lifestyle: lifestyle[0], habitLogs: habitLogs.map(({ user_id, ...log }) => log) });
 }
 export async function loadWorkspaceList(owner, kind) {
   const db = await getClient();
