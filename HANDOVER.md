@@ -2,6 +2,12 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 12/12/2026 19:56: bỏ Việc nhỏ khỏi Hôm nay, cân thanh điều hướng, câu chuyện lặp
+
+- Hôm nay chỉ còn Việc số 1 và Nhịp sống; việc nhỏ đã có trong ngày vẫn hiện dưới "Việc nhỏ còn lại". Ngày cũ mở từ Hành trình vẫn đủ ô 2 và 3.
+- Thanh điều hướng điện thoại chia 4 cột (trước còn 5 cột nên lệch trái).
+- Câu chuyện ngày mới lặp vì chỉ có 6 bài đã xuất bản (3 danh nhân, 3 địa danh), vòng quay 6 ngày. 58 bài còn là bản thảo chờ kiểm chứng (đủ nội dung và nguồn, ảnh chưa duyệt quyền). Cách chọn bài không lỗi; thiếu bài đã duyệt.
+
 ## Đợt A, 12/12/2026: Nhịp sống trong màn Hôm nay
 
 Anh thấy bản đợt 2, 3 chưa ổn: Nếp sống là mục riêng và chưa thêm được thói quen. Kế hoạch đổi sang xây theo lát dùng được (đợt A, B, C, xem SPEC Lịch sử thay đổi 18:14). Nhánh đợt A gồm luôn mã đợt 3 (PR 27), nên gộp PR đợt A thay cho PR 27.

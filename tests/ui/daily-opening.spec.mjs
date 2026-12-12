@@ -60,11 +60,11 @@ test('full-screen opening breaks into fragments and stays seen across reloads, t
   }
   await expect(intro).toHaveCount(0);
   await expect(second.locator('.daily-opening[open]')).toHaveCount(0);
-  await expect(page.locator('[data-task]')).toHaveCount(3);
+  await expect(page.locator('[data-task="1"]')).toHaveCount(1);
   expect(await page.evaluate(key => localStorage.getItem(key), marker + 'demo:2026-11-27')).toBe('1');
 
   await page.reload();
-  await expect(page.locator('[data-task]')).toHaveCount(3);
+  await expect(page.locator('[data-task="1"]')).toHaveCount(1);
   await expect(intro).toHaveCount(0);
   await page.close();
   await second.reload();
@@ -86,7 +86,7 @@ test('reduced motion goes straight to Today and a failed photograph never blocks
   await page.getByRole('button', { name: 'Mở Hôm nay' }).focus();
   await page.keyboard.press('Enter');
   await expect(page.locator('.daily-opening')).toHaveCount(0);
-  await expect(page.locator('[data-task]')).toHaveCount(3);
+  await expect(page.locator('[data-task="1"]')).toHaveCount(1);
 
   await page.clock.setFixedTime(new Date('2026-11-28T17:01:00Z'));
   await page.route('**/photos/opening/*.webp', route => route.abort());
@@ -94,7 +94,7 @@ test('reduced motion goes straight to Today and a failed photograph never blocks
   await page.reload();
   await failure;
   await expect(page.locator('.daily-opening')).toHaveCount(0);
-  await expect(page.locator('[data-task]')).toHaveCount(3);
+  await expect(page.locator('[data-task="1"]')).toHaveCount(1);
   expect(await page.evaluate(key => localStorage.getItem(key), marker + 'demo:2026-11-29')).toBeNull();
 });
 

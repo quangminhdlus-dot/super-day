@@ -1587,7 +1587,7 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .reminder-snooze { margin-bottom: 12px; }
 .reminder-snooze h3 { margin-bottom: 5px; }
 @media (max-width: 1023px) {
-  .sidebar nav { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 2px; }
+  .sidebar nav { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 4px; }
   .nav-item { padding-inline: 1px; font-size: calc(12px * var(--font-scale)); }
   .nav-item > .icon { width: 21px; height: 21px; }
   .topbar .save-state { font-size: calc(11px * var(--font-scale)); }

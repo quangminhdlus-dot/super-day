@@ -279,6 +279,8 @@ function dailyEditor(date, historical = false) {
   const first = tasks.find(t => t.slot === 1), small = smallTaskStats(tasks);
   // "1 + 2" (SPEC P1.10): a day is complete when Việc số 1 is done; the two small slots are optional.
   const completeDay = !!day.closed_at && !!first?.completed;
+  // Anh bỏ phần Việc nhỏ khỏi Hôm nay (12/12/2026 19:56): chỉ còn hiện việc nhỏ đã có sẵn, ngày cũ vẫn hiện đủ.
+  const showSmall = historical || tasks.some(t => t.slot !== 1);
   const children = new Map(state.data.tasks.filter(t => t.previous_task_id).map(t => [t.previous_task_id, t]));
   const row = slot => {
     const t = tasks.find(x => x.slot === slot), moved = t && children.get(t.id), isFirst = slot === 1;
@@ -295,7 +297,7 @@ function dailyEditor(date, historical = false) {
   return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''}"><section class="priorities" aria-label="Việc số 1 và việc nhỏ">
     <div class="tasks"><p class="task-group-label first-label" id="first-label-${date}">Việc số 1</p>${row(1)}
     ${historical ? '' : habits.todayBlock(date)}
-    <p class="task-group-label small-label">Việc nhỏ hoặc lời nhắc <span>không bắt buộc</span></p>${row(2)}${row(3)}</div>
+    ${showSmall ? `<p class="task-group-label small-label">${historical ? 'Việc nhỏ hoặc lời nhắc <span>không bắt buộc</span>' : 'Việc nhỏ còn lại'}</p>${historical || tasks.some(t => t.slot === 2) ? row(2) : ''}${historical || tasks.some(t => t.slot === 3) ? row(3) : ''}` : ''}</div>
     <div class="daily-progress"><div class="progress-summary"><strong>${first?.completed ? 1 : 0}/1<span> Việc số 1</span></strong>${small.total ? `<small class="small-progress">Việc nhỏ ${small.done}/${small.total}</small>` : ''}</div>
     <div class="progress-track" role="progressbar" aria-label="Tiến độ Việc số 1" aria-valuenow="${first?.completed ? 1 : 0}" aria-valuemin="0" aria-valuemax="1"><span style="width:${first?.completed ? 100 : 0}%"></span></div></div></section>
     <section class="reflection panel" id="reflection"><div class="section-top"><div class="section-title-icon">${icon('book')}<h2>Một chút ghi lại hôm nay...</h2></div></div><label class="sr-only" for="reflection-${date}">Ghi chép ngày ${date}</label><div class="reflection-input-wrap"><textarea id="reflection-${date}" data-reflection="${date}" maxlength="100000" placeholder="Hôm nay bạn cảm thấy thế nào?">${e(day.reflection)}</textarea><button type="button" class="reflection-mic-button" data-reflection-record="${date}" aria-label="Ghi âm một chút nhìn lại" title="Ghi âm">${icon("mic")}</button></div>${historical ? `<div class="reflection-bottom"><span>${(day.reflection || '').length.toLocaleString('vi-VN')} ký tự</span></div>` : ''}</section>
