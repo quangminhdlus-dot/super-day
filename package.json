@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Ba việc quan trọng. Một ngày có chủ đích.",
+  "description": "Một Việc số 1. Một ngày có chủ đích.",
   "scripts": {
     "dev": "node scripts/build.mjs && node scripts/serve.mjs dist",
     "build": "node scripts/build.mjs",

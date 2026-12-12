@@ -1,6 +1,6 @@
 # SPEC: Super Day, ứng dụng xây dựng lối sống
 
-Nguồn: dự án Business, luồng "Liệt kê thói quen hằng ngày đưa vào Super Day", ngày 12/12/2026, phiên bản 3. Trạng thái: **anh đã duyệt ngày 12/12/2026, 7:21** (còn một điểm nhỏ ở mục Cần anh chốt).
+Nguồn: dự án Business, luồng "Liệt kê thói quen hằng ngày đưa vào Super Day", ngày 12/12/2026, phiên bản 3. Trạng thái: **anh đã duyệt ngày 12/12/2026, 7:21**; bốn điểm vênh anh chốt ngày 12/12/2026, 7:48 (xem Lịch sử thay đổi).
 
 Tài liệu nghiên cứu gốc (nằm trong thư mục dự án Business, `thoi-quen-super-day/`):
 - 01 Danh sách thói quen hằng ngày của anh để đưa vào Super Day
@@ -39,6 +39,10 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 | Mọi mốc giờ do người dùng tự chọn, không cố định trong ứng dụng | Sau này nhiều người dùng, mỗi người một mốc giờ | 12/12/2026 7:15 |
 | Mỗi thói quen có chấm điểm và theo dõi chặt chẽ khi mở ra xem | Anh muốn xem và chấm từng thói quen | 12/12/2026 7:15 |
 | Màn Hôm nay theo kiểu "1 + 2": một Việc số 1 bắt buộc, tối đa hai việc nhỏ hoặc lời nhắc | Thực tế chỉ một việc là việc quan trọng thật; không nghiên cứu nào chứng minh con số 3; kế hoạch chi tiết mất tác dụng khi nhiều việc | 12/12/2026 7:21 |
+| Ba lời nhắc cũ (sáng, trưa, tối) chuyển thành ba chuỗi nhắc sửa được, lời nhắc đổi sang "Việc số 1" | P1.8 không cho giờ cố định trong mã; giữ song song sẽ gửi hai thông báo gần giờ nhau | 12/12/2026 7:48 |
+| P1.10 "1 + 2" thay câu "Màn Hôm nay và ba việc quan trọng giữ nguyên" ở P1.1 | P1.10 là quyết định mới hơn | 12/12/2026 7:48 |
+| Trên Windows, cài web app hiện có qua Microsoft Edge, không làm ứng dụng đóng gói riêng | Một mã nguồn cho cả hai máy; Edge nhận thông báo khi đã đóng cửa sổ | 12/12/2026 7:48 |
+| Chuỗi nhắc hẹn giờ trước với OneSignal (gửi kèm giờ hẹn) để thông báo đến đúng phút | Máy chủ quét 5 phút một lần nên nhắc có thể trễ đến 5 phút; nhắc Lịch đã dùng cách hẹn trước này | 12/12/2026 7:48 |
 
 ## Hướng đã loại và vì sao
 
@@ -54,7 +58,7 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 ### P1, bắt buộc cho bản đầu
 
 **P1.1. Màn hình Nếp sống có ba vùng.**
-Người dùng thấy ba vùng: Khe đang xây (nổi bật), Nền đã có, Hàng chờ. Màn Hôm nay và ba việc quan trọng giữ nguyên.
+Người dùng thấy ba vùng: Khe đang xây (nổi bật), Nền đã có, Hàng chờ. Màn Hôm nay đổi theo kiểu "1 + 2" ở P1.10 (anh chốt 12/12/2026 7:48, thay cho câu cũ "Màn Hôm nay và ba việc quan trọng giữ nguyên").
 - Ca nghiệm thu: Khi khe đang xây đã đủ số khe tối đa thì nút đưa thói quen từ hàng chờ vào khe bị khóa, kèm dòng giải thích.
 - Ca nghiệm thu: Số khe tối đa mặc định là 3, chỉnh được trong Cài đặt thành 2.
 
@@ -73,7 +77,9 @@ Mỗi thói quen hiện tỉ lệ tuần, ví dụ 5 trên 7 (tính trên số n
 **P1.5. Nhắc nhở theo chuỗi.**
 Một thông báo có thể chứa cả một chuỗi việc. Người dùng đặt giờ, ngày trong tuần và nội dung chuỗi. Dùng hệ thống thông báo OneSignal đang có.
 - Ca nghiệm thu: Khi chuỗi buổi sáng đặt 5:30 thì đúng 5:30 điện thoại nhận một thông báo liệt kê cả chuỗi, kể cả khi màn hình đang tắt.
-- Lưu ý từ HANDOVER.md: lỗi "nhắc giờ khi tắt màn hình" (việc B0) chưa sửa. Lỗi này phải sửa trước, vì nhắc nhở là phần lõi của bản này.
+- Ba lời nhắc cũ (sáng, trưa, tối) chuyển thành ba chuỗi nhắc sửa được, lời nhắc đổi sang "Việc số 1" (anh chốt 12/12/2026 7:48).
+- Chuỗi nhắc được hẹn giờ trước với OneSignal để thông báo đến đúng phút, giống cách nhắc Lịch đang làm (anh chốt 12/12/2026 7:48).
+- Lưu ý từ HANDOVER.md: lỗi "nhắc giờ khi tắt màn hình" (việc B0) chưa có bằng chứng đã sửa. Kiểm ngày 12/12/2026 cho thấy phía máy chủ gửi đúng giờ; anh đang tự theo dõi trên iPhone thật và sẽ báo lại. Nếu còn lỗi thì làm đợt 1 của kế hoạch P1 trước khi nghiệm thu P1.5.
 
 **P1.6. Nghi thức tối Chủ nhật.**
 Tối Chủ nhật có một nhắc nhở mở nghi thức gồm hai phần: thiền tầm nhìn đầy đủ (có ô tích) và rà soát tuần khoảng 5 phút. Phần rà soát hỏi 4 câu mức tự động cho mỗi thói quen đang trong khe, mỗi câu chấm từ 1 (hoàn toàn không đồng ý) đến 7 (hoàn toàn đồng ý):
@@ -180,10 +186,11 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 ## Cần anh chốt
 
 - Giờ tập vận động, mốc điện thoại ra khỏi phòng (em đề xuất 21:00) và giờ nghi thức tối Chủ nhật (em đề xuất 20:00) nay là cài đặt anh tự chọn trong ứng dụng, không cần chốt trong SPEC.
-- [CẦN ANH CHỐT] Cách chạy như ứng dụng trên Windows: em đề xuất cài web app hiện có qua trình duyệt Microsoft Edge (một mã nguồn cho cả hai máy, Edge nhận thông báo khi đã đóng cửa sổ), không làm ứng dụng đóng gói riêng.
+- Đã chốt 12/12/2026 7:48: trên Windows, cài web app hiện có qua trình duyệt Microsoft Edge (một mã nguồn cho cả hai máy, Edge nhận thông báo khi đã đóng cửa sổ), không làm ứng dụng đóng gói riêng.
 
 ## Lịch sử thay đổi
 
 - 12/12/2026: bản nháp 1, viết từ tệp 01 và tệp 05 của dự án Business.
 - 12/12/2026 7:21: anh chọn kiểu A và duyệt SPEC, phiên bản 3.
+- 12/12/2026 7:48: anh duyệt kế hoạch triển khai P1 tám đợt và chốt bốn điểm vênh: (1) ba lời nhắc cũ sáng, trưa, tối chuyển thành ba chuỗi nhắc sửa được, lời đổi sang "Việc số 1"; (2) P1.10 "1 + 2" thay câu "Màn Hôm nay và ba việc quan trọng giữ nguyên" ở P1.1; (3) Windows dùng Super Day bằng cách cài web app qua Microsoft Edge, đóng mục Cần anh chốt; (4) chuỗi nhắc hẹn giờ trước với OneSignal để đến đúng phút. Lỗi B0 tạm gác, anh tự theo dõi trên máy thật; chưa ghi là đã sửa. Triển khai bắt đầu từ đợt 2.
 - 12/12/2026 7:15: bản nháp 2 theo ý anh. Thêm P1.8 mốc giờ do người dùng chọn (thay cho các giờ cố định ở mục Cần anh chốt), P1.9 màn chi tiết thói quen có chấm điểm, P1.10 sắp xếp lại màn Hôm nay hai kiểu A và B.

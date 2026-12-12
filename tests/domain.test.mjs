@@ -49,3 +49,32 @@ test('relative day label counts calendar days, not hours', async () => {
   assert.equal(daysBetween('2026-03-28', '2026-03-30'), 2);
   assert.equal(daysBetween('2025-12-31', '2026-01-01'), 1);
 });
+
+test('"1 + 2": the main report counts only Việc số 1, small tasks stay separate', async () => {
+  const { firstTaskStats, smallTaskStats } = await import('../src/lib/domain.js');
+  const tasks = [];
+  for (let i = 0; i < 7; i++) tasks.push({ slot: 1, completed: i < 5 }, { slot: 2, completed: i >= 5 }, { slot: 3, completed: true });
+  assert.deepEqual(firstTaskStats(tasks), { planned: 7, done: 5, remaining: 2, rate: 71 });
+  assert.deepEqual(smallTaskStats(tasks), { total: 14, done: 9, remaining: 5, rate: 64 });
+  assert.equal(firstTaskStats([{ slot: 2, completed: true }]).rate, 0);
+});
+
+test('"1 + 2": carry keeps Việc số 1 in slot 1 and a small task in a small slot', async () => {
+  const { carrySlot } = await import('../src/lib/domain.js');
+  const day = '2026-12-12';
+  assert.equal(carrySlot([], day, 1), 1);
+  assert.equal(carrySlot([], day, 3), 2);
+  assert.equal(carrySlot([{ date: day, slot: 2 }], day, 2), 3);
+  assert.equal(carrySlot([{ date: day, slot: 2 }, { date: day, slot: 3 }], day, 2), 1);
+  assert.equal(carrySlot([{ date: day, slot: 1 }], day, 1), 2);
+  assert.equal(carrySlot([1, 2, 3].map(slot => ({ date: day, slot })), day, 1), undefined);
+});
+
+test('"1 + 2": new tasks start with an empty plan and no reminder time', () => {
+  const data = blankData();
+  applyMutation(data, { kind: 'task', payload: { id: 'x', date: '2026-12-12', slot: 2, patch: { title: 'Gọi mẹ' } } });
+  assert.equal(data.tasks[0].if_then, '');
+  assert.equal(data.tasks[0].remind_time, null);
+  applyMutation(data, { kind: 'task', payload: { date: '2026-12-12', slot: 2, patch: { remind_time: '15:30:00' } } });
+  assert.equal(data.tasks[0].remind_time, '15:30:00');
+});

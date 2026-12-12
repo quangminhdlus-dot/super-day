@@ -1,8 +1,8 @@
 # Super Day
 
-**Ba việc quan trọng. Một ngày có chủ đích.**
+**Một Việc số 1. Một ngày có chủ đích.**
 
-Ứng dụng web tiếng Việt dành cho iPhone và máy tính. Mỗi ngày chọn tối đa ba việc, đánh dấu kết quả, viết vài dòng nhìn lại và theo dõi hành trình.
+Ứng dụng web tiếng Việt dành cho iPhone và máy tính. Mỗi ngày chọn một Việc số 1 và tối đa hai việc nhỏ hoặc lời nhắc, đánh dấu kết quả, viết vài dòng nhìn lại và theo dõi hành trình.
 
 ## Trạng thái triển khai
 

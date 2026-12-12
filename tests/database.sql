@@ -245,4 +245,35 @@ set local role anon;
 do $$ begin
   begin perform public.confirm_calendar_in_app_reminders('[]', null); raise exception 'Anonymous confirmation accepted'; exception when insufficient_privilege then null; end;
 end $$;
+-- P1 đợt 2 ("1 + 2"): Việc số 1 có câu "nếu… thì…", Việc nhỏ có giờ nhắc; dữ liệu cũ giữ nguyên.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare r jsonb; small_id uuid; begin
+  -- A legacy small task written before the upgrade keeps its title and gets empty new fields.
+  r := public.mutate(gen_random_uuid(), 'task', '{"date":"2026-12-01","slot":2,"patch":{"title":"Việc cũ ở ô 2"}}');
+  if r->>'title' <> 'Việc cũ ở ô 2' or r->>'if_then' <> '' or r->'remind_time' <> 'null'::jsonb then raise exception 'Legacy task fields wrong: %', r; end if;
+  r := public.mutate(gen_random_uuid(), 'task', '{"date":"2026-12-01","slot":1,"patch":{"title":"Viết chương 3","if_then":"Nếu 8:00 chưa mở máy thì viết 10 phút trên giấy"},"expected":{"title":""}}');
+  if r->>'if_then' <> 'Nếu 8:00 chưa mở máy thì viết 10 phút trên giấy' then raise exception 'if_then not saved'; end if;
+  r := public.mutate(gen_random_uuid(), 'task', '{"date":"2026-12-01","slot":2,"patch":{"remind_time":"15:30"},"expected":{"remind_time":null}}');
+  if r->>'remind_time' <> '15:30:00' or r->>'title' <> 'Việc cũ ở ô 2' then raise exception 'remind_time not saved: %', r; end if;
+  r := public.mutate(gen_random_uuid(), 'task', '{"date":"2026-12-01","slot":2,"patch":{"remind_time":null}}');
+  if r->'remind_time' <> 'null'::jsonb then raise exception 'remind_time not cleared'; end if;
+  begin perform public.mutate(gen_random_uuid(), 'task', '{"date":"2026-12-01","slot":1,"patch":{"remind_time":"09:00"}}'); raise exception 'Slot 1 reminder accepted'; exception when raise_exception then if sqlerrm = 'Slot 1 reminder accepted' then raise; end if; end;
+  begin perform public.mutate(gen_random_uuid(), 'task', '{"date":"2026-12-01","slot":3,"patch":{"title":"Gọi mẹ","if_then":"Nếu… thì…"}}'); raise exception 'Small if_then accepted'; exception when raise_exception then if sqlerrm = 'Small if_then accepted' then raise; end if; end;
+  begin perform public.mutate(gen_random_uuid(), 'task', '{"date":"2026-12-01","slot":1,"patch":{"if_then":"Đổi ý"},"expected":{"if_then":"Sai giá trị cũ"}}'); raise exception 'if_then conflict missed'; exception when serialization_failure then null; end;
+  begin perform public.mutate(gen_random_uuid(), 'task', jsonb_build_object('date','2026-12-01','slot',1,'patch',jsonb_build_object('if_then',repeat('x',1001)))); raise exception 'Long if_then accepted'; exception when check_violation then null; end;
+  -- Carry: Việc số 1 lands in slot 1 with its plan; a small task lands in a small slot without yesterday's time.
+  perform public.mutate(gen_random_uuid(), 'task', '{"date":"2026-12-01","slot":2,"patch":{"remind_time":"15:30"}}');
+  select id into small_id from public.tasks where date = '2026-12-01' and slot = 2;
+  r := public.mutate(gen_random_uuid(), 'carry', jsonb_build_object('id', small_id, 'target', '2026-12-02'));
+  if (r->>'slot')::int <> 2 or r->'remind_time' <> 'null'::jsonb or r->>'if_then' <> '' then raise exception 'Small carry wrong: %', r; end if;
+  r := public.mutate(gen_random_uuid(), 'carry', jsonb_build_object('id', (select id from public.tasks where date = '2026-12-01' and slot = 1), 'target', '2026-12-02'));
+  if (r->>'slot')::int <> 1 or r->>'if_then' <> 'Nếu 8:00 chưa mở máy thì viết 10 phút trên giấy' then raise exception 'First carry wrong: %', r; end if;
+  begin insert into public.tasks(user_id,date,slot,title,if_then) values(auth.uid(),'2026-12-03',2,'Bypass','x'); raise exception 'Direct write accepted'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  begin insert into public.tasks(user_id,date,slot,title,if_then) values('11111111-1111-4111-8111-111111111111','2026-12-01',3,'Bỏ qua RPC','x'); raise exception 'Constraint missing'; exception when check_violation then null; end;
+end $$;
 rollback;

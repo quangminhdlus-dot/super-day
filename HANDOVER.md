@@ -1,6 +1,22 @@
 # Bàn giao Super Day
 
-Cập nhật lần cuối: 11/12/2026 (tối).
+Cập nhật lần cuối: 12/12/2026.
+
+## P1 đợt 2, 12/12/2026: màn Hôm nay "1 + 2" và thanh điều hướng năm mục
+
+### Đã làm
+- SPEC.md ghi bốn quyết định anh chốt lúc 7:48 (chuỗi nhắc thay ba lời nhắc cũ, "1 + 2" thay câu ở P1.1, Windows cài qua Edge, chuỗi nhắc hẹn trước với OneSignal).
+- Migration `20261212011008_today_one_plus_two.sql`: thêm `tasks.if_then` và `tasks.remind_time`, hai ràng buộc CHECK, cập nhật RPC `mutate` (nhận hai trường mới, chuyển ngày giữ Việc số 1 ở ô 1). Chỉ thêm cột, không đổi dữ liệu cũ.
+- Hôm nay: ô 1 là Việc số 1 (đậm, có ô "nếu… thì…"), ô 2 và 3 là Việc nhỏ hoặc lời nhắc, có nút chuông chọn giờ nhắc. Ăn mừng và "Một ngày trọn vẹn" dựa trên Việc số 1.
+- Hành trình: tỉ lệ chính là số ngày xong Việc số 1 trên số ngày có Việc số 1; việc nhỏ báo riêng.
+- Thanh điều hướng năm mục: Hôm nay, Nếp sống, Hành trình, Giai đoạn, Ý tưởng. Nếp sống tạm là trang giới thiệu ba vùng (đợt 3 làm thật).
+- Kiểm thử: `npm test` 59/59, `npm run test:db` đạt, `npx playwright test` 70/70 (thêm `tests/ui/today-one-plus-two.spec.mjs` cho ba ca nghiệm thu). Ảnh ở thư mục dự án `super-day/p1-dot-2/`.
+
+### Còn lại
+- Migration đã chạy lên Supabase thật ngày 12/12/2026 lúc 8:10 (anh đồng ý), phiên bản 20261212011008. Bản sao bảng `tasks` và `days` trước khi chạy nằm ở schema riêng `sao_luu` (76 việc, 34 ngày), không mở cho ứng dụng; xóa khi anh thấy ổn.
+- Giờ nhắc của việc nhỏ mới được lưu, chưa gửi thông báo (đợt 5). Lời nhắc sáng trong Edge Function vẫn nói "ba việc" cho đến đợt 5.
+- Lỗi B0 (nhắc khi tắt màn hình): anh đang tự theo dõi trên iPhone thật, chưa có bằng chứng đã sửa.
+- Chạy kiểm thử giao diện trong container Claude: đặt `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/opt/pw-browsers/chromium` và `npm run build` trước.
 
 ## Đợt 11/12/2026 (khuya): nút vuốt chỉ biểu tượng, ô tìm ý tưởng thu vào kính lúp
 - Nút vuốt chỉ còn biểu tượng (tên đầy đủ vẫn có trong aria-label và title cho đọc màn hình, rê chuột).

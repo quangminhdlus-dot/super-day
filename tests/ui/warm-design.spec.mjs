@@ -28,27 +28,29 @@ test('Today keeps the three editable tasks above their progress and navigation',
   await expect(carry.locator('[data-reason]')).toHaveValue('Giữ lại lý do chuyển ngày.');
 });
 
-async function reachTwo(page) {
+// "1 + 2" (SPEC P1.10): Việc số 1 decides the day; the two small tasks are optional.
+async function fillDayWithFirstOpen(page) {
   for (const slot of [1, 2, 3]) {
     const field = page.locator('[data-task="' + slot + '"]');
-    await field.fill('Việc quan trọng ' + slot);
+    await field.fill(slot === 1 ? 'Việc số 1 hôm nay' : 'Việc nhỏ ' + slot);
     await field.blur();
     const check = page.locator('[data-complete="' + slot + '"]');
-    if ((await check.getAttribute('aria-pressed') === 'true') !== (slot < 3)) await check.click();
+    if ((await check.getAttribute('aria-pressed') === 'true') !== (slot === 2)) await check.click();
   }
-  await expect(page.getByRole('progressbar', { name: 'Tiến độ ba việc' })).toHaveAttribute('aria-valuenow', '2');
+  await expect(page.getByRole('progressbar', { name: 'Tiến độ Việc số 1' })).toHaveAttribute('aria-valuenow', '0');
+  await expect(page.locator('.small-progress')).toHaveText('Việc nhỏ 1/2');
 }
 
-test('Third completion is distinct from closing the day, which celebrates once and persists', async ({ page }) => {
+test('Completing Việc số 1 is distinct from closing the day, which celebrates once and persists', async ({ page }) => {
   await page.goto('./');
-  await reachTwo(page);
+  await fillDayWithFirstOpen(page);
   const close = page.locator('[data-close-day]');
-  await close.click(); // The existing close rule still allows an unfinished day.
+  await close.click(); // Closing is allowed before Việc số 1 is done, without the completed-day message.
   await expect(close).toHaveText(/Mở lại ngày/);
   await expect(page.locator('.completed-message, [data-celebration="day"]')).toHaveCount(0);
   await close.click();
-  await page.locator('[data-complete="3"]').click();
-  await expect(page.getByRole('progressbar', { name: 'Tiến độ ba việc' })).toHaveAttribute('aria-valuenow', '3');
+  await page.locator('[data-complete="1"]').click();
+  await expect(page.getByRole('progressbar', { name: 'Tiến độ Việc số 1' })).toHaveAttribute('aria-valuenow', '1');
   await expect(page.locator('[data-celebration="task"] .celebration-particle')).toHaveCount(12);
   await expect(page.locator('.completed-message')).toHaveCount(0);
   await close.click();
@@ -64,11 +66,20 @@ test('Third completion is distinct from closing the day, which celebrates once a
   await expect(page.locator('[data-celebration="day"]')).toHaveCount(0);
 });
 
+test('A small task does not trigger the Việc số 1 celebration', async ({ page }) => {
+  await page.goto('./');
+  await fillDayWithFirstOpen(page);
+  await page.locator('[data-complete="3"]').click();
+  await expect(page.locator('.small-progress')).toHaveText('Việc nhỏ 2/2');
+  await expect(page.locator('.celebration-layer')).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Tiến độ Việc số 1' })).toHaveAttribute('aria-valuenow', '0');
+});
+
 test('Reduced motion preserves the completed-day result without particle effects', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./');
-  await reachTwo(page);
-  await page.locator('[data-complete="3"]').click();
+  await fillDayWithFirstOpen(page);
+  await page.locator('[data-complete="1"]').click();
   await page.locator('[data-close-day]').click();
   await expect(page.getByRole('heading', { name: 'Một ngày trọn vẹn.' })).toBeVisible();
   await expect(page.locator('.celebration-layer')).toHaveCount(0);
@@ -86,8 +97,9 @@ test('Journey shows totals calculated from saved task and note history', async (
   }, day);
   await page.goto('./?view=journey');
   const overview = page.locator('.journey-overview');
-  await expect(overview.getByRole('img')).toHaveAttribute('aria-label', 'Tỷ lệ hoàn thành: 67%');
-  await expect(overview.locator('dd')).toHaveText(['3', '2', '1']);
+  await expect(overview.getByRole('img')).toHaveAttribute('aria-label', 'Việc số 1 hoàn thành 1 trên 1 ngày có kế hoạch, 100%');
+  await expect(overview.locator('dd')).toHaveText(['1', '1', '0']);
+  await expect(overview.locator('.small-report')).toContainText('1/2 đã xong');
   const journal = page.locator('.journal-list');
   await expect(journal.getByText('Ghi chú thật trong dữ liệu thử.')).toBeHidden();
   await journal.locator('summary').click();
