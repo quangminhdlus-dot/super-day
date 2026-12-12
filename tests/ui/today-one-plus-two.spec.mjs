@@ -109,7 +109,7 @@ test('Một việc nhỏ chuyển sang hôm nay vào ô việc nhỏ, Việc s�
   await expect(page.locator('[data-if-then]')).toHaveValue('Nếu mệt thì làm 10 phút');
 });
 
-test('Ca nghiệm thu: năm mục điều hướng không tràn ở 320 điểm ảnh với cả ba cỡ chữ', async ({ page }) => {
+test('Ca nghiệm thu: bốn mục điều hướng không tràn ở 320 điểm ảnh với cả ba cỡ chữ', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 });
   await seed(page, []);
   for (const size of ['small', 'medium', 'large']) {
@@ -117,7 +117,7 @@ test('Ca nghiệm thu: năm mục điều hướng không tràn ở 320 điểm 
     await page.goto('./?view=today');
     await expect(page.locator('html')).toHaveAttribute('data-font-size', size);
     const buttons = page.locator('.sidebar nav .nav-item');
-    await expect(buttons).toHaveText(['Hôm nay', 'Nếp sống', 'Hành trình', 'Giai đoạn', 'Ý tưởng']);
+    await expect(buttons).toHaveText(['Hôm nay', 'Hành trình', 'Giai đoạn', 'Ý tưởng']);
     const issues = await page.evaluate(() => {
       const width = document.documentElement.clientWidth, found = [];
       if (document.documentElement.scrollWidth > width + 1) found.push('page overflow');
@@ -133,8 +133,10 @@ test('Ca nghiệm thu: năm mục điều hướng không tràn ở 320 điểm 
     expect(issues).toEqual([]);
     await page.locator('.sidebar').screenshot({ path: `work/screenshots/p1-dot-2/nav-320-${size}.png` });
   }
-  await page.locator('.sidebar [data-nav="habits"]').click();
-  await expect(page.locator('.habits-heading h1')).toHaveText('Nếp sống');
-  await expect(page.locator('.habit-zone strong')).toHaveText(['Khe đang xây', 'Nền đã có', 'Hàng chờ']);
+  // Đợt A: Nhịp sống không còn là mục điều hướng riêng; trang quản lý mở từ khối trong Hôm nay.
+  await expect(page.locator('.sidebar [data-nav="habits"]')).toHaveCount(0);
+  await page.locator('.rhythm-links [data-nav="habits"]').click();
+  await expect(page.locator('.habits-heading h1')).toHaveText('Quản lý nhịp sống');
+  await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Khe đang xây', 'Nền đã có', 'Hàng chờ']);
   await expect(page).toHaveURL(/view=habits/);
 });

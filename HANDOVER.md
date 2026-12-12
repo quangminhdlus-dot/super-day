@@ -1,6 +1,35 @@
 # Bàn giao Super Day
 
-Cập nhật lần cuối: 12/12/2026.
+Cập nhật lần cuối: 12/12/2026 (đợt A).
+
+## Đợt A, 12/12/2026: Nhịp sống trong màn Hôm nay
+
+Anh thấy bản đợt 2, 3 chưa ổn: Nếp sống là mục riêng và chưa thêm được thói quen. Kế hoạch đổi sang xây theo lát dùng được (đợt A, B, C, xem SPEC Lịch sử thay đổi 18:14). Nhánh đợt A gồm luôn mã đợt 3 (PR 27), nên gộp PR đợt A thay cho PR 27.
+
+### Đã làm
+- Migration `20261212113055_habit_logs.sql`: bảng `habit_logs` (một dòng mỗi thói quen mỗi ngày, trạng thái full, tiny, missed, kept, lapsed; xóa theo thói quen) và loại `habit-log` trong RPC `mutate` (status rỗng là bỏ tích, không tích ngày sau hôm nay, trạng thái phải hợp kiểu xây hay bỏ).
+- Khối "Nhịp sống hôm nay" giữa Việc số 1 và việc nhỏ: tích một chạm, bấm lại để bỏ tích, tỉ lệ tuần (mẫu số là ngày có lịch từ thứ Hai, kể từ ngày vào khe, hôm nay chỉ tính khi đã tích; bản nhỏ và giữ được tính đạt).
+- "Thêm thói quen" mở bộ mẫu 9 thói quen (theo danh sách trong SPEC; khe đầy thì vào Hàng chờ; không thêm trùng tên) và "Tự tạo" ba bước.
+- Thanh điều hướng bốn mục; trang Quản lý nhịp sống (đường dẫn `?view=habits`) mở từ khối, có nút quay về Hôm nay.
+- Kiểm thử: `npm test` 62/62, `npm run test:db` đạt, Playwright 82 ca (thêm `tests/ui/rhythm-today.spec.mjs`, có ca mất mạng khi tích). Ảnh ở thư mục dự án `super-day/dot-a/`.
+
+### Còn lại
+- Migration đợt A đã chạy lên Supabase thật ngày 12/12/2026 lúc 18:30 (anh cho toàn quyền với GitHub và Supabase của Super Day), phiên bản 20261212113055. Trước khi chạy đã lưu định nghĩa hàm cũ vào `sao_luu.ham_truoc_dot_a`. Sau khi chạy: 76 việc, 34 ngày không đổi (so mã băm); thử tạo thói quen và tích bằng tài khoản thật rồi hoàn tác, không để lại dòng nào.
+- Đợt B: màn chi tiết thói quen (điểm làm 6 tuần, điểm tự động), nghi thức tối Chủ nhật với 4 câu SRBAI, gợi ý tốt nghiệp, câu hỏi "Hôm qua điều gì cản trở?" (P1.4, P1.6, P1.7, P1.9).
+- Đợt C: chuỗi nhắc đúng giờ (P1.5, P1.8).
+
+## P1 đợt 3, 12/12/2026: màn Nếp sống ba vùng, thẻ thói quen năm ô, số khe
+
+### Đã làm
+- Migration `20261212014342_lifestyle_habits.sql`: hai bảng mới `lifestyle_settings` (số khe tối đa 1 đến 3, mặc định 3, cùng các ngưỡng để dành cho đợt 4) và `habits` (tên, kiểu xây hoặc bỏ, vùng slot/foundation/queue, thứ tự, năm ô của thẻ, ngày trong tuần, ngày vào khe). Cả hai chỉ cho ứng dụng đọc; mọi lần ghi đi qua RPC `mutate` với bốn loại mới `habit`, `habit-delete`, `habit-order`, `lifestyle`. Không đổi bảng cũ.
+- Màn Nếp sống thật: ba vùng Khe đang xây, Nền đã có, Hàng chờ; khe trống hiện "Khe trống"; khe đầy thì nút "Đưa vào khe" bị khóa kèm lời giải thích; hàng chờ đổi thứ tự bằng nút lên, xuống.
+- Thẻ thói quen năm ô: Tín hiệu, Phiên bản đầy đủ, Phiên bản nhỏ nhất cho ngày tệ, Niềm vui ngay lúc làm, Lý do sâu; chọn ngày trong tuần; kiểu xây hoặc bỏ; xóa có hỏi lại.
+- Cài đặt có mục "Nếp sống" chọn 2 khe hoặc 3 khe; không cho giảm dưới số thói quen đang ở khe.
+- Kiểm thử: `npm test` 61/61, `npm run test:db` đạt, `npx playwright test` 75/75 (thêm `tests/ui/habits.spec.mjs`, có ca mất mạng rồi gửi lại). Ảnh ở thư mục dự án `super-day/p1-dot-3/`.
+
+### Còn lại
+- Migration đợt 3 đã chạy lên Supabase thật ngày 12/12/2026 lúc 8:43 (anh đồng ý), phiên bản 20261212014342. Trước khi chạy đã kiểm hàm `mutate` trên Supabase khớp bản đợt 2 và lưu định nghĩa cũ vào `sao_luu.ham_mutate_truoc_p1_dot3`. Sau khi chạy: 76 việc, 34 ngày không đổi (so mã băm), thử ghi bằng tài khoản thật rồi hủy, không để lại dòng nào.
+- Điểm 66 ngày, nhãn "đang hình thành", "gần thành nền" và gợi ý tốt nghiệp làm ở đợt 4.
 
 ## P1 đợt 2, 12/12/2026: màn Hôm nay "1 + 2" và thanh điều hướng năm mục
 
