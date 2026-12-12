@@ -2,6 +2,14 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 12/12/2026 21:30: chuyển Super Day sang ngăn riêng super_day (CHƯA chạy trên Supabase thật)
+
+- Luật riêng việc này: không chạy SQL thật khi anh chưa duyệt từng tệp. Không đụng `content_*` (Super Content) và `gp_*` cùng kho ảnh `gp_photos` (ứng dụng khác, chưa rõ của ai).
+- Tệp: `supabase/migrations/20261212140000_move_to_super_day_schema.sql` (chuyển + sao lưu vào `sao_luu.*_truoc_doi_ngan` + lớp nối tạm), `supabase/pending/drop_public_bridge.sql` (xóa lớp nối, chạy sau khoảng 7 ngày), `supabase/pending/cron_log_cleanup.sql` (dọn nhật ký cron, giữ 7 ngày), `supabase/rollback/super_day_back_to_public.sql` (quay lại).
+- Mã: `src/lib/api.js` và `supabase/functions/reminders/index.ts` thêm `db: { schema: 'super_day' }`. Lịch cron `super-day-reminders` chỉ gọi URL Edge Function, không trỏ tên bảng, nên không phải đổi.
+- Kiểm thử: `npm run test:db` có hai luồng (chuyển, lớp nối, xóa lớp nối; và chuyển rồi quay lại chạy lại toàn bộ kiểm thử cũ trên public). `npm test` 62/62, Playwright 82/82 (ca mới kiểm mọi yêu cầu REST mang ngăn super_day).
+- Thứ tự chạy: (1) SQL chuyển; (2) thêm super_day vào Exposed schemas; (3) gộp PR (đăng ứng dụng và Edge Function); (4) kiểm bản thật; (5) sau khoảng 7 ngày xóa lớp nối. Không gộp PR trước bước 1 và 2.
+
 ## 12/12/2026 20:20: duyệt và xuất bản 58 câu chuyện còn lại
 
 - Anh cho phép kiểm chứng, sửa và xuất bản nốt 58 bài. Đã đọc đối chiếu cả 58 bài với nguồn. Sửa 13 chỗ: DL-31 (Simon Coencas không bị đưa đến Buchenwald; ông bị buộc về Paris, 1942 bị giam ở Drancy, người thân bị sát hại ở Auschwitz, theo trang Lascaux của Bộ Văn hóa Pháp), DL-18 (moai phần lớn quay lưng ra biển), DL-23 (phù điêu khoảng 2.500 mét vuông), DN-26 (Meitner nhận tiến sĩ năm 1906), cùng chữ lặp ở DL-18, DL-19, DN-02, DN-04, DN-06, DN-14.

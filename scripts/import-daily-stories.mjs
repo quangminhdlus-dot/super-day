@@ -82,9 +82,9 @@ export function storyImportSql(stories) {
   const updates = columns.filter(column => column !== 'id').map(column => `${column} = excluded.${column}`);
   const originalFields = columns.map(column => `daily_stories.${column}`).join(', ');
   const importedFields = columns.map(column => `excluded.${column}`).join(', ');
-  return `insert into public.daily_stories (${projection})
+  return `insert into super_day.daily_stories (${projection})
 select ${projection}
-from jsonb_populate_recordset(null::public.daily_stories, $daily_story_import$${payload}$daily_story_import$::jsonb)
+from jsonb_populate_recordset(null::super_day.daily_stories, $daily_story_import$${payload}$daily_story_import$::jsonb)
 on conflict (id) do update set
   ${updates.join(',\n  ')},
   content_verified_at = null,
