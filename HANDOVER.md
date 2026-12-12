@@ -2,6 +2,14 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 12/12/2026 20:20: duyệt và xuất bản 58 câu chuyện còn lại
+
+- Anh cho phép kiểm chứng, sửa và xuất bản nốt 58 bài. Đã đọc đối chiếu cả 58 bài với nguồn. Sửa 13 chỗ: DL-31 (Simon Coencas không bị đưa đến Buchenwald; ông bị buộc về Paris, 1942 bị giam ở Drancy, người thân bị sát hại ở Auschwitz, theo trang Lascaux của Bộ Văn hóa Pháp), DL-18 (moai phần lớn quay lưng ra biển), DL-23 (phù điêu khoảng 2.500 mét vuông), DN-26 (Meitner nhận tiến sĩ năm 1906), cùng chữ lặp ở DL-18, DL-19, DN-02, DN-04, DN-06, DN-14.
+- Migration `20261212131742_publish_remaining_daily_stories.sql` (đã chạy trên Supabase thật): sửa nội dung, đặt 58 bài `published`, `visible_from = 2026-12-13`. Bài hôm nay 12/12 vẫn là DN-15. Vòng quay mới 64 ngày, 63 ngày kiểm thử không trùng bài nào.
+- Migration `20261212131822_daily_stories_typographic_dashes.sql`: ứng dụng hiện chữ thô, nên đổi `---` thành `—` và `--` thành `–` trong tiêu đề, phụ đề và thân bài.
+- Bản sao trước khi sửa: `sao_luu.daily_stories_truoc_duyet_58` (64 dòng). Xóa khi anh thấy ổn.
+- Lưu ý: hàm `daily_story_for_date` chỉ lọc theo `visible_from`, không lọc `publication_status`. Ràng buộc `daily_story_publication_requires_review` vẫn bảo đảm bài đã xuất bản có ngày kiểm chứng.
+
 ## 12/12/2026 19:56: bỏ Việc nhỏ khỏi Hôm nay, cân thanh điều hướng, câu chuyện lặp
 
 - Hôm nay chỉ còn Việc số 1 và Nhịp sống; việc nhỏ đã có trong ngày vẫn hiện dưới "Việc nhỏ còn lại". Ngày cũ mở từ Hành trình vẫn đủ ô 2 và 3.
