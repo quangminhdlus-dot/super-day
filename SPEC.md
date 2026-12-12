@@ -1,0 +1,189 @@
+# SPEC: Super Day, ứng dụng xây dựng lối sống
+
+Nguồn: dự án Business, luồng "Liệt kê thói quen hằng ngày đưa vào Super Day", ngày 12/12/2026, phiên bản 3. Trạng thái: **anh đã duyệt ngày 12/12/2026, 7:21** (còn một điểm nhỏ ở mục Cần anh chốt).
+
+Tài liệu nghiên cứu gốc (nằm trong thư mục dự án Business, `thoi-quen-super-day/`):
+- 01 Danh sách thói quen hằng ngày của anh để đưa vào Super Day
+- 05 Khoa học hình thành thói quen và Super Day thành trung tâm lối sống (bản anh đồng ý ngày 12/12)
+
+## Mục tiêu và người dùng chính
+
+Super Day nâng cấp từ ứng dụng "ba việc quan trọng mỗi ngày" thành **ứng dụng xây dựng lối sống**: vừa giữ ba việc quan trọng, vừa là một "phòng tập thói quen" giúp người dùng xây thói quen tốt và bỏ thói quen xấu theo năm tháng, có nhắc nhở, có đánh dấu hoàn thành, và đo được thói quen đã tự động đến đâu.
+
+Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (web app thêm vào Màn hình chính) và trên máy tính Windows (chạy như một ứng dụng). Anh vừa dùng cho bản thân, vừa kiểm chứng quá trình hình thành thói quen để sau này chia sẻ cho cộng đồng.
+
+## Vấn đề và bằng chứng từ nghiên cứu
+
+- Những thói quen anh thấy rất quan trọng nhưng chưa duy trì được: dậy sớm, vận động, học tiếng Anh, thiền tầm nhìn.
+- Super Day hiện chỉ có ba ô việc mỗi ngày (khóa ở cơ sở dữ liệu), Lịch không lặp lại, và ba lời nhắc cố định. Không có chỗ cho thói quen lặp lại. Nhập thói quen vào ba ô việc sẽ phá triết lý "ba việc quan trọng".
+- Thói quen cần trung vị 59 đến 66 ngày, trung bình 106 đến 154 ngày, dao động 4 đến 335 ngày để thành tự động (Lally 2010; Singh 2024). Lỡ một ngày không làm hỏng quá trình (Lally 2010).
+- Tự ghi lại tiến độ giúp đạt mục tiêu, mạnh hơn khi ghi ra thật (Harkin 2016, 138 nghiên cứu).
+- Chuỗi ngày liên tục bị đứt, nếu được làm nổi bật, làm người dùng bỏ cuộc nhiều hơn (Silverman và Barasch 2023).
+- Bốn câu hỏi đo mức tự động (SRBAI, Gardner 2012) cho kết quả gần trùng bộ đo đầy đủ (tương quan 0,92, hơn 11.000 người).
+- Nhắc theo giờ và gắn vào việc sẵn có cho kết quả như nhau (Keller 2021, 192 người, 84 ngày).
+- Bắt đầu vào mốc mới (đầu tuần, đầu tháng) tăng động lực (Dai, Milkman, Riis 2014).
+
+## Quyết định đã chốt
+
+| Quyết định | Lý do | Ngày |
+| --- | --- | --- |
+| Super Day là ứng dụng xây dựng lối sống, trung tâm lối sống của anh | Một nơi duy nhất để rèn thói quen tốt theo năm tháng | 12/12/2026 7:08 |
+| Vẫn là web app trên iPhone; trên Windows dùng như một ứng dụng | Chưa làm ứng dụng iOS được; muốn dùng trên máy tính như app | 12/12/2026 6:39 |
+| Thói quen chia hai loại: nhắc nhở và đánh dấu hoàn thành | Việc lớn cần tích, việc nhỏ nối chuỗi chỉ cần nhắc | 12/12/2026 6:39 |
+| Mô hình ba khe xây, vùng nền đã có, hàng chờ, cùng toàn bộ đề xuất ở tệp 05 | Anh đồng ý đề xuất | 12/12/2026 7:08 |
+| Ba khe đầu tiên: nhịp ngủ và dậy; vận động; bỏ điện thoại khỏi phòng ngủ | Anh chọn | 12/12/2026 7:08 |
+| Giờ dậy cố định 5:30 | Anh chọn | 12/12/2026 7:08 |
+| Thiền tầm nhìn tối Chủ nhật là nghi thức tuần, không chiếm khe | Việc mỗi tuần một lần không thành tự động theo cách hằng ngày | 12/12/2026 7:08 |
+| Tiếng Anh vào hàng chờ | Anh để sau | 12/12/2026 7:08 |
+| Việc quan trọng trong ngày tách riêng khỏi thói quen | Thói quen như chạy bộ không còn chiếm ô việc quan trọng | 12/12/2026 7:15 |
+| Mọi mốc giờ do người dùng tự chọn, không cố định trong ứng dụng | Sau này nhiều người dùng, mỗi người một mốc giờ | 12/12/2026 7:15 |
+| Mỗi thói quen có chấm điểm và theo dõi chặt chẽ khi mở ra xem | Anh muốn xem và chấm từng thói quen | 12/12/2026 7:15 |
+| Màn Hôm nay theo kiểu "1 + 2": một Việc số 1 bắt buộc, tối đa hai việc nhỏ hoặc lời nhắc | Thực tế chỉ một việc là việc quan trọng thật; không nghiên cứu nào chứng minh con số 3; kế hoạch chi tiết mất tác dụng khi nhiều việc | 12/12/2026 7:21 |
+
+## Hướng đã loại và vì sao
+
+- Kiểu B, chỉ một việc quan trọng và danh sách "Đừng quên" không giới hạn: danh sách không giới hạn dễ phình thành danh sách việc dài.
+
+- Nhập thói quen vào ba ô việc của màn Hôm nay: phá triết lý ba việc quan trọng và không đủ chỗ.
+- Hiện chuỗi ngày liên tục kiểu "30 ngày không đứt": chuỗi bị đứt làm người dùng bỏ cuộc (Silverman và Barasch 2023). Thay bằng tỉ lệ tuần.
+- Coi "nhắc theo giờ cản việc thành thói quen" (Stawarz 2015): bị thử nghiệm lớn hơn Keller 2021 bác bỏ.
+- Đếm một con số ngày cố định (21 ngày hay 66 ngày) làm vạch đích: mỗi người khác nhau rất nhiều; thay bằng đo mức tự động.
+
+## Câu chuyện người dùng theo ưu tiên
+
+### P1, bắt buộc cho bản đầu
+
+**P1.1. Màn hình Nếp sống có ba vùng.**
+Người dùng thấy ba vùng: Khe đang xây (nổi bật), Nền đã có, Hàng chờ. Màn Hôm nay và ba việc quan trọng giữ nguyên.
+- Ca nghiệm thu: Khi khe đang xây đã đủ số khe tối đa thì nút đưa thói quen từ hàng chờ vào khe bị khóa, kèm dòng giải thích.
+- Ca nghiệm thu: Số khe tối đa mặc định là 3, chỉnh được trong Cài đặt thành 2.
+
+**P1.2. Thẻ thói quen có năm ô.**
+Mỗi thói quen có: tín hiệu ("sau khi… thì tôi…" hoặc giờ cố định), phiên bản đầy đủ, phiên bản nhỏ nhất cho ngày tệ, niềm vui ngay lúc làm, lý do sâu. Thói quen có hai kiểu: **xây** (làm một việc) và **bỏ** (không làm một việc). Thói quen có lịch theo ngày trong tuần.
+- Ca nghiệm thu: Khi tạo thói quen vận động chọn thứ 2 đến thứ 6 thì thứ 7 và Chủ nhật thói quen đó không hiện để tích.
+
+**P1.3. Tích hoàn thành mỗi ngày.**
+Mỗi thói quen trong khe có ba lựa chọn trong ngày: làm bản đầy đủ, làm bản nhỏ nhất, chưa làm. Thói quen kiểu bỏ có lựa chọn "giữ được hôm nay".
+- Ca nghiệm thu: Khi chọn "làm bản nhỏ nhất" thì ngày đó vẫn được tính là đạt trong tỉ lệ tuần.
+
+**P1.4. Tỉ lệ tuần thay cho chuỗi ngày, và xử lý ngày lỡ.**
+Mỗi thói quen hiện tỉ lệ tuần, ví dụ 5 trên 7 (tính trên số ngày có lịch). Không dùng màu đỏ hay lời trách khi lỡ.
+- Ca nghiệm thu: Khi hôm qua thói quen bị lỡ thì hôm nay thẻ hiện câu hỏi "Hôm qua điều gì cản trở?" với ô ghi ngắn và ô viết câu "nếu… thì…" mới; đồng thời gợi ý làm bản nhỏ nhất hôm nay.
+
+**P1.5. Nhắc nhở theo chuỗi.**
+Một thông báo có thể chứa cả một chuỗi việc. Người dùng đặt giờ, ngày trong tuần và nội dung chuỗi. Dùng hệ thống thông báo OneSignal đang có.
+- Ca nghiệm thu: Khi chuỗi buổi sáng đặt 5:30 thì đúng 5:30 điện thoại nhận một thông báo liệt kê cả chuỗi, kể cả khi màn hình đang tắt.
+- Lưu ý từ HANDOVER.md: lỗi "nhắc giờ khi tắt màn hình" (việc B0) chưa sửa. Lỗi này phải sửa trước, vì nhắc nhở là phần lõi của bản này.
+
+**P1.6. Nghi thức tối Chủ nhật.**
+Tối Chủ nhật có một nhắc nhở mở nghi thức gồm hai phần: thiền tầm nhìn đầy đủ (có ô tích) và rà soát tuần khoảng 5 phút. Phần rà soát hỏi 4 câu mức tự động cho mỗi thói quen đang trong khe, mỗi câu chấm từ 1 (hoàn toàn không đồng ý) đến 7 (hoàn toàn đồng ý):
+1. Việc này là việc tôi làm một cách tự động.
+2. Việc này là việc tôi làm mà không cần cố nhớ.
+3. Việc này là việc tôi làm mà không cần suy nghĩ.
+4. Việc này là việc tôi bắt đầu làm trước khi kịp nhận ra mình đang làm.
+- Ca nghiệm thu: Khi đã có từ 2 tuần trả lời thì mỗi thói quen có biểu đồ đường mức tự động theo tuần, cạnh tỉ lệ tuần.
+
+**P1.7. Tốt nghiệp và mở khe.**
+Ứng dụng đề xuất tốt nghiệp khi đủ hai điều kiện: điểm trung bình 4 câu từ 5,5 trở lên trong 2 tuần liên tiếp, và tỉ lệ từ 5 trên 7 trở lên trong 4 tuần gần nhất. Hai ngưỡng này là ngưỡng khởi điểm, chỉnh được trong Cài đặt. Người dùng xác nhận thì thói quen chuyển sang Nền đã có và tắt nhắc. Khe trống thì ứng dụng mời đưa thói quen đầu hàng chờ vào, với ngày bắt đầu mặc định là thứ Hai kế tiếp hoặc ngày đầu tháng (người dùng chọn).
+- Ca nghiệm thu: Khi thói quen đạt đủ hai ngưỡng thì rà soát tuần hiện đề xuất tốt nghiệp, không tự chuyển khi chưa xác nhận.
+
+**P1.8. Mốc giờ do người dùng chọn.**
+Không có giờ nào cố định trong mã. Mỗi thói quen, mỗi chuỗi nhắc và nghi thức tuần đều có giờ và ngày do người dùng đặt, sửa được bất cứ lúc nào. Lần đầu dùng, ứng dụng hỏi giờ dậy, rồi gợi ý các mốc khác tính từ giờ dậy: giờ lên giường sớm hơn giờ dậy 7 tiếng 30 phút, mốc điện thoại ra khỏi phòng sớm hơn giờ lên giường 45 phút. Người dùng chấp nhận hoặc sửa từng mốc.
+- Ca nghiệm thu: Khi người dùng đổi giờ dậy từ 5:30 sang 6:00 thì ứng dụng hỏi có muốn dời các mốc gợi ý theo không, và không tự dời khi chưa được đồng ý.
+
+**P1.9. Màn chi tiết thói quen có chấm điểm.**
+Mở một thói quen thì thấy:
+1. Điểm làm: tỉ lệ tuần này và biểu đồ cột 6 tuần gần nhất.
+2. Điểm tự động: điểm trung bình 4 câu hỏi (1 đến 7) và đường cong theo tuần, có vạch ngưỡng tốt nghiệp.
+3. Số đo riêng của thói quen, không bắt buộc: người dùng chọn một con số để ghi khi tích, ví dụ giờ rời giường thật, số phút tập, nhịp tim cuối buổi. Màn chi tiết hiện trung bình tuần của con số đó.
+4. Nhãn mức thành nếp theo điểm tự động: dưới 3 là "Đang khởi động", từ 3 đến dưới 5,5 là "Đang hình thành", từ 5,5 là "Gần thành nếp". Ngưỡng nhãn là đề xuất, chỉnh được.
+5. Ngày thứ mấy kể từ khi vào khe, so với mốc kiểm tra 66 ngày.
+6. Danh sách trở ngại đã ghi và câu "nếu… thì…" tương ứng.
+- Ca nghiệm thu: Khi thói quen "Dậy" có số đo "giờ rời giường thật" và tuần đã ghi 5:32, 5:40, 5:30 thì màn chi tiết hiện trung bình 5:34.
+
+**P1.10. Sắp xếp lại màn Hôm nay theo kiểu A "1 + 2".** (anh chốt 12/12/2026 7:21; bản phác ở dự án Business, thư mục `super-day/phac/`)
+- Kiểu A, "1 + 2" (đã chốt): ô thứ nhất là **Việc số 1**, bắt buộc, có ô câu "nếu… thì…". Hai ô còn lại là **Việc nhỏ hoặc lời nhắc**, không bắt buộc, mỗi ô có thể gắn giờ nhắc. Dùng lại cột `slot` 1 đến 3 sẵn có, không cần đổi giới hạn trong cơ sở dữ liệu. Báo cáo tuần, tháng tính tỉ lệ thành công chính theo Việc số 1.
+- Dưới phần việc là khối **Nếp sống hôm nay**, hiện các thói quen trong khe có lịch hôm nay để tích nhanh (Đủ, Nhỏ, Chưa; thói quen kiểu bỏ thì Giữ, Lỡ). Thanh điều hướng thêm mục Nếp sống, thành năm mục: Hôm nay, Nếp sống, Hành trình, Giai đoạn, Ý tưởng.
+- Ca nghiệm thu: Khi đã có việc cũ trong ô 2 và 3 từ trước khi nâng cấp thì dữ liệu cũ vẫn hiện đúng, không mất.
+- Ca nghiệm thu: Năm mục điều hướng không tràn ở chiều ngang 320 điểm ảnh với cả ba cỡ chữ.
+
+**P1.11. Dùng như ứng dụng trên Windows và nhận thông báo trên cả hai máy.**
+- Ca nghiệm thu: Trên Windows, cài Super Day từ trình duyệt, ứng dụng có biểu tượng trong menu Start, mở trong cửa sổ riêng, bố cục dùng tốt ở 1366 và 1920 điểm ảnh chiều ngang.
+- Ca nghiệm thu: Thông báo nhắc nhở đến được trên Windows khi đã đóng cửa sổ ứng dụng, và trên iPhone khi màn hình tắt. Có hướng dẫn cài và bật thông báo trong ứng dụng, viết tiếng Việt, đúng tên nút.
+
+### P2
+
+- **P2.1. Vùng Nền đã có theo dõi nhẹ:** mỗi tuần hỏi một lần "Tuần này thói quen này còn giữ không?"; nếu trả lời không trong 2 tuần liền thì đề xuất đưa lại vào khe. Ca nghiệm thu: Khi trả lời "không" 2 tuần liền thì rà soát tuần hiện đề xuất đưa lại vào khe.
+- **P2.2. Giảm nhắc dần:** khi điểm mức tự động vượt 4 thì đề xuất giảm tần suất nhắc. Ca nghiệm thu: đề xuất hiện ở rà soát tuần, người dùng chọn giữ hoặc giảm.
+- **P2.3. Câu neo tầm nhìn** ở đầu màn Hôm nay (người dùng tự viết), dùng cho lúc xỏ dép, đi giày, không có thông báo.
+- **P2.4. Xuất dữ liệu JSON** gồm cả thói quen, nhật ký tích, câu trả lời rà soát và điểm mức tự động, để anh dùng làm dữ liệu kiểm chứng và chia sẻ.
+
+### P3
+
+- Gửi tóm tắt tuần cho một người được chọn hoặc cho Claude để nhận xét.
+- Tự lấy số bước, giấc ngủ từ Apple Health.
+- Phiên bản "Phòng tập thói quen 66 ngày" cho hội viên Champion.
+
+## Nội dung và dữ liệu cần có
+
+### Dữ liệu khởi tạo cho tài khoản của anh
+
+**Khe 1. Nhịp ngủ và dậy (kiểu xây, 7 ngày).**
+- Tín hiệu: báo thức 5:30.
+- Phiên bản đầy đủ: rời giường trong 15 phút sau 5:30, và tắt đèn lên giường lúc 21:45 đến 22:00 (cách giờ dậy khoảng 7 tiếng 30 phút đến 7 tiếng 45 phút, để ngủ thật khoảng 7 tiếng).
+- Phiên bản nhỏ nhất: dù đêm trước ngủ muộn vẫn rời giường lúc 5:30, bù bằng giấc trưa ngắn.
+- Chuỗi buổi sáng gắn vào giờ dậy (nhắc, không tích riêng): cốc nước ấm 300 đến 500 ml, ra chỗ có ánh sáng, Hơi thở tỏa sáng khoảng 5 phút, thiền tầm nhìn 13 phút, chọn việc số 1.
+- Lưu ý nội dung: lúc 5:30 mùa đông trời còn tối, nên bước ánh sáng ghi là "bật đèn sáng ngay khi dậy, ra ánh sáng tự nhiên khi trời sáng". Đây là gợi ý của em, chưa kiểm nghiên cứu riêng cho đèn trong nhà.
+- Lý do sâu: anh tự viết.
+
+**Khe 2. Vận động (kiểu xây, thứ 2 đến thứ 6, 30 phút).**
+- Thứ 2, 4, 6: chạy chậm đều (5 phút đi nhanh, 22 phút chạy ở 132 đến 150 nhịp mỗi phút, 3 phút thả lỏng), hoặc đi bộ quy đổi khoảng 50 phút.
+- Thứ 3, 5: cơ bắp 6 bài (ngồi xổm, chùng chân, hít đất, kéo dây, nâng hông, plank), mỗi bài 8 đến 15 lần, 2 đến 3 lượt.
+- Phiên bản nhỏ nhất (đề xuất): đi bộ nhanh 10 phút.
+- Niềm vui ngay lúc làm (đề xuất): chỉ nghe sách nói hoặc nhạc yêu thích khi tập.
+- Tín hiệu và giờ tập: anh tự đặt trong ứng dụng.
+
+**Khe 3. Bỏ điện thoại khỏi phòng ngủ (kiểu bỏ, 7 ngày).**
+- Cách làm: điện thoại sạc ngoài phòng ngủ, đèn vàng dịu trong phòng, giường chỉ để ngủ. Thay thế tại chỗ: một cuốn sách giấy cạnh giường. Dùng đồng hồ báo thức riêng cho 5:30.
+- Mốc giờ: anh tự đặt trong ứng dụng; ứng dụng gợi ý 21:00, tức khoảng 45 phút trước giờ lên giường.
+- Đạt khi: điện thoại nằm ngoài phòng ngủ cả đêm.
+
+**Nghi thức tuần, tối Chủ nhật:** thiền tầm nhìn đầy đủ khoảng 28 phút (tích) và rà soát tuần khoảng 5 phút. Giờ bắt đầu: anh tự đặt; ứng dụng gợi ý 20:00 để xong trước mốc điện thoại ra khỏi phòng.
+
+**Chuỗi nhắc nhở (theo giờ dậy 5:30):**
+1. 5:30, chuỗi buổi sáng như khe 1.
+2. 12:30, chuỗi giữa ngày: ly caffeine cuối trước 13:00, uống đủ nước, ngủ trưa 20 phút trước 15:00.
+3. Giờ tập, thứ 2 đến thứ 6: hôm nay là buổi gì, vùng nhịp tim.
+4. Mốc giờ khe 3: đèn dịu, điện thoại ra ngoài phòng, không rượu bia.
+5. 15 phút trước giờ lên giường.
+6. Tối Chủ nhật: mở nghi thức tuần.
+
+**Nền đã có:** cốc nước ấm buổi sáng (anh đã làm hơn nửa năm), ngủ trưa 20 phút.
+
+**Hàng chờ, theo thứ tự:**
+1. Học tiếng Anh (tối kể tiếng Việt cho Claude, sáng nói lại tiếng Anh).
+2. Thiền tử tế mạnh mẽ với chính mình, tối thứ 3 và thứ 6, khoảng 10 phút.
+3. Viết việc số 1 cho ngày mai lúc tối.
+4. Tắm nước ấm khoảng 90 phút trước giờ ngủ.
+5. Ăn uống (chờ nghiên cứu riêng).
+
+### Văn bản trong ứng dụng
+Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và ý nghĩa của 66 ngày ("66 ngày là mốc kiểm tra, có người xong sớm, có người cần đến 5 tháng") lấy từ tệp 05.
+
+## Ngoài phạm vi bản này
+
+- Ứng dụng iOS trên App Store và ứng dụng Windows đóng gói riêng.
+- Tài khoản cho hội viên, nhóm nhỏ, cộng đồng.
+- Đồng bộ với Strava, Garmin, Apple Health.
+- AI tự nhận xét hay tự sinh nội dung trong tài khoản.
+
+## Cần anh chốt
+
+- Giờ tập vận động, mốc điện thoại ra khỏi phòng (em đề xuất 21:00) và giờ nghi thức tối Chủ nhật (em đề xuất 20:00) nay là cài đặt anh tự chọn trong ứng dụng, không cần chốt trong SPEC.
+- [CẦN ANH CHỐT] Cách chạy như ứng dụng trên Windows: em đề xuất cài web app hiện có qua trình duyệt Microsoft Edge (một mã nguồn cho cả hai máy, Edge nhận thông báo khi đã đóng cửa sổ), không làm ứng dụng đóng gói riêng.
+
+## Lịch sử thay đổi
+
+- 12/12/2026: bản nháp 1, viết từ tệp 01 và tệp 05 của dự án Business.
+- 12/12/2026 7:21: anh chọn kiểu A và duyệt SPEC, phiên bản 3.
+- 12/12/2026 7:15: bản nháp 2 theo ý anh. Thêm P1.8 mốc giờ do người dùng chọn (thay cho các giờ cố định ở mục Cần anh chốt), P1.9 màn chi tiết thói quen có chấm điểm, P1.10 sắp xếp lại màn Hôm nay hai kiểu A và B.
