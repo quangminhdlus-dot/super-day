@@ -74,7 +74,7 @@ test('Task editing, completion and journal autosave survive navigation and reloa
   await page.locator('[data-reflection]').fill('Hôm nay đã tập trung vào ba điều quan trọng.');
   if (await page.locator('[data-complete="1"]').getAttribute('aria-pressed') === 'false') await page.locator('[data-complete="1"]').click();
   await expect(page.locator('[data-complete="1"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.progress-summary')).toContainText('/3 việc');
+  await expect(page.locator('.progress-summary')).toContainText('1/1 Việc số 1');
   await navigate(page, 'journey');
   await navigate(page, 'today');
   await page.reload();

@@ -1587,7 +1587,7 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .reminder-snooze { margin-bottom: 12px; }
 .reminder-snooze h3 { margin-bottom: 5px; }
 @media (max-width: 1023px) {
-  .sidebar nav { grid-template-columns: repeat(4, minmax(0,1fr)); gap: 3px; }
+  .sidebar nav { grid-template-columns: repeat(5, minmax(0,1fr)); gap: 2px; }
   .nav-item { padding-inline: 1px; font-size: calc(12px * var(--font-scale)); }
   .nav-item > .icon { width: 21px; height: 21px; }
   .topbar .save-state { font-size: calc(11px * var(--font-scale)); }
@@ -1656,3 +1656,41 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .workspace-heading-actions .workspace-add { margin: 0; }
 .workspace-search input:focus-visible { outline: none; }
 .workspace-search:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* P1 đợt 2: màn Hôm nay "1 + 2" (SPEC P1.10) và trang Nếp sống. */
+.task-group-label { margin: 4px 4px -2px; color: var(--accent-readable); font-size: var(--text-xs); font-weight: 700; letter-spacing: .02em; }
+.task-group-label > span { color: var(--muted); font-weight: 400; letter-spacing: 0; margin-left: 4px; }
+.task-group-label.small-label { margin-top: 10px; }
+.day-editor .task-first { border-color: var(--accent-border, #c9d3bd); background: #fffdf8; }
+.day-editor .task-first textarea[data-task] { font-weight: 700; }
+.if-then { padding: 0 0 4px; border-top: 1px dashed #e3dccf; }
+.if-then > textarea { display: block; width: 100%; min-height: 40px; padding: 8px 0 4px; border: 0; background: none; resize: none; overflow: hidden; font-size: max(16px, var(--text-sm)); line-height: 1.5; color: var(--ink); overflow-wrap: anywhere; }
+.if-then > textarea::placeholder { color: #6d7466; }
+.if-then > textarea:disabled { opacity: .55; }
+.day-editor .task-small .task-main { grid-template-columns: 44px minmax(0, 1fr) auto; }
+.task-reminder { display: flex; align-items: center; gap: 2px; align-self: center; }
+.task-time-chip { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 44px; min-height: 44px; padding: 0 8px; border-radius: 12px; color: var(--muted); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.task-time-chip > .icon { width: 18px; height: 18px; }
+.task-reminder.has-time .task-time-chip { background: #eef1e6; color: var(--accent-readable); font-weight: 700; }
+.task-reminder { position: relative; }
+.task-reminder > input[type="time"] { position: absolute; left: 0; top: 0; width: 100%; height: 100%; max-width: var(--chip-width, 100%); opacity: 0; font-size: 16px; cursor: pointer; border: 0; padding: 0; }
+.task-reminder.has-time > input[type="time"] { width: calc(100% - 36px); }
+.task-reminder > input[type="time"]:disabled { cursor: default; }
+.task-reminder:has(input:disabled) .task-time-chip { opacity: .45; }
+.task-reminder:has(input:focus-visible) .task-time-chip { outline: 2px solid var(--accent-border); }
+.task-time-clear { display: inline-grid; place-items: center; width: 36px; min-height: 44px; color: var(--muted); border-radius: 10px; }
+.task-time-clear > .icon { width: 16px; height: 16px; }
+.daily-progress .progress-summary { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.small-progress { color: var(--muted); font-size: var(--text-xs); }
+.small-report { margin-top: 10px; color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+.journey-ring small { max-width: 8em; text-align: center; line-height: 1.3; }
+.habits-intro { display: grid; gap: 14px; max-width: 760px; }
+.habit-zones { display: grid; gap: 10px; list-style: none; margin: 0; padding: 0; }
+.habit-zone { padding: 14px 16px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); }
+.habit-zone.is-building { border-color: #b9c7a8; background: #f1f4e9; }
+.habit-zone > strong { display: block; color: var(--accent-readable); margin-bottom: 4px; }
+.habit-zone > p, .habits-note, .habits-coming { color: var(--muted); line-height: 1.6; }
+.habits-coming { font-size: var(--text-xs); }
+@media (min-width: 900px) { .habit-zones { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.day-editor .task-first .task-main, .day-editor .task-small .task-main { align-items: start; }
+.day-editor .task-first .task-check, .day-editor .task-small .task-check { margin-top: 2px; }

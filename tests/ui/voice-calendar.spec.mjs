@@ -143,7 +143,7 @@ test('Today displays only the account-day events in time order and refreshes the
   await expect(today.locator('li strong')).toHaveText(['Đi bộ', event.title]);
   await expect(today).toContainText('Hà Nội');
   await expect(today).toContainText('Đặt bàn trước.');
-  await expect(page.getByRole('region', { name:'Ba việc quan trọng' })).toBeVisible();
+  await expect(page.getByRole('region', { name:'Việc số 1 và việc nhỏ' })).toBeVisible();
   await page.evaluate(account => localStorage.setItem('super-day:opening:v1:account:' + account + ':2026-12-04', '1'), owner);
   await page.clock.setFixedTime(new Date('2026-12-03T18:00:00Z'));
   await page.reload();

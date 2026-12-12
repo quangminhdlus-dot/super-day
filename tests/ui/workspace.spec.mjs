@@ -14,7 +14,7 @@ const save = page => modal(page).getByRole('button', { name: 'Lưu', exact: true
 
 test('Journey is primary, Calendar is secondary, and settings returns to the current view', async ({ page }) => {
   await page.goto('./?view=today');
-  await expect(page.getByRole('navigation').getByRole('button')).toHaveText(['Hôm nay', 'Hành trình', 'Giai đoạn', 'Ý tưởng']);
+  await expect(page.getByRole('navigation').getByRole('button')).toHaveText(['Hôm nay', 'Nếp sống', 'Hành trình', 'Giai đoạn', 'Ý tưởng']);
   await nav(page, 'journey').tap();
   await expect(page.locator('.journey-overview')).toBeVisible();
   await expect(page.locator('.workspace-calendar')).toHaveCount(0);

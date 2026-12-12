@@ -1,4 +1,4 @@
-import { DEFAULT_ZONE, localDate, shiftDate, dateLabel, weekDates, monthDates, stats, outstanding, blankData, demoData, applyMutation } from './lib/domain.js';
+import { DEFAULT_ZONE, localDate, shiftDate, dateLabel, weekDates, monthDates, firstTaskStats, smallTaskStats, carrySlot, outstanding, blankData, demoData, applyMutation } from './lib/domain.js';
 import { configured, config, getClient, loadAccount, mutate, edge, loadWorkspaceList, writeWorkspaceList, confirmCalendarReminders } from './lib/api.js';
 import { FONT_OPTIONS, readAppearance, storeAppearance, applyAppearance, saveAccountAppearance } from './lib/appearance.js';
 import { signInPassword, changePassword, needsPasswordReauth, passwordErrorMessage } from './lib/auth.js';
@@ -38,7 +38,7 @@ const paths = {
   cloud: '<path d="M7 18a5 5 0 1 1 1-10 6 6 0 0 1 11 3 4 4 0 0 1-1 8H7Z"/>', plus: '<path d="M12 5v14M5 12h14"/>',
   type: '<path d="M4 5h16M12 5v16M8 21h8M3 12h5m-2.5 0v9"/>', target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   mic: '<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
-  moon: '<path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/>', heart: '<path d="M20 5c-4-4-8 1-8 1S8 1 4 5s0 9 8 15c8-6 12-11 8-15Z"/>'
+  moon: '<path d="M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z"/>', sprout: '<path d="M12 21v-9"/><path d="M12 12c0-4.5 3-7.5 8-7.5 0 5-3 7.5-8 7.5Z"/><path d="M12 14.5C12 11 9.5 9 5 9c0 3.8 2.6 5.5 7 5.5Z"/>', heart: '<path d="M20 5c-4-4-8 1-8 1S8 1 4 5s0 9 8 15c8-6 12-11 8-15Z"/>'
 };
 const brand = `superday<span class="brand-seed" aria-hidden="true"></span>`;
 const icon = (name, cls = '') => `<svg class="icon ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || paths.sun}</svg>`;
@@ -49,7 +49,7 @@ const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 const initialUrl = new URL(location.href);
 const initialView = initialUrl.searchParams.get('view');
-const viewLabels = { today: 'Hôm nay', journey: 'Hành trình', phases: 'Giai đoạn', ideas: 'Ý tưởng', settings: 'Cài đặt' };
+const viewLabels = { today: 'Hôm nay', habits: 'Nếp sống', journey: 'Hành trình', phases: 'Giai đoạn', ideas: 'Ý tưởng', settings: 'Cài đặt' };
 let settingsBack = { view: 'today', panel: 'overview' };
 const state = { appearance: readAppearance(localStorage), data: read('super-day:demo:v1', null) || demoData(), demo: true, user: null, view: Object.hasOwn(viewLabels, initialView) ? initialView : 'today', journeyMode: initialUrl.searchParams.get('panel') === 'calendar' ? 'calendar' : 'overview', selectedDate: null, anchor: localDate(), range: 'week', outbox: [], syncing: false, syncError: '', loading: false, push: null, pushStatus: '', pushInfo: null, pushError: '', pushBusy: false, pushSending: false, booting: configured, authError: '' };
 let syncPromise, loadPromise, toastTimer, stopPushObservation;
@@ -262,7 +262,7 @@ function shell(content) {
   const voice = { ideas: ['idea', 'Nhập ý tưởng bằng giọng nói'], phases: ['roadmap', 'Ghi âm lộ trình'] }[state.view];
   const calendar = state.view === 'journey' && state.journeyMode === 'calendar' && !state.loading && !state.booting;
   return `<div class="app-dock"><aside class="sidebar"><a class="brand" href="./" aria-label="Super Day, trang chủ">${brand}</a>
-    <nav aria-label="Điều hướng chính">${[['today','sun'],['journey','target'],['phases','layers'],['ideas','bulb']].map(([id, ic]) => `<button data-nav="${id}" class="nav-item ${state.view === id ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${viewLabels[id]}</span>${state.view === id ? '<span class="nav-dot"></span>' : ''}</button>`).join('')}</nav>
+    <nav aria-label="Điều hướng chính">${[['today','sun'],['habits','sprout'],['journey','target'],['phases','layers'],['ideas','bulb']].map(([id, ic]) => `<button data-nav="${id}" class="nav-item ${state.view === id ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${viewLabels[id]}</span>${state.view === id ? '<span class="nav-dot"></span>' : ''}</button>`).join('')}</nav>
     <div class="sidebar-bottom"><button class="account" data-action="${state.demo ? 'login' : 'account'}"><span class="avatar">${state.demo ? icon('sun') : e((state.data.profile.display_name || state.user.email)[0].toUpperCase())}</span><span><strong>${state.demo ? 'Không gian của bạn' : e(state.data.profile.display_name || 'Tài khoản của bạn')}</strong><small>${state.demo ? 'Đăng nhập để bắt đầu' : e(state.user.email)}</small></span>${icon('chevron')}</button></div></aside>
     ${voice ? `<button type="button" class="primary-button voice-launch" data-workspace-action="voice-${voice[0]}" aria-label="${voice[1]}" title="${voice[1]}">${icon('mic')}</button>` : ''}
     ${calendar ? `<div class="calendar-launch" role="group" aria-label="Tạo lịch trình"><button type="button" class="primary-button" data-workspace-action="edit-event" aria-label="Thêm lịch trình" title="Thêm lịch trình">${icon('plus')}</button><button type="button" class="primary-button" data-workspace-action="voice-calendar" aria-label="Ghi âm lịch trình" title="Ghi âm lịch trình">${icon('mic')}</button></div>` : ''}</div>
@@ -273,17 +273,28 @@ ${state.view === 'settings' ? `<button class="topbar-avatar" data-action="settin
     </div>`;
 }
 function dailyEditor(date, historical = false) {
-  const tasks = state.data.tasks.filter(t => t.date === date), st = stats(tasks), day = state.data.days.find(d => d.date === date) || { reflection: '', closed_at: null };
-  const completeDay = !!day.closed_at && st.done === 3;
+  const tasks = state.data.tasks.filter(t => t.date === date), day = state.data.days.find(d => d.date === date) || { reflection: '', closed_at: null };
+  const first = tasks.find(t => t.slot === 1), small = smallTaskStats(tasks);
+  // "1 + 2" (SPEC P1.10): a day is complete when Việc số 1 is done; the two small slots are optional.
+  const completeDay = !!day.closed_at && !!first?.completed;
   const children = new Map(state.data.tasks.filter(t => t.previous_task_id).map(t => [t.previous_task_id, t]));
+  const row = slot => {
+    const t = tasks.find(x => x.slot === slot), moved = t && children.get(t.id), isFirst = slot === 1;
+    const name = isFirst ? 'Việc số 1' : 'việc nhỏ ' + (slot - 1);
+    const time = t?.remind_time?.slice(0, 5) || '';
+    const extra = isFirst
+      ? `<div class="if-then"><label class="sr-only" for="if-then-${date}">Nếu… thì… cho Việc số 1</label><textarea id="if-then-${date}" data-if-then="1" data-edit-date="${date}" rows="1" maxlength="1000" autocomplete="off" placeholder="Nếu… thì… (khi gặp trở ngại)" ${!t ? 'disabled' : ''}>${e(t?.if_then)}</textarea></div>`
+      : '';
+    // A compact time chip keeps Today on one iPhone screen; the native picker sits on top of it.
+    const reminder = isFirst ? '' : `<div class="task-reminder ${time ? 'has-time' : ''}"><span class="task-time-chip" aria-hidden="true">${icon('bell')}${time ? `<span>${e(time)}</span>` : ''}</span><input type="time" id="task-time-${date}-${slot}" data-task-time="${slot}" data-edit-date="${date}" value="${e(time)}" step="60" aria-label="Giờ nhắc ${name}" title="Giờ nhắc" ${!t ? 'disabled' : ''}>${time ? `<button type="button" class="task-time-clear" data-clear-task-time="${slot}" data-edit-date="${date}" aria-label="Bỏ giờ nhắc ${name}" title="Bỏ giờ nhắc">${icon('close')}</button>` : ''}</div>`;
+    return `<div class="task ${isFirst ? 'task-first' : 'task-small'} ${t?.completed ? 'is-complete' : ''} ${!t ? 'is-empty' : ''}" data-slot="${slot}"><div class="task-main"><button class="task-check" data-complete="${slot}" data-edit-date="${date}" aria-label="${t?.completed ? 'Bỏ đánh dấu' : 'Hoàn thành'} ${name}" aria-pressed="${!!t?.completed}" ${!t ? 'disabled' : ''}>${t?.completed ? icon('check') : ''}</button><div class="task-content"><label for="task-${date}-${slot}" class="sr-only">${isFirst ? 'Việc số 1' : 'Việc nhỏ hoặc lời nhắc ' + (slot - 1)}</label><textarea id="task-${date}-${slot}" data-task="${slot}" data-edit-date="${date}" rows="1" maxlength="500" autocomplete="off" placeholder="${isFirst ? 'Việc quan trọng nhất hôm nay' : 'Việc nhỏ hoặc lời nhắc'}">${e(t?.title)}</textarea>${extra}${!t?.completed && (moved || t?.carry_canceled || t?.carry_count) ? `<div class="task-meta">${moved ? `<button class="inline-link" data-open-day="${moved.date}">Đã chuyển đến ${e(dateLabel(moved.date, { month: 'numeric' }))} ${icon('arrow')}</button>` : `<span class="carry-label">${t.carry_canceled ? 'Đã xóa việc chuyển tiếp' : 'Đã chuyển ' + t.carry_count + ' lần'}</span>`}</div>` : ''}</div>${reminder}</div>${t && t.carry_count >= 2 && !t.completed ? `<details class="attention-note" ${document.getElementById('reason-' + t.id)?.closest('details')?.open ? 'open' : ''}><summary>Đã chuyển ngày nhiều lần</summary><div><p>Điều gì đang khiến bạn chưa thực hiện được?</p><label class="sr-only" for="reason-${t.id}">Điều khiến bạn chưa thực hiện</label><textarea id="reason-${t.id}" data-reason="${slot}" data-edit-date="${date}" rows="2" maxlength="5000" placeholder="Điều gì đang khiến bạn chưa bắt đầu?">${e(t.reason)}</textarea></div></details>` : ''}${t && !t.completed && !moved && !t.carry_canceled && date < today() ? `<button class="carry-button" data-carry="${t.id}">Chuyển sang hôm nay ${icon('arrow')}</button>` : ''}</div>`;
+  };
 
-  return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''}"><section class="priorities" aria-label="Ba việc quan trọng">
-    <div class="tasks">${[1, 2, 3].map(slot => {
-      const t = tasks.find(x => x.slot === slot), moved = t && children.get(t.id);
-      return `<div class="task ${t?.completed ? 'is-complete' : ''} ${!t ? 'is-empty' : ''}"><div class="task-main"><button class="task-check" data-complete="${slot}" data-edit-date="${date}" aria-label="${t?.completed ? 'Bỏ đánh dấu' : 'Hoàn thành'} việc ${slot}" aria-pressed="${!!t?.completed}" ${!t ? 'disabled' : ''}>${t?.completed ? icon('check') : ''}</button><div class="task-content"><label for="task-${date}-${slot}" class="sr-only">Việc quan trọng ${slot}</label><textarea id="task-${date}-${slot}" data-task="${slot}" data-edit-date="${date}" rows="1" maxlength="500" autocomplete="off" placeholder="${['Việc quan trọng nhất hôm nay', 'Ưu tiên thứ hai của bạn', 'Điều tiếp theo cần hoàn thành'][slot - 1]}">${e(t?.title)}</textarea>${!t?.completed && (moved || t?.carry_canceled || t?.carry_count) ? `<div class="task-meta">${moved ? `<button class="inline-link" data-open-day="${moved.date}">Đã chuyển đến ${e(dateLabel(moved.date, { month: 'numeric' }))} ${icon('arrow')}</button>` : `<span class="carry-label">${t.carry_canceled ? 'Đã xóa việc chuyển tiếp' : 'Đã chuyển ' + t.carry_count + ' lần'}</span>`}</div>` : ''}</div></div>${t && t.carry_count >= 2 && !t.completed ? `<details class="attention-note" ${document.getElementById('reason-' + t.id)?.closest('details')?.open ? 'open' : ''}><summary>Đã chuyển ngày nhiều lần</summary><div><p>Điều gì đang khiến bạn chưa thực hiện được?</p><label class="sr-only" for="reason-${t.id}">Điều khiến bạn chưa thực hiện</label><textarea id="reason-${t.id}" data-reason="${slot}" data-edit-date="${date}" rows="2" maxlength="5000" placeholder="Điều gì đang khiến bạn chưa bắt đầu?">${e(t.reason)}</textarea></div></details>` : ''}${t && !t.completed && !moved && !t.carry_canceled && date < today() ? `<button class="carry-button" data-carry="${t.id}">Chuyển sang hôm nay ${icon('arrow')}</button>` : ''}</div>`;
-    }).join('')}</div>
-    <div class="daily-progress"><div class="progress-summary"><strong>${st.done}/3<span> việc</span></strong></div>
-    <div class="progress-track" role="progressbar" aria-label="Tiến độ ba việc" aria-valuenow="${st.done}" aria-valuemin="0" aria-valuemax="3"><span style="width:${st.done / 3 * 100}%"></span></div></div></section>
+  return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''}"><section class="priorities" aria-label="Việc số 1 và việc nhỏ">
+    <div class="tasks"><p class="task-group-label first-label" id="first-label-${date}">Việc số 1</p>${row(1)}
+    <p class="task-group-label small-label">Việc nhỏ hoặc lời nhắc <span>không bắt buộc</span></p>${row(2)}${row(3)}</div>
+    <div class="daily-progress"><div class="progress-summary"><strong>${first?.completed ? 1 : 0}/1<span> Việc số 1</span></strong>${small.total ? `<small class="small-progress">Việc nhỏ ${small.done}/${small.total}</small>` : ''}</div>
+    <div class="progress-track" role="progressbar" aria-label="Tiến độ Việc số 1" aria-valuenow="${first?.completed ? 1 : 0}" aria-valuemin="0" aria-valuemax="1"><span style="width:${first?.completed ? 100 : 0}%"></span></div></div></section>
     <section class="reflection panel" id="reflection"><div class="section-top"><div class="section-title-icon">${icon('book')}<h2>Một chút ghi lại hôm nay...</h2></div></div><label class="sr-only" for="reflection-${date}">Ghi chép ngày ${date}</label><div class="reflection-input-wrap"><textarea id="reflection-${date}" data-reflection="${date}" maxlength="100000" placeholder="Hôm nay bạn cảm thấy thế nào?">${e(day.reflection)}</textarea><button type="button" class="reflection-mic-button" data-reflection-record="${date}" aria-label="Ghi âm một chút nhìn lại" title="Ghi âm">${icon("mic")}</button></div>${historical ? `<div class="reflection-bottom"><span>${(day.reflection || '').length.toLocaleString('vi-VN')} ký tự</span></div>` : ''}</section>
     ${completeDay ? `<section class="completed-message" aria-label="Đã khép lại ngày" aria-live="polite"><span class="completed-mark">${icon('check')}</span><div><h2>Một ngày trọn vẹn.</h2><p>Bạn đã giữ lời với chính mình.</p></div></section>` : ''}
     <div class="end-day"><button class="secondary-button" data-close-day="${date}">${icon(day.closed_at ? 'sun' : 'check')} ${day.closed_at ? 'Mở lại ngày' : 'Khép lại ngày'}</button></div></div>`;
@@ -302,9 +313,8 @@ function journeyPage() {
   const modes = renderJourneyMode();
   if (state.journeyMode === 'calendar') return heading + modes + workspace.renderCalendar();
   const dates = state.range === 'week' ? weekDates(state.anchor) : monthDates(state.anchor);
-  const tasks = state.data.tasks.filter(t => dates.includes(t.date)), st = stats(tasks);
-  const plannedDays = new Set(tasks.map(task => task.date)).size;
-  const activeDays = new Set(tasks.filter(task => task.completed).map(task => task.date)).size;
+  // Main report counts Việc số 1 only (SPEC P1.10): "5 trên 7" means five planned days with Việc số 1 done.
+  const tasks = state.data.tasks.filter(t => dates.includes(t.date)), st = firstTaskStats(tasks), small = smallTaskStats(tasks);
   const remaining = tasks.filter(t => !t.completed), attention = outstanding(state.data.tasks).filter(t => dates.includes(t.date) && t.carry_count >= 2);
   const selected = state.selectedDate;
   const monthStart = dates[0], pad = state.range === 'month' ? (new Date(monthStart + 'T12:00Z').getUTCDay() + 6) % 7 : 0;
@@ -312,25 +322,40 @@ function journeyPage() {
   return `${heading}${modes}<div class="journey-toolbar"><button class="icon-button flip" data-period="-1" aria-label="Khoảng trước">${icon('chevron')}</button><div class="segmented" role="group" aria-label="Khoảng báo cáo"><button data-range="week" class="${state.range === 'week' ? 'active' : ''}" aria-pressed="${state.range === 'week'}">Theo tuần</button><button data-range="month" class="${state.range === 'month' ? 'active' : ''}" aria-pressed="${state.range === 'month'}">Theo tháng</button></div><button class="icon-button" data-period="1" aria-label="Khoảng sau">${icon('chevron')}</button></div>
 
     <section class="panel journey-overview" aria-label="Tổng quan tiến độ">
-      <div class="journey-ring" style="--rate:${st.rate}%" role="img" aria-label="Tỷ lệ hoàn thành: ${st.rate}%">
-        <div><strong>${st.rate}%</strong><small>${st.done}/${st.total} việc</small></div>
+      <div class="journey-ring" style="--rate:${st.rate}%" role="img" aria-label="Việc số 1 hoàn thành ${st.done} trên ${st.planned} ngày có kế hoạch, ${st.rate}%">
+        <div><strong>${st.done}/${st.planned}</strong><small>ngày xong</small></div>
       </div>
-      <div class="journey-overview-copy"><h2>Tiến độ ${state.range === 'week' ? 'trong tuần' : 'trong tháng'}</h2>
+      <div class="journey-overview-copy"><h2>Việc số 1 ${state.range === 'week' ? 'trong tuần' : 'trong tháng'}</h2>
         <p class="journey-period">${e(periodLabel)}</p>
-        <dl><div><dt>Tổng số</dt><dd>${st.total}</dd></div><div><dt>Đã xong</dt><dd>${st.done}</dd></div><div><dt>Còn lại</dt><dd>${st.remaining}</dd></div></dl>
+        <dl><div><dt>Có kế hoạch</dt><dd>${st.planned}</dd></div><div><dt>Đã xong</dt><dd>${st.done}</dd></div><div><dt>Chưa xong</dt><dd>${st.remaining}</dd></div></dl>
+        <p class="small-report">Việc nhỏ và lời nhắc: ${small.done}/${small.total} đã xong, không tính vào tỉ lệ chính.</p>
       </div>
     </section>
-    <section class="panel calendar-panel"><div class="journey-rhythm"><h2>Nhịp thực hiện</h2><span>${activeDays}/${plannedDays} ngày có việc hoàn thành</span></div><div class="calendar-grid">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<span class="calendar-weekday">${x}</span>`).join('')}${'<span></span>'.repeat(pad)}${dates.map(date => {
-      const ts = state.data.tasks.filter(t => t.date === date), s = stats(ts), hasDay = state.data.days.find(d => d.date === date);
-      const progress = !s.total ? '' : s.done === s.total ? 'complete' : 'planned';
-      return `<button data-open-day="${date}" aria-label="${e(dateLabel(date))}, ${s.total ? `${s.done}/${s.total} việc` : 'chưa có kế hoạch'}${hasDay?.reflection ? ', có ghi chép' : ''}" class="calendar-day ${selected === date ? 'selected' : ''} ${date === today() ? 'is-today' : ''} ${progress}" ${date > today() ? 'disabled' : ''}><strong>${+date.slice(8)}</strong><span class="calendar-progress" aria-hidden="true">${progress === 'complete' ? icon('check') : s.total ? `${s.done}/${s.total}` : ''}</span>${hasDay?.reflection ? '<i aria-label="Có ghi chép"></i>' : ''}</button>`;
-    }).join('')}</div><div class="calendar-legend" aria-label="Trạng thái kế hoạch" role="group"><span class="legend-dot" role="img" aria-label="Có kế hoạch"></span><span class="legend-dot done" role="img" aria-label="Hoàn thành tất cả"></span><span class="legend-dot unplanned" role="img" aria-label="Chưa có kế hoạch"></span></div></section>
+    <section class="panel calendar-panel"><div class="journey-rhythm"><h2>Nhịp thực hiện</h2><span>${st.rate}% ngày xong Việc số 1</span></div><div class="calendar-grid">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<span class="calendar-weekday">${x}</span>`).join('')}${'<span></span>'.repeat(pad)}${dates.map(date => {
+      const ts = state.data.tasks.filter(t => t.date === date), first = ts.find(t => t.slot === 1), hasDay = state.data.days.find(d => d.date === date);
+      const progress = !ts.length ? '' : first?.completed ? 'complete' : 'planned';
+      const label = !ts.length ? 'chưa có kế hoạch' : !first ? 'chưa có Việc số 1' : first.completed ? 'đã xong Việc số 1' : 'Việc số 1 chưa xong';
+      return `<button data-open-day="${date}" aria-label="${e(dateLabel(date))}, ${label}${hasDay?.reflection ? ', có ghi chép' : ''}" class="calendar-day ${selected === date ? 'selected' : ''} ${date === today() ? 'is-today' : ''} ${progress}" ${date > today() ? 'disabled' : ''}><strong>${+date.slice(8)}</strong><span class="calendar-progress" aria-hidden="true">${progress === 'complete' ? icon('check') : first ? '1' : ''}</span>${hasDay?.reflection ? '<i aria-label="Có ghi chép"></i>' : ''}</button>`;
+    }).join('')}</div><div class="calendar-legend" aria-label="Trạng thái kế hoạch" role="group"><span class="legend-dot" role="img" aria-label="Có kế hoạch"></span><span class="legend-dot done" role="img" aria-label="Xong Việc số 1"></span><span class="legend-dot unplanned" role="img" aria-label="Chưa có kế hoạch"></span></div></section>
     <p class="report-note">Việc chuyển ngày được tính ở từng ngày.</p>
     ${selected ? `<div class="history-label detail-heading"><h2>${e(dateLabel(selected, { weekday: 'long', year: 'numeric' }))}</h2><button class="icon-button" data-action="close-detail" aria-label="Đóng chi tiết">${icon('close')}</button></div>${dailyEditor(selected, true)}` : ''}
     <div class="journey-lists"><section class="panel"><div class="section-top"><h2>Còn dang dở</h2><span class="count-badge">${remaining.length}</span></div>${taskList(remaining, false, 2)}${outstanding(state.data.tasks).some(task => task.date < today()) ? `<button class="text-button" data-action="leftovers">Những việc còn đang dang dở ${icon('arrow')}</button>` : ''}</section><section class="panel attention-panel"><div class="section-top"><h2>Một chút chú ý</h2><span class="attention-emblem">${icon('leaf')}</span></div><p class="section-description">Những việc đã chuyển ngày từ hai lần.</p>${taskList(attention, true)}</section></div>
     <details class="panel journal-list" ${document.querySelector('.journal-list')?.open ? 'open' : ''}><summary class="section-title-icon">${icon('book')}<h2>Những dòng để nhớ</h2>${icon('chevron')}</summary>${state.data.days.filter(d => dates.includes(d.date) && d.reflection).sort((a,b) => b.date.localeCompare(a.date)).map(d => `<button class="journal-item" data-open-day="${d.date}"><span>${e(dateLabel(d.date, { weekday: 'short' }))}</span><p>${e(d.reflection.slice(0, 240))}${d.reflection.length > 240 ? '…' : ''}</p>${icon('arrow')}</button>`).join('') || '<div class="empty-state">Một vài dòng khi bạn muốn. Những ghi chép của bạn sẽ ở đây.</div>'}</details>`;
 }
 
+// Đợt 2: Nếp sống is reachable from navigation; zones, habit cards and check-ins arrive in đợt 3 and 4.
+function habitsPage() {
+  const zones = [
+    ['Khe đang xây', 'Tối đa ba thói quen bạn đang tập trung xây. Mỗi ngày tích Đủ, Nhỏ hoặc Chưa.'],
+    ['Nền đã có', 'Những thói quen đã thành nếp, chỉ cần theo dõi nhẹ mỗi tuần.'],
+    ['Hàng chờ', 'Những thói quen sẽ vào khe khi có chỗ trống, theo thứ tự bạn chọn.'],
+  ];
+  return `<div class="page-heading simple habits-heading"><div><h1>Nếp sống</h1><p>Phòng tập thói quen của bạn.</p></div></div>
+    <section class="panel habits-intro" aria-label="Giới thiệu Nếp sống"><div class="section-title-icon">${icon('sprout')}<h2>Ba vùng của Nếp sống</h2></div>
+    <ol class="habit-zones">${zones.map(([title, text], i) => `<li class="habit-zone ${i === 0 ? 'is-building' : ''}"><strong>${title}</strong><p>${text}</p></li>`).join('')}</ol>
+    <p class="habits-note">66 ngày là mốc kiểm tra, có người xong sớm, có người cần đến 5 tháng. Lỡ một ngày không làm hỏng quá trình.</p>
+    <p class="habits-coming">Phần thêm thói quen và tích hằng ngày sẽ mở trong bản cập nhật tiếp theo.</p></section>`;
+}
 function renderJourneyMode() {
   return `<div class="segmented workspace-segments journey-mode" role="group" aria-label="Chế độ Hành trình">
     ${[['overview','Hành trình'],['calendar','Lịch']].map(([id, label]) =>
@@ -387,7 +412,7 @@ function settingsPage() {
     </div>`;
 }
 function resizeTaskFields() {
-  document.querySelectorAll('textarea[data-task], textarea[data-reason]').forEach(input => {
+  document.querySelectorAll('textarea[data-task], textarea[data-if-then], textarea[data-reason]').forEach(input => {
     input.style.height = 'auto'; input.style.height = `${input.scrollHeight + 2}px`;
   });
 }
@@ -430,7 +455,7 @@ function render() {
   renderAfterTimeEdit = false;
   applyAppearance(document.documentElement, state.appearance);
   const focused = document.activeElement, id = focused?.id, selection = typeof focused?.selectionStart === 'number' ? [focused.selectionStart, focused.selectionEnd] : null;
-  const content = ({ today: todayPage, journey: journeyPage, phases: workspace.renderPhases, ideas: workspace.renderIdeas, settings: settingsPage })[state.view]();
+  const content = ({ today: todayPage, habits: habitsPage, journey: journeyPage, phases: workspace.renderPhases, ideas: workspace.renderIdeas, settings: settingsPage })[state.view]();
   const scroll = app.querySelector(`.page-${state.view} main`)?.scrollTop;
   app.innerHTML = shell(content);
   calendarReminders.paint();
@@ -477,16 +502,16 @@ function deleteLeftover(id) {
 }
 async function carry(id) {
   const t = outstanding(state.data.tasks).find(x => x.id === id && x.date < today()); if (!t) return;
-  if (state.data.tasks.filter(t => t.date === today()).length >= 3) return toast('Hôm nay đã có đủ ba việc. Hãy dành chỗ trước khi chuyển.');
+  const slot = carrySlot(state.data.tasks, today(), t.slot);
+  if (!slot) return toast('Hôm nay đã kín cả ba ô. Hãy dành chỗ trước khi chuyển.');
   if (state.demo) {
-    const slot = [1,2,3].find(n => !state.data.tasks.some(t => t.date === today() && t.slot === n));
-    state.data.tasks.push({ ...t, id: crypto.randomUUID(), date: today(), slot, previous_task_id: t.id, carry_count: t.carry_count + 1 }); saveLocal();
+    state.data.tasks.push({ ...t, id: crypto.randomUUID(), date: today(), slot, previous_task_id: t.id, carry_count: t.carry_count + 1, if_then: slot === 1 ? t.if_then || '' : '', remind_time: null }); saveLocal();
   } else {
     await flush(); if (state.outbox.length) return toast('Hãy đồng bộ các thay đổi trước khi chuyển công việc.');
     try { const uid = state.user.id; const task = await mutate({ id: crypto.randomUUID(), kind: 'carry', payload: { id, target: today() } }); if (state.user?.id !== uid) return; state.data.tasks.push(task); saveLocal(); }
     catch (err) { toast(err.message); return; }
   }
-  dialog.close(); state.selectedDate = null; navigate('today'); toast('Đã dành một vị trí hôm nay cho công việc này.');
+  dialog.close(); state.selectedDate = null; navigate('today'); toast(slot === 1 ? 'Việc này là Việc số 1 hôm nay.' : 'Đã dành một ô việc nhỏ hôm nay cho công việc này.');
 }
 async function handleAction(action) {
   if (action === 'daily-story') return opening.reopen();
@@ -681,18 +706,34 @@ function editingReminderTime() {
   return reminderTimeEdit;
 }
 function beginReminderTime(el) {
-  if (!state.data.reminders.some(reminder => reminder.kind === el.dataset.reminderTime)) return;
+  if (!el.dataset.taskTime && !state.data.reminders.some(reminder => reminder.kind === el.dataset.reminderTime)) return;
   const current = editingReminderTime();
   if (current?.element === el) return;
   if (current) finishReminderTime(current.element);
   reminderTimeEdit = { owner: reminderTimeOwner(), element: el };
-  const done = document.getElementById(`time-done-${el.dataset.reminderTime}`);
+  const done = el.dataset.reminderTime && document.getElementById(`time-done-${el.dataset.reminderTime}`);
   if (done) done.hidden = false;
   renderStatus();
+}
+// Giờ nhắc của Việc nhỏ (đợt 2 chỉ lưu giờ; thông báo theo giờ này làm ở đợt 5).
+// Stored as HH:mm:00, the same text PostgreSQL returns, so later edits never see a false conflict.
+function saveTaskTime(el, reportInvalid = false) {
+  const date = el.dataset.editDate, slot = +el.dataset.taskTime;
+  const task = state.data.tasks.find(t => t.date === date && t.slot === slot);
+  if (!task || slot === 1) return false;
+  if (el.value && (!validReminderTime(el.value) || !el.validity.valid)) {
+    if (reportInvalid) { el.value = task.remind_time?.slice(0, 5) || ''; toast('Hãy chọn đầy đủ giờ và phút. Giờ đã lưu được giữ nguyên.'); }
+    return false;
+  }
+  const value = el.value ? el.value + ':00' : null;
+  if (value === (task.remind_time ?? null)) return false;
+  queue('task', { date, slot, id: task.id, patch: { remind_time: value }, expected: { remind_time: task.remind_time ?? null } }, false);
+  return true;
 }
 function saveReminderTime(el, reportInvalid = false) {
   if (!el?.isConnected) return;
   if (reminderTimeEdit?.element === el && reminderTimeEdit.owner !== reminderTimeOwner()) return;
+  if (el.dataset.taskTime) { if (saveTaskTime(el, reportInvalid)) renderAfterTimeEdit = true; return; }
   const reminder = state.data.reminders.find(reminder => reminder.kind === el.dataset.reminderTime);
   if (!reminder) return;
   // Native controls expose HH:mm in both 12-hour and 24-hour device locales.
@@ -707,7 +748,7 @@ function finishReminderTime(el = editingReminderTime()?.element) {
   if (!el?.isConnected) return;
   saveReminderTime(el, true);
   if (reminderTimeEdit?.element === el) reminderTimeEdit = null;
-  const done = document.getElementById(`time-done-${el.dataset.reminderTime}`);
+  const done = el.dataset.reminderTime && document.getElementById(`time-done-${el.dataset.reminderTime}`);
   if (done) done.hidden = true;
   renderStatus();
   // Let the next control receive its click/focus before any deferred repaint.
@@ -726,9 +767,11 @@ document.addEventListener('pointerdown', event => {
 for (const name of ['pointerup', 'pointercancel']) document.addEventListener(name, () => {
   reminderTimePointerOwner = null; renderAfterReminderTime();
 }, { passive: true });
-document.addEventListener('focusin', event => { if (event.target.matches('[data-reminder-time]')) beginReminderTime(event.target); });
+document.addEventListener('focusin', event => { if (event.target.matches('[data-reminder-time],[data-task-time]')) beginReminderTime(event.target); });
+// The task time input is transparent over its chip; desktop browsers need an explicit picker call.
+document.addEventListener('click', event => { const input = event.target.closest?.('input[data-task-time]'); if (input && !input.disabled) try { input.showPicker?.(); } catch { /* Focus still allows typing. */ } });
 document.addEventListener('keydown', event => {
-  if (event.target.matches('[data-reminder-time]') && event.key === 'Enter') { event.preventDefault(); finishReminderTime(event.target); event.target.blur(); }
+  if (event.target.matches('[data-reminder-time],[data-task-time]') && event.key === 'Enter') { event.preventDefault(); finishReminderTime(event.target); event.target.blur(); }
 });
 function commitText(el) {
   const date = el.dataset.editDate;
@@ -736,7 +779,11 @@ function commitText(el) {
     const slot = +el.dataset.task, task = state.data.tasks.find(t => t.date === date && t.slot === slot), value = el.value.trim();
     if ((task?.title || '') === value) return;
     queue('task', { date, slot, id: task?.id || crypto.randomUUID(), patch: { title: value }, expected: { title: task?.title || '' } }, false);
-    const row = document.getElementById(el.id)?.closest('.task'); if (row) { row.classList.toggle('is-empty', !value); const check = row.querySelector('.task-check'); check.disabled = !value; }
+    const row = document.getElementById(el.id)?.closest('.task'); if (row) { row.classList.toggle('is-empty', !value); row.querySelectorAll('.task-check,[data-if-then],[data-task-time]').forEach(control => { control.disabled = !value; }); }
+  } else if (el.dataset.ifThen) {
+    const task = state.data.tasks.find(t => t.date === date && t.slot === 1), value = el.value.trim();
+    if (!task || (task.if_then || '') === value) return;
+    queue('task', { date, slot: 1, id: task.id, patch: { if_then: value }, expected: { if_then: task.if_then || '' } }, false);
   } else if (el.dataset.reason) {
     const slot = +el.dataset.reason, task = state.data.tasks.find(t => t.date === date && t.slot === slot); if (!task || task.reason === el.value) return;
     queue('task', { date, slot, id: task.id, patch: { reason: el.value }, expected: { reason: task.reason } }, false);
@@ -751,18 +798,18 @@ function flushAllText() { for (const id of [...textDrafts.keys()]) flushText(id)
 document.addEventListener('input', event => {
   const el = event.target;
   if (el.matches('[data-workspace-search]')) return workspace.setSearch(el.value);
-  if (!el.matches('[data-task],[data-reason],[data-reflection],[data-profile="display_name"]')) return;
-  if (el.matches('textarea[data-task],textarea[data-reason]')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }
+  if (!el.matches('[data-task],[data-if-then],[data-reason],[data-reflection],[data-profile="display_name"]')) return;
+  if (el.matches('textarea[data-task],textarea[data-if-then],textarea[data-reason]')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }
   clearTimeout(textTimers.get(el.id)); textDrafts.set(el.id, el); textTimers.set(el.id, setTimeout(() => flushText(el.id), 650));
 });
 document.addEventListener('focusout', event => {
   if (textDrafts.has(event.target.id)) flushText(event.target.id);
-  if (event.target.matches('[data-reminder-time]')) finishReminderTime(event.target);
+  if (event.target.matches('[data-reminder-time],[data-task-time]')) finishReminderTime(event.target);
 });
 document.addEventListener('change', event => {
   const el = event.target;
   if (el.matches('select[data-profile]')) queue('profile', { patch: { [el.dataset.profile]: el.value } });
-  if (el.dataset.reminderTime) {
+  if (el.dataset.reminderTime || el.dataset.taskTime) {
     if (document.activeElement === el) beginReminderTime(el);
     else saveReminderTime(el, true);
   }
@@ -787,19 +834,23 @@ document.addEventListener('click', async event => {
   if (el.dataset.openDay) openDay(el.dataset.openDay);
   if (el.dataset.range) { state.range = el.dataset.range; state.selectedDate = null; render(); }
   if (el.dataset.period) { state.anchor = shiftDate(state.anchor, state.range === 'week' ? +el.dataset.period * 7 : +el.dataset.period * (el.dataset.period === '1' ? monthDates(state.anchor).length - (+state.anchor.slice(8) - 1) : +state.anchor.slice(8))); state.selectedDate = null; render(); }
+  if (el.dataset.clearTaskTime) {
+    const date = el.dataset.editDate, slot = +el.dataset.clearTaskTime, t = state.data.tasks.find(t => t.date === date && t.slot === slot);
+    if (t?.remind_time) queue('task', { date, slot, id: t.id, patch: { remind_time: null }, expected: { remind_time: t.remind_time } });
+  }
   if (el.dataset.complete) {
     const slot = +el.dataset.complete, date = el.dataset.editDate, t = state.data.tasks.find(t => t.date === date && t.slot === slot);
-if (t) {
+    if (t) {
       const isToday = state.view === 'today' && date === today();
-      const done = isToday ? stats(state.data.tasks.filter(task => task.date === date)).done : 0;
       const completed = !t.completed;
       const origin = isToday ? el.getBoundingClientRect() : null;
       queue('task', { date, slot, id: t.id, patch: { completed }, expected: { completed: t.completed } });
-      if (origin && completed && done === 2) {
-        app.querySelector('.priorities .task:nth-child(' + slot + ')')?.classList.add('celebrating-task');
+      // Finishing Việc số 1 is the day's main win (SPEC P1.10).
+      if (origin && completed && slot === 1) {
+        app.querySelector('.priorities .task-first')?.classList.add('celebrating-task');
         if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           app.querySelector('.daily-progress .progress-track > span')?.animate([
-            { width: '66.666%' }, { width: '100%' },
+            { width: '0%' }, { width: '100%' },
           ], { duration: 420, easing: 'ease-out' });
         }
         celebrate('task', origin.x + origin.width / 2, origin.y + origin.height / 2);
@@ -809,7 +860,7 @@ if (t) {
   if (el.dataset.closeDay) {
     const date = el.dataset.closeDay;
     const wasClosed = !!state.data.days.find(day => day.date === date)?.closed_at;
-    const isComplete = stats(state.data.tasks.filter(task => task.date === date)).done === 3;
+    const isComplete = !!state.data.tasks.find(task => task.date === date && task.slot === 1)?.completed;
     queue('day', { date, patch: { closed_at: wasClosed ? null : new Date().toISOString() } });
     if (!wasClosed) {
       if (!isComplete) toast('Cảm ơn bạn đã dành thời gian cho ngày hôm nay.');
