@@ -7,14 +7,14 @@ Cập nhật lần cuối: 12/12/2026 (đợt A).
 Anh thấy bản đợt 2, 3 chưa ổn: Nếp sống là mục riêng và chưa thêm được thói quen. Kế hoạch đổi sang xây theo lát dùng được (đợt A, B, C, xem SPEC Lịch sử thay đổi 18:14). Nhánh đợt A gồm luôn mã đợt 3 (PR 27), nên gộp PR đợt A thay cho PR 27.
 
 ### Đã làm
-- Migration `20261212120000_habit_logs.sql`: bảng `habit_logs` (một dòng mỗi thói quen mỗi ngày, trạng thái full, tiny, missed, kept, lapsed; xóa theo thói quen) và loại `habit-log` trong RPC `mutate` (status rỗng là bỏ tích, không tích ngày sau hôm nay, trạng thái phải hợp kiểu xây hay bỏ).
+- Migration `20261212113055_habit_logs.sql`: bảng `habit_logs` (một dòng mỗi thói quen mỗi ngày, trạng thái full, tiny, missed, kept, lapsed; xóa theo thói quen) và loại `habit-log` trong RPC `mutate` (status rỗng là bỏ tích, không tích ngày sau hôm nay, trạng thái phải hợp kiểu xây hay bỏ).
 - Khối "Nhịp sống hôm nay" giữa Việc số 1 và việc nhỏ: tích một chạm, bấm lại để bỏ tích, tỉ lệ tuần (mẫu số là ngày có lịch từ thứ Hai, kể từ ngày vào khe, hôm nay chỉ tính khi đã tích; bản nhỏ và giữ được tính đạt).
 - "Thêm thói quen" mở bộ mẫu 9 thói quen (theo danh sách trong SPEC; khe đầy thì vào Hàng chờ; không thêm trùng tên) và "Tự tạo" ba bước.
 - Thanh điều hướng bốn mục; trang Quản lý nhịp sống (đường dẫn `?view=habits`) mở từ khối, có nút quay về Hôm nay.
 - Kiểm thử: `npm test` 62/62, `npm run test:db` đạt, Playwright 82 ca (thêm `tests/ui/rhythm-today.spec.mjs`, có ca mất mạng khi tích). Ảnh ở thư mục dự án `super-day/dot-a/`.
 
 ### Còn lại
-- Migration đợt A PHẢI chạy lên Supabase thật TRƯỚC khi gộp PR: mã mới đọc bảng `habit_logs`, thiếu bảng thì tài khoản thật không tải được dữ liệu.
+- Migration đợt A đã chạy lên Supabase thật ngày 12/12/2026 lúc 18:30 (anh cho toàn quyền với GitHub và Supabase của Super Day), phiên bản 20261212113055. Trước khi chạy đã lưu định nghĩa hàm cũ vào `sao_luu.ham_truoc_dot_a`. Sau khi chạy: 76 việc, 34 ngày không đổi (so mã băm); thử tạo thói quen và tích bằng tài khoản thật rồi hoàn tác, không để lại dòng nào.
 - Đợt B: màn chi tiết thói quen (điểm làm 6 tuần, điểm tự động), nghi thức tối Chủ nhật với 4 câu SRBAI, gợi ý tốt nghiệp, câu hỏi "Hôm qua điều gì cản trở?" (P1.4, P1.6, P1.7, P1.9).
 - Đợt C: chuỗi nhắc đúng giờ (P1.5, P1.8).
 
