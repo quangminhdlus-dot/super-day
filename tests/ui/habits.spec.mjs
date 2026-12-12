@@ -133,9 +133,10 @@ test('Mất mạng khi sửa thẻ: thay đổi được giữ, gửi lại cùn
     localStorage.setItem('super-day:opening:v1:account:' + session.user.id + ':' + date, '1');
   }, [{ access_token: token, refresh_token: 'fixture', expires_at: expiration, expires_in: 3600, token_type: 'bearer', user }, day]);
   await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG={supabaseUrl:"https://habits-test.supabase.co",supabaseAnonKey:"fixture"};' }));
-  const server = { habits: [{ ...habit('h1', 'Vận động', 'slot', 0), user_id: owner, created_at: '2026-12-01T00:00:00Z' }], receipts: new Map(), applied: 0, offline: false, calls: [] };
+  const server = { habits: [{ ...habit('h1', 'Vận động', 'slot', 0), user_id: owner, created_at: '2026-12-01T00:00:00Z' }], receipts: new Map(), applied: 0, offline: false, calls: [], restProfiles: new Set() };
   await page.route('https://habits-test.supabase.co/**', route => {
     const path = new URL(route.request().url()).pathname;
+    if (path.startsWith('/rest/v1/')) { const h = route.request().headers(); server.restProfiles.add(h['accept-profile'] || h['content-profile'] || 'public'); }
     if (path === '/auth/v1/user') return route.fulfill({ json: user });
     if (path === '/rest/v1/rpc/mutate') {
       const body = route.request().postDataJSON();
@@ -158,6 +159,8 @@ test('Mất mạng khi sửa thẻ: thay đổi được giữ, gửi lại cùn
   });
   await page.goto('./?view=habits');
   await expect(page.locator('[data-habit-id="h1"] h3')).toHaveText('Vận động');
+  // Super Day đọc và ghi trong ngăn riêng super_day, không còn đi vào public.
+  expect([...server.restProfiles]).toEqual(['super_day']);
   server.offline = true;
   await page.locator('[data-habit-id="h1"]').getByRole('button', { name: 'Mở thẻ' }).click();
   await page.locator('#habit-form').getByLabel('Tín hiệu').fill('Sau khi đánh răng buổi tối');
