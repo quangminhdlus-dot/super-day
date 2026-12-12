@@ -73,7 +73,7 @@ async function accountFixture(page, timezone = 'Asia/Ho_Chi_Minh') {
     }
     if (path.startsWith('/rest/v1/')) {
       expect(request.method()).toBe('GET'); reads++;
-      const body = structuredClone(({ profiles: [data.profile], days: data.days, tasks: data.tasks, reminder_settings: data.reminders })[path.split('/').at(-1)]);
+      const body = structuredClone(({ profiles: [data.profile], days: data.days, tasks: data.tasks, reminder_settings: data.reminders, habits: data.habits, lifestyle_settings: [] })[path.split('/').at(-1)]);
       if (readGate) await readGate;
       await route.fulfill({ contentType: 'application/json', body: JSON.stringify(body) });
       finishedReads++; return;
@@ -127,18 +127,19 @@ test('A stale background response and a deferred repaint cannot close the picker
   const readsBefore = fixture.reads;
   const releaseReads = fixture.hold('reads');
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect.poll(() => fixture.reads).toBe(readsBefore + 4);
+  await expect.poll(() => fixture.reads).toBe(readsBefore + 6);
   const input = await selectTime(page, 'noon', '17:43', false);
   const original = await input.elementHandle();
   await input.evaluate(el => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
   // Establish the baseline after native focus scrolling has reached its frame.
+  // One account load reads six tables (profiles, days, tasks, reminder_settings, habits, lifestyle_settings).
   // Font swaps and focus scrolling are separate from the background response.
   const scrollBefore = await page.evaluate(async () => {
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     return window.scrollY;
   });
   releaseReads();
-  await expect.poll(() => fixture.finishedReads).toBe(readsBefore + 4);
+  await expect.poll(() => fixture.finishedReads).toBe(readsBefore + 6);
   await page.evaluate(async () => {
     window.dispatchEvent(new Event('online'));
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));

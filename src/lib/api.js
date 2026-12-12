@@ -1,4 +1,4 @@
-import { blankData } from './domain.js';
+import { blankData, normalizeData } from './domain.js';
 const config = window.SUPER_DAY_CONFIG || {};
 export const configured = Boolean(config.supabaseUrl && config.supabaseAnonKey);
 let client;
@@ -14,13 +14,14 @@ export async function getClient() {
 async function rows(table) {
   const db = await getClient(); let result = [];
   for (let start = 0; ; start += 500) {
-    const { data, error } = await db.from(table).select('*').order(table === 'profiles' ? 'id' : table === 'reminder_settings' ? 'kind' : 'date').range(start, start + 499);
+    const order = { profiles: 'id', reminder_settings: 'kind', habits: 'created_at', lifestyle_settings: 'user_id' }[table] || 'date';
+    const { data, error } = await db.from(table).select('*').order(order).range(start, start + 499);
     if (error) throw error; result.push(...data); if (data.length < 500) return result;
   }
 }
 export async function loadAccount() {
-  const [profiles, days, tasks, reminders] = await Promise.all(['profiles', 'days', 'tasks', 'reminder_settings'].map(rows));
-  return { profile: profiles[0] || blankData().profile, days, tasks, reminders };
+  const [profiles, days, tasks, reminders, habits, lifestyle] = await Promise.all(['profiles', 'days', 'tasks', 'reminder_settings', 'habits', 'lifestyle_settings'].map(rows));
+  return normalizeData({ profile: profiles[0] || blankData().profile, days, tasks, reminders, habits, lifestyle: lifestyle[0] });
 }
 export async function loadWorkspaceList(owner, kind) {
   const db = await getClient();

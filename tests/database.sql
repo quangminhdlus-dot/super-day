@@ -276,4 +276,52 @@ reset role;
 do $$ begin
   begin insert into public.tasks(user_id,date,slot,title,if_then) values('11111111-1111-4111-8111-111111111111','2026-12-01',3,'Bỏ qua RPC','x'); raise exception 'Constraint missing'; exception when check_violation then null; end;
 end $$;
+-- P1 đợt 3: Nếp sống. Thói quen đi qua mutate, giới hạn khe, thứ tự hàng chờ, cách ly tài khoản.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare r jsonb; a uuid := 'a0000000-0000-4000-8000-000000000001'; b uuid := 'a0000000-0000-4000-8000-000000000002';
+  c uuid := 'a0000000-0000-4000-8000-000000000003'; d uuid := 'a0000000-0000-4000-8000-000000000004'; op uuid := gen_random_uuid(); begin
+  r := public.mutate(op, 'habit', jsonb_build_object('id', a, 'patch', jsonb_build_object('name', 'Vận động', 'days', '[5,1,2,3,4,1]'::jsonb, 'tiny_version', 'Đi bộ nhanh 10 phút')));
+  if r->>'zone' <> 'queue' or r->'days' <> '[1,2,3,4,5]'::jsonb or (r->>'position')::int <> 0 then raise exception 'New habit wrong: %', r; end if;
+  -- Replaying the same offline operation returns the first result and does not create a second habit.
+  perform public.mutate(op, 'habit', jsonb_build_object('id', a, 'patch', jsonb_build_object('name', 'Vận động')));
+  if (select count(*) from public.habits) <> 1 then raise exception 'Replay applied twice'; end if;
+  perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', b, 'patch', jsonb_build_object('name', 'Bỏ điện thoại khỏi phòng ngủ', 'kind', 'break')));
+  perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', c, 'patch', jsonb_build_object('name', 'Dậy 5:30')));
+  perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', d, 'patch', jsonb_build_object('name', 'Học tiếng Anh')));
+  if (select string_agg(name, '|' order by position) from public.habits where zone = 'queue') <> 'Vận động|Bỏ điện thoại khỏi phòng ngủ|Dậy 5:30|Học tiếng Anh' then raise exception 'Queue order wrong'; end if;
+  r := public.mutate(gen_random_uuid(), 'habit-order', jsonb_build_object('zone', 'queue', 'ids', jsonb_build_array(d, a, b, c)));
+  if (select string_agg(name, '|' order by position) from public.habits where zone = 'queue') <> 'Học tiếng Anh|Vận động|Bỏ điện thoại khỏi phòng ngủ|Dậy 5:30' then raise exception 'Reorder wrong'; end if;
+  -- Default limit is 3 slots; the fourth move is refused.
+  perform public.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_slots":2}}');
+  r := public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', a, 'patch', '{"zone":"slot"}'::jsonb));
+  if r->>'zone' <> 'slot' or r->>'slot_started_on' is null then raise exception 'Move to slot wrong: %', r; end if;
+  perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', b, 'patch', '{"zone":"slot"}'::jsonb));
+  begin perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', c, 'patch', '{"zone":"slot"}'::jsonb)); raise exception 'Third slot accepted at limit 2'; exception when raise_exception then if sqlerrm = 'Third slot accepted at limit 2' then raise; end if; end;
+  begin perform public.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_slots":1}}'); raise exception 'Limit below current slots accepted'; exception when raise_exception then if sqlerrm = 'Limit below current slots accepted' then raise; end if; end;
+  r := public.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_slots":3}}');
+  if (r->>'max_slots')::int <> 3 or (r->>'graduation_score')::numeric <> 5.5 then raise exception 'Settings wrong: %', r; end if;
+  perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', c, 'patch', '{"zone":"slot"}'::jsonb));
+  begin perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', d, 'patch', '{"zone":"slot"}'::jsonb)); raise exception 'Fourth slot accepted'; exception when raise_exception then if sqlerrm = 'Fourth slot accepted' then raise; end if; end;
+  perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', c, 'patch', '{"zone":"foundation"}'::jsonb));
+  perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', d, 'patch', '{"zone":"slot"}'::jsonb));
+  begin perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', a, 'patch', '{"cue":"Sau khi"}'::jsonb, 'expected', '{"cue":"giá trị cũ sai"}'::jsonb)); raise exception 'Habit conflict missed'; exception when serialization_failure then null; end;
+  begin perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', a, 'patch', '{"owner":"x"}'::jsonb)); raise exception 'Unknown habit field accepted'; exception when raise_exception then if sqlerrm = 'Unknown habit field accepted' then raise; end if; end;
+  begin perform public.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', a, 'patch', '{"days":[]}'::jsonb)); raise exception 'Empty schedule accepted'; exception when check_violation then null; end;
+  begin insert into public.habits(user_id, name) values (auth.uid(), 'Bypass'); raise exception 'Direct habit write accepted'; exception when insufficient_privilege then null; end;
+  begin perform public.apply_lifestyle_mutation(auth.uid(), 'lifestyle', '{"patch":{"max_slots":1}}'); raise exception 'Helper callable by client'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $$ begin
+  if (select count(*) from public.habits) <> 0 or (select count(*) from public.lifestyle_settings) <> 0 then raise exception 'Cross-account habit read'; end if;
+  begin perform public.mutate(gen_random_uuid(), 'habit', '{"id":"a0000000-0000-4000-8000-000000000001","patch":{"name":"Chiếm"}}'); raise exception 'Cross-account habit write'; exception when raise_exception then if sqlerrm = 'Cross-account habit write' then raise; end if; end;
+  perform public.mutate(gen_random_uuid(), 'habit-delete', '{"id":"a0000000-0000-4000-8000-000000000001"}');
+  perform public.mutate(gen_random_uuid(), 'habit-order', '{"zone":"slot","ids":["a0000000-0000-4000-8000-000000000001"]}');
+end $$;
+reset role;
+do $$ begin
+  if (select name from public.habits where id = 'a0000000-0000-4000-8000-000000000001') <> 'Vận động' then raise exception 'Another account changed a habit'; end if;
+  if (select count(*) from public.habits where user_id = '11111111-1111-4111-8111-111111111111') <> 4 then raise exception 'Another account deleted a habit'; end if;
+end $$;
 rollback;

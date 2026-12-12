@@ -44,7 +44,7 @@ for (const width of [320, 390, 430, 440, 768, 1440]) {
       await page.locator(`button[data-font-size="${size}"]`).click();
       await expect(page.locator('html')).toHaveAttribute('data-font-size', size);
       await expect(page.locator(`button[data-font-size="${size}"]`)).toHaveAttribute('aria-pressed', 'true');
-      await expect(page.locator('.settings-section')).toHaveCount(6);
+      await expect(page.locator('.settings-section')).toHaveCount(7);
       await expect(page.locator('[data-reminder-time]')).toHaveCount(3);
       await checkLayout(page);
       await navigate(page, 'today');
@@ -180,7 +180,7 @@ test('Compact settings preserve saved values and fixed reminder order after edit
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./?view=settings');
   await expect(page.locator('.settings-heading')).toHaveText('Cài đặt');
-  await expect(page.locator('.settings-section h2')).toHaveText(['Tài khoản', 'Cỡ chữ', 'Thông báo hằng ngày', 'Sao lưu & đồng bộ', 'Dữ liệu cá nhân', 'Giới thiệu & hỗ trợ']);
+  await expect(page.locator('.settings-section h2')).toHaveText(['Tài khoản', 'Cỡ chữ', 'Nếp sống', 'Thông báo hằng ngày', 'Sao lưu & đồng bộ', 'Dữ liệu cá nhân', 'Giới thiệu & hỗ trợ']);
   await expect(page.getByLabel('Tên', { exact: true })).toHaveValue(data.profile.display_name);
   await expect(page.locator('.font-option')).toHaveText(['Nhỏ', 'Trung bình', 'Lớn']);
   await expect(page.locator('button[data-font-size="large"]')).toHaveAttribute('aria-pressed', 'true');

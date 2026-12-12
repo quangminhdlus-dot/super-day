@@ -135,6 +135,6 @@ test('Ca nghiệm thu: năm mục điều hướng không tràn ở 320 điểm 
   }
   await page.locator('.sidebar [data-nav="habits"]').click();
   await expect(page.locator('.habits-heading h1')).toHaveText('Nếp sống');
-  await expect(page.locator('.habit-zone strong')).toHaveText(['Khe đang xây', 'Nền đã có', 'Hàng chờ']);
+  await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Khe đang xây', 'Nền đã có', 'Hàng chờ']);
   await expect(page).toHaveURL(/view=habits/);
 });
