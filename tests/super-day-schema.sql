@@ -2,9 +2,9 @@
 do $check$
 declare v_count integer;
 begin
-  -- Đủ 14 bảng, 14 hàm trong super_day; RLS bật; bảng không còn trong public.
+  -- Đủ 15 bảng (thêm habit_reviews ở lát 2), 14 hàm trong super_day; RLS bật; bảng không còn trong public.
   select count(*) into v_count from pg_class where relnamespace = 'super_day'::regnamespace and relkind = 'r';
-  if v_count <> 14 then raise exception 'super_day cần 14 bảng, thấy %', v_count; end if;
+  if v_count <> 15 then raise exception 'super_day cần 15 bảng, thấy %', v_count; end if;
   select count(*) into v_count from pg_proc where pronamespace = 'super_day'::regnamespace;
   if v_count <> 14 then raise exception 'super_day cần 14 hàm, thấy %', v_count; end if;
   if exists (select 1 from pg_class where relnamespace = 'super_day'::regnamespace and relkind = 'r' and not relrowsecurity) then

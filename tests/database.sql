@@ -397,6 +397,46 @@ do $$ begin
   if (select count(*) from super_day.habit_logs) <> 0 then raise exception 'Cross-account log read'; end if;
   begin perform super_day.mutate(gen_random_uuid(), 'habit-log', '{"habit_id":"a0000000-0000-4000-8000-000000000001","date":"2026-12-01","status":"missed"}'); raise exception 'Cross-account log write'; exception when raise_exception then if sqlerrm = 'Cross-account log write' then raise; end if; end;
 end $$;
+-- Lát 2 (13/12/2026): mức 1 đến 3, mô tả mức 2, rà soát bốn câu mức tự động và câu còn giữ không.
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare r jsonb; a uuid := 'a0000000-0000-4000-8000-000000000001'; b uuid := 'a0000000-0000-4000-8000-000000000002'; op uuid := gen_random_uuid(); begin
+  r := super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', a, 'patch', '{"level_2":"Đi bộ 20 phút"}'::jsonb));
+  if r->>'level_2' <> 'Đi bộ 20 phút' then raise exception 'Level 2 not saved: %', r; end if;
+  r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-04', 'status', 'full', 'level', 2));
+  if (r->>'level')::int <> 2 or r->>'status' <> 'full' then raise exception 'Level log wrong: %', r; end if;
+  r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-04', 'status', 'tiny', 'level', 1));
+  if (select level from super_day.habit_logs where habit_id = a and date = '2026-12-04') <> 1 then raise exception 'Level update wrong'; end if;
+  -- Lần tích không kèm mức (bản cũ) vẫn ghi được, mức để trống.
+  perform super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-05', 'status', 'full'));
+  if (select level from super_day.habit_logs where habit_id = a and date = '2026-12-05') is not null then raise exception 'Old log got a level'; end if;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-06', 'status', 'full', 'level', 1)); raise exception 'Level 1 with full accepted';
+  exception when raise_exception then if sqlerrm <> 'Mức tích không hợp lệ.' then raise; end if; end;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', b, 'date', '2026-12-06', 'status', 'kept', 'level', 3)); raise exception 'Level on break accepted';
+  exception when raise_exception then if sqlerrm <> 'Mức tích không hợp lệ.' then raise; end if; end;
+  r := super_day.mutate(op, 'habit-review', jsonb_build_object('habit_id', a, 'date', '2026-12-06', 'kind', 'weekly', 'answers', '[5,6,6,4]'::jsonb));
+  if r->'answers' <> '[5,6,6,4]'::jsonb or r ? 'user_id' then raise exception 'Review wrong: %', r; end if;
+  perform super_day.mutate(op, 'habit-review', jsonb_build_object('habit_id', a, 'date', '2026-12-06', 'kind', 'weekly', 'answers', '[1,1,1,1]'::jsonb));
+  if (select answers from super_day.habit_reviews where habit_id = a) <> '{5,6,6,4}' then raise exception 'Review replay applied twice'; end if;
+  perform super_day.mutate(gen_random_uuid(), 'habit-review', jsonb_build_object('habit_id', a, 'date', '2026-12-06', 'kind', 'weekly', 'answers', '[6,6,6,6]'::jsonb));
+  if (select count(*) from super_day.habit_reviews where habit_id = a) <> 1 then raise exception 'Review not upserted'; end if;
+  perform super_day.mutate(gen_random_uuid(), 'habit-review', jsonb_build_object('habit_id', b, 'date', '2026-12-06', 'kind', 'weekly', 'kept', false));
+  perform super_day.mutate(gen_random_uuid(), 'habit-review', jsonb_build_object('habit_id', a, 'date', '2026-12-06', 'kind', 'milestone', 'answers', '[7,7,6,6]'::jsonb));
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-review', jsonb_build_object('habit_id', a, 'date', '2026-12-07', 'kind', 'weekly', 'answers', '[8,1,1,1]'::jsonb)); raise exception 'Answer 8 accepted'; exception when check_violation then null; end;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-review', jsonb_build_object('habit_id', a, 'date', '2026-12-07', 'kind', 'weekly', 'answers', '[5,5,5]'::jsonb)); raise exception 'Three answers accepted'; exception when check_violation then null; end;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-review', jsonb_build_object('habit_id', a, 'date', '2026-12-07', 'kind', 'monthly', 'kept', true)); raise exception 'Bad review kind accepted';
+  exception when raise_exception then if sqlerrm <> 'Loại rà soát không hợp lệ.' then raise; end if; end;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-review', jsonb_build_object('habit_id', a, 'date', '2026-12-07', 'kind', 'weekly')); raise exception 'Empty review accepted';
+  exception when raise_exception then if sqlerrm not like 'Rà soát cần%' then raise; end if; end;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-review', jsonb_build_object('habit_id', a, 'date', (current_date + 3)::text, 'kind', 'weekly', 'kept', true)); raise exception 'Future review accepted';
+  exception when raise_exception then if sqlerrm not like 'Chưa rà soát được%' then raise; end if; end;
+  begin insert into super_day.habit_reviews(user_id, habit_id, date, kind, kept) values (auth.uid(), a, '2026-12-08', 'weekly', true); raise exception 'Direct review write accepted'; exception when insufficient_privilege then null; end;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $$ begin
+  if (select count(*) from super_day.habit_reviews) <> 0 then raise exception 'Cross-account review read'; end if;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-review', '{"habit_id":"a0000000-0000-4000-8000-000000000001","date":"2026-12-06","kind":"weekly","kept":true}'); raise exception 'Cross-account review write';
+  exception when raise_exception then if sqlerrm <> 'Không tìm thấy thói quen của bạn.' then raise; end if; end;
+end $$;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
 do $$ begin
   perform super_day.mutate(gen_random_uuid(), 'habit-delete', '{"id":"a0000000-0000-4000-8000-000000000001"}');
@@ -404,5 +444,6 @@ end $$;
 reset role;
 do $$ begin
   if exists(select 1 from super_day.habit_logs where habit_id = 'a0000000-0000-4000-8000-000000000001') then raise exception 'Logs kept after habit delete'; end if;
+  if exists(select 1 from super_day.habit_reviews where habit_id = 'a0000000-0000-4000-8000-000000000001') then raise exception 'Reviews kept after habit delete'; end if;
 end $$;
 rollback;

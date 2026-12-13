@@ -50,6 +50,7 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 | Mỗi thói quen có độ khó **Dễ, Vừa, Khó**; tối đa **2 việc khó** và **3 việc khó cộng vừa** đang rèn cùng lúc, việc dễ không giới hạn; hai con số chỉnh được trong Cài đặt | Anh chọn (câu 4); Dalton và Spiller 2012: càng nhiều mục tiêu cùng lúc càng khó giữ | 13/12/2026 14:00 |
 | **Mốc rèn luyện** Dễ 30, Vừa 66, Khó 100 ngày, đếm theo ngày lịch từ ngày bắt đầu rèn, lỡ một ngày không bị đếm lại; mốc là ngày dừng lại xem xét, không phải vạch đích; được chuyển sang Nhịp sống sớm bất cứ lúc nào | Anh chọn (câu 5); Lally 2010 trung vị 66 ngày, việc khó như tập thể dục lâu hơn | 13/12/2026 14:00 |
 | Ba mức làm có điểm (mỗi mức 1 điểm), màn đến mốc hỏi bốn câu mức tự động rồi gợi ý chuyển, rà soát tối Chủ nhật và tích bù hôm qua xây ở lát 2 | Anh chọn (câu 3, câu 7) | 13/12/2026 14:00 |
+| Lát 2: thói quen Khó và Vừa tích theo **ba mức** (Mức 1 bản nhỏ nhất, Mức 2 bản vừa, Mức 3 bản đầy đủ, mỗi mức 1 điểm); việc Dễ và "Giữ được" đủ 3 điểm; thanh "x/y điểm · a/b việc" chỉ đếm hôm nay, không cộng dồn; **Tích bù hôm qua**; đến mốc hỏi bốn câu mức tự động rồi để người dùng chọn **Chuyển sang Nhịp sống** hoặc **Rèn tiếp 30 ngày**; **rà soát tuần** mở từ 17 giờ Chủ nhật đến hết thứ Hai | Anh duyệt hướng 13/12/2026 14:00, bảo làm 14:37 | 13/12/2026 14:37 |
 
 ## Hướng đã loại và vì sao
 
@@ -69,6 +70,14 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 - Ca nghiệm thu: Khi đã có 2 việc khó đang rèn thì ô tích của việc khó thứ ba ở mục Chờ bị khóa, kèm dòng giải thích; việc dễ vẫn tích được.
 - Ca nghiệm thu: Thói quen Khó bắt đầu rèn ngày 1/12 thì ngày 14/12 hiện "Ngày 14/100", kể cả khi có ngày lỡ ở giữa.
 - Ca nghiệm thu: Hành trình tính tỉ lệ trên cả ba việc; ngày được tô "xong hết việc" khi mọi việc đã đặt trong ngày đều xong.
+
+**Lát 2, xây ngày 13/12/2026 (đè lên P1.3, P1.6, P1.7 khi vênh):**
+- Ba mức: thẻ thói quen có thêm ô "Phiên bản vừa" (Mức 2). Ở Hôm nay, thói quen Khó và Vừa kiểu xây có ba nút Mức 1, Mức 2, Mức 3, mỗi nút ghi mức đó là gì; chạm lại nút đang sáng thì bỏ tích. Nút "Chưa" bỏ đi, không tích là chưa làm. Lần tích cũ: Đủ hiểu là Mức 3, Nhỏ là Mức 1. Tỉ lệ tuần đếm mọi ngày từ Mức 1 trở lên.
+- Tích bù hôm qua: nút ở cuối ô Thói quen rèn luyện đổi ô sang ngày hôm qua, có dòng báo và nút Về hôm nay.
+- Đến mốc: dòng "Đã đến mốc N ngày" dưới thói quen; mở ra bốn câu mức tự động, rồi người dùng chọn Chuyển sang Nhịp sống hoặc Rèn tiếp 30 ngày (mốc nâng thành ngày hiện tại cộng 30). Không bao giờ tự chuyển.
+- Rà soát tuần: thẻ "Rà soát tuần" hiện ở Hôm nay từ 17 giờ Chủ nhật đến hết thứ Hai, ghi vào ngày Chủ nhật. Thói quen Khó và Vừa trả lời bốn câu; việc ở Nhịp sống trả lời "tuần này còn giữ không"; thói quen Dễ không cần chấm. Sau khi lưu, thẻ hiện gợi ý: rèn luyện có điểm tự động từ ngưỡng (mặc định 5,5) hai tuần liền và tỉ lệ 4 tuần từ ngưỡng (mặc định 5 trên 7) thì gợi ý Sang Nhịp sống; Nhịp sống hai tuần liền chưa giữ thì gợi ý Rèn lại. Thiền tầm nhìn có ô tích và biểu đồ mức tự động theo tuần chưa làm (để màn chi tiết P1.9).
+- Ca nghiệm thu: Khi tích Mức 2 cho Vận động thì thanh điểm cộng 2; chạm lại thì về 0.
+- Ca nghiệm thu: Khi đến mốc và chọn Rèn tiếp 30 ngày ở ngày 101 thì dòng ngày đổi thành "Ngày 101/131", thói quen vẫn ở rèn luyện.
 
 **P1.1. Nhịp sống nằm trong màn Hôm nay, quản lý bốn vùng ở trang riêng.** (anh chốt 12/12/2026 18:14, thay cho "màn hình Nếp sống có ba vùng" là một mục điều hướng riêng; sửa 13/12/2026 10:09 theo hướng A1: ba vùng thành bốn vùng)
 Màn Hôm nay có khối **Nhịp sống hôm nay** ngay dưới Việc số 1 (xem P1.10). Bốn vùng nằm ở trang **Quản lý nhịp sống**, mở từ nút trong khối, không có mục riêng trên thanh điều hướng:
@@ -213,6 +222,7 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 
 ## Lịch sử thay đổi
 
+- 13/12/2026 14:37: anh bảo làm lát 2. Đã xây ba mức có điểm, tích bù hôm qua, màn đến mốc với bốn câu mức tự động, rà soát tối Chủ nhật (đoạn "Lát 2" trước P1.1). Thêm cột habits.level_2, habit_logs.level, bảng habit_reviews.
 - 13/12/2026 14:00: anh trả lời bảy câu ở trang phác thảo Hôm nay mới (https://claude.ai/artifact/5DidXdNwY2D87k5EgqALnG) và bảo triển khai: (1) ba việc ngang nhau như ngày xưa, thay "1 + 2" ở P1.10 và quyết định bỏ Việc nhỏ lúc 19:56 ngày 12/12; (2) hướng A hai ô Thói quen rèn luyện và Nhịp sống, trang Danh sách thói quen có ô tích và mục Chờ (sửa P1.1); (3) ba mức có điểm (sửa P1.3, xây ở lát 2); (4) tối đa 2 khó, 3 khó cộng vừa; (5) mốc Dễ 30, Vừa 66, Khó 100 ngày (sửa P1.9 mục 5, mốc là điểm xem xét); (6) gán độ khó cho thói quen đang có: Nhịp ngủ và dậy Khó, Vận động Khó, Điện thoại Vừa, Ra ánh sáng Dễ; (7) gộp tích bù hôm qua và rà soát tối Chủ nhật vào lát 2. Đến mốc thì hỏi bốn câu mức tự động rồi gợi ý chuyển sang Nhịp sống (sửa P1.7, lát 2). Lát 1 xây ngay.
 - 12/12/2026: bản nháp 1, viết từ tệp 01 và tệp 05 của dự án Business.
 - 12/12/2026 7:21: anh chọn kiểu A và duyệt SPEC, phiên bản 3.

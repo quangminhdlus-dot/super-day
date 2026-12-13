@@ -83,7 +83,7 @@ const workspace = createWorkspace({
 });
 installRoadmapDrag(document, workspace.movePhase);
 installSwipeActions(document);
-const habits = createHabitsView({ data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), icon, e, openDialog, dialog, toast });
+const habits = createHabitsView({ data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), icon, e, openDialog, dialog, toast, rerender: () => render() });
 const opening = createDailyOpening({
   background: app,
   getContext(manual = false) {
@@ -890,6 +890,8 @@ dialog.addEventListener('close', () => {
 });
 document.addEventListener('submit', event => {
   if (event.target.id === 'habit-wizard') { event.preventDefault(); return habits.submitWizard(event.target); }
+  if (event.target.id === 'habit-milestone-form') { event.preventDefault(); return habits.submitMilestone(event.target, event.submitter); }
+  if (event.target.id === 'habit-weekly-form') { event.preventDefault(); return habits.submitWeekly(event.target); }
   if (event.target.id !== 'habit-form') return;
   event.preventDefault();
   habits.submit(event.target);
