@@ -74,7 +74,7 @@ test('Task editing, completion and journal autosave survive navigation and reloa
   await page.locator('[data-reflection]').fill('Hôm nay đã tập trung vào ba điều quan trọng.');
   if (await page.locator('[data-complete="1"]').getAttribute('aria-pressed') === 'false') await page.locator('[data-complete="1"]').click();
   await expect(page.locator('[data-complete="1"]')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('.progress-summary')).toContainText('1/1 Việc số 1');
+  await expect(page.locator('.progress-summary')).toContainText(/\d\/3 việc/);
   await navigate(page, 'journey');
   await navigate(page, 'today');
   await page.reload();
@@ -180,7 +180,7 @@ test('Compact settings preserve saved values and fixed reminder order after edit
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('./?view=settings');
   await expect(page.locator('.settings-heading')).toHaveText('Cài đặt');
-  await expect(page.locator('.settings-section h2')).toHaveText(['Tài khoản', 'Cỡ chữ', 'Nhịp sống', 'Thông báo hằng ngày', 'Sao lưu & đồng bộ', 'Dữ liệu cá nhân', 'Giới thiệu & hỗ trợ']);
+  await expect(page.locator('.settings-section h2')).toHaveText(['Tài khoản', 'Cỡ chữ', 'Thói quen', 'Thông báo hằng ngày', 'Sao lưu & đồng bộ', 'Dữ liệu cá nhân', 'Giới thiệu & hỗ trợ']);
   await expect(page.getByLabel('Tên', { exact: true })).toHaveValue(data.profile.display_name);
   await expect(page.locator('.font-option')).toHaveText(['Nhỏ', 'Trung bình', 'Lớn']);
   await expect(page.locator('button[data-font-size="large"]')).toHaveAttribute('aria-pressed', 'true');

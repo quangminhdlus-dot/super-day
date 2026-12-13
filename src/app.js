@@ -1,4 +1,4 @@
-import { DEFAULT_ZONE, localDate, shiftDate, dateLabel, weekDates, monthDates, firstTaskStats, smallTaskStats, carrySlot, outstanding, blankData, demoData, normalizeData, applyMutation } from './lib/domain.js';
+import { DEFAULT_ZONE, localDate, shiftDate, dateLabel, weekDates, monthDates, stats, carrySlot, difficultyOf, outstanding, blankData, demoData, normalizeData, applyMutation } from './lib/domain.js';
 import { createHabitsView } from './lib/habits-view.js';
 import { configured, config, getClient, loadAccount, mutate, edge, loadWorkspaceList, writeWorkspaceList, confirmCalendarReminders } from './lib/api.js';
 import { FONT_OPTIONS, readAppearance, storeAppearance, applyAppearance, saveAccountAppearance } from './lib/appearance.js';
@@ -275,31 +275,25 @@ ${state.view === 'settings' ? `<button class="topbar-avatar" data-action="settin
     </div>`;
 }
 function dailyEditor(date, historical = false) {
-  const tasks = state.data.tasks.filter(t => t.date === date), day = state.data.days.find(d => d.date === date) || { reflection: '', closed_at: null };
-  const first = tasks.find(t => t.slot === 1), small = smallTaskStats(tasks);
-  // "1 + 2" (SPEC P1.10): a day is complete when Việc số 1 is done; the two small slots are optional.
-  const completeDay = !!day.closed_at && !!first?.completed;
-  // Anh bỏ phần Việc nhỏ khỏi Hôm nay (12/12/2026 19:56): chỉ còn hiện việc nhỏ đã có sẵn, ngày cũ vẫn hiện đủ.
-  const showSmall = historical || tasks.some(t => t.slot !== 1);
+  // Ba việc quan trọng ngang nhau (anh chốt 13/12/2026 14:00, thay kiểu "1 + 2"). Ngày trọn vẹn khi khép ngày và xong cả ba việc đã có.
+  const tasks = state.data.tasks.filter(t => t.date === date), st = stats(tasks), day = state.data.days.find(d => d.date === date) || { reflection: '', closed_at: null };
+  const completeDay = !!day.closed_at && st.total > 0 && st.done === st.total;
   const children = new Map(state.data.tasks.filter(t => t.previous_task_id).map(t => [t.previous_task_id, t]));
   const row = slot => {
-    const t = tasks.find(x => x.slot === slot), moved = t && children.get(t.id), isFirst = slot === 1;
-    const name = isFirst ? 'Việc số 1' : 'việc nhỏ ' + (slot - 1);
+    const t = tasks.find(x => x.slot === slot), moved = t && children.get(t.id), name = 'việc ' + slot;
     const time = t?.remind_time?.slice(0, 5) || '';
-    const extra = isFirst
-      ? `<div class="if-then"><label class="sr-only" for="if-then-${date}">Nếu… thì… cho Việc số 1</label><textarea id="if-then-${date}" data-if-then="1" data-edit-date="${date}" rows="1" maxlength="1000" autocomplete="off" placeholder="Nếu… thì… (khi gặp trở ngại)" ${!t ? 'disabled' : ''}>${e(t?.if_then)}</textarea></div>`
-      : '';
-    // A compact time chip keeps Today on one iPhone screen; the native picker sits on top of it.
-    const reminder = isFirst ? '' : `<div class="task-reminder ${time ? 'has-time' : ''}"><span class="task-time-chip" aria-hidden="true">${icon('bell')}${time ? `<span>${e(time)}</span>` : ''}</span><input type="time" id="task-time-${date}-${slot}" data-task-time="${slot}" data-edit-date="${date}" value="${e(time)}" step="60" aria-label="Giờ nhắc ${name}" title="Giờ nhắc" ${!t ? 'disabled' : ''}>${time ? `<button type="button" class="task-time-clear" data-clear-task-time="${slot}" data-edit-date="${date}" aria-label="Bỏ giờ nhắc ${name}" title="Bỏ giờ nhắc">${icon('close')}</button>` : ''}</div>`;
-    return `<div class="task ${isFirst ? 'task-first' : 'task-small'} ${t?.completed ? 'is-complete' : ''} ${!t ? 'is-empty' : ''}" data-slot="${slot}"><div class="task-main"><button class="task-check" data-complete="${slot}" data-edit-date="${date}" aria-label="${t?.completed ? 'Bỏ đánh dấu' : 'Hoàn thành'} ${name}" aria-pressed="${!!t?.completed}" ${!t ? 'disabled' : ''}>${t?.completed ? icon('check') : ''}</button><div class="task-content"><label for="task-${date}-${slot}" class="sr-only">${isFirst ? 'Việc số 1' : 'Việc nhỏ hoặc lời nhắc ' + (slot - 1)}</label><textarea id="task-${date}-${slot}" data-task="${slot}" data-edit-date="${date}" rows="1" maxlength="500" autocomplete="off" placeholder="${isFirst ? 'Việc quan trọng nhất hôm nay' : 'Việc nhỏ hoặc lời nhắc'}">${e(t?.title)}</textarea>${extra}${!t?.completed && (moved || t?.carry_canceled || t?.carry_count) ? `<div class="task-meta">${moved ? `<button class="inline-link" data-open-day="${moved.date}">Đã chuyển đến ${e(dateLabel(moved.date, { month: 'numeric' }))} ${icon('arrow')}</button>` : `<span class="carry-label">${t.carry_canceled ? 'Đã xóa việc chuyển tiếp' : 'Đã chuyển ' + t.carry_count + ' lần'}</span>`}</div>` : ''}</div>${reminder}</div>${t && t.carry_count >= 2 && !t.completed ? `<details class="attention-note" ${document.getElementById('reason-' + t.id)?.closest('details')?.open ? 'open' : ''}><summary>Đã chuyển ngày nhiều lần</summary><div><p>Điều gì đang khiến bạn chưa thực hiện được?</p><label class="sr-only" for="reason-${t.id}">Điều khiến bạn chưa thực hiện</label><textarea id="reason-${t.id}" data-reason="${slot}" data-edit-date="${date}" rows="2" maxlength="5000" placeholder="Điều gì đang khiến bạn chưa bắt đầu?">${e(t.reason)}</textarea></div></details>` : ''}${t && !t.completed && !moved && !t.carry_canceled && date < today() ? `<button class="carry-button" data-carry="${t.id}">Chuyển sang hôm nay ${icon('arrow')}</button>` : ''}</div>`;
+    // Câu "nếu… thì…" cũ của ô 1 vẫn hiện để không mất dữ liệu; ô mới không còn hỏi câu này.
+    const extra = slot === 1 && t?.if_then ? `<div class="if-then"><label class="sr-only" for="if-then-${date}">Nếu… thì… cho việc 1</label><textarea id="if-then-${date}" data-if-then="1" data-edit-date="${date}" rows="1" maxlength="1000" autocomplete="off" placeholder="Nếu… thì…">${e(t.if_then)}</textarea></div>` : '';
+    // Giờ nhắc chỉ có ở ô 2 và 3 (ràng buộc trong cơ sở dữ liệu từ đợt 2).
+    const reminder = slot === 1 ? '' : `<div class="task-reminder ${time ? 'has-time' : ''}"><span class="task-time-chip" aria-hidden="true">${icon('bell')}${time ? `<span>${e(time)}</span>` : ''}</span><input type="time" id="task-time-${date}-${slot}" data-task-time="${slot}" data-edit-date="${date}" value="${e(time)}" step="60" aria-label="Giờ nhắc ${name}" title="Giờ nhắc" ${!t ? 'disabled' : ''}>${time ? `<button type="button" class="task-time-clear" data-clear-task-time="${slot}" data-edit-date="${date}" aria-label="Bỏ giờ nhắc ${name}" title="Bỏ giờ nhắc">${icon('close')}</button>` : ''}</div>`;
+    return `<div class="task task-equal ${t?.completed ? 'is-complete' : ''} ${!t ? 'is-empty' : ''}" data-slot="${slot}"><div class="task-main"><button class="task-check" data-complete="${slot}" data-edit-date="${date}" aria-label="${t?.completed ? 'Bỏ đánh dấu' : 'Hoàn thành'} ${name}" aria-pressed="${!!t?.completed}" ${!t ? 'disabled' : ''}>${t?.completed ? icon('check') : ''}</button><div class="task-content"><label for="task-${date}-${slot}" class="sr-only">Việc quan trọng ${slot}</label><textarea id="task-${date}-${slot}" data-task="${slot}" data-edit-date="${date}" rows="1" maxlength="500" autocomplete="off" placeholder="Việc quan trọng ${slot}">${e(t?.title)}</textarea>${extra}${!t?.completed && (moved || t?.carry_canceled || t?.carry_count) ? `<div class="task-meta">${moved ? `<button class="inline-link" data-open-day="${moved.date}">Đã chuyển đến ${e(dateLabel(moved.date, { month: 'numeric' }))} ${icon('arrow')}</button>` : `<span class="carry-label">${t.carry_canceled ? 'Đã xóa việc chuyển tiếp' : 'Đã chuyển ' + t.carry_count + ' lần'}</span>`}</div>` : ''}</div>${reminder}</div>${t && t.carry_count >= 2 && !t.completed ? `<details class="attention-note" ${document.getElementById('reason-' + t.id)?.closest('details')?.open ? 'open' : ''}><summary>Đã chuyển ngày nhiều lần</summary><div><p>Điều gì đang khiến bạn chưa thực hiện được?</p><label class="sr-only" for="reason-${t.id}">Điều khiến bạn chưa thực hiện</label><textarea id="reason-${t.id}" data-reason="${slot}" data-edit-date="${date}" rows="2" maxlength="5000" placeholder="Điều gì đang khiến bạn chưa bắt đầu?">${e(t.reason)}</textarea></div></details>` : ''}${t && !t.completed && !moved && !t.carry_canceled && date < today() ? `<button class="carry-button" data-carry="${t.id}">Chuyển sang hôm nay ${icon('arrow')}</button>` : ''}</div>`;
   };
 
-  return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''}"><section class="priorities" aria-label="Việc số 1 và việc nhỏ">
-    <div class="tasks"><p class="task-group-label first-label" id="first-label-${date}">Việc số 1</p>${row(1)}
-    ${historical ? '' : habits.todayBlock(date)}
-    ${showSmall ? `<p class="task-group-label small-label">${historical ? 'Việc nhỏ hoặc lời nhắc <span>không bắt buộc</span>' : 'Việc nhỏ còn lại'}</p>${historical || tasks.some(t => t.slot === 2) ? row(2) : ''}${historical || tasks.some(t => t.slot === 3) ? row(3) : ''}` : ''}</div>
-    <div class="daily-progress"><div class="progress-summary"><strong>${first?.completed ? 1 : 0}/1<span> Việc số 1</span></strong>${small.total ? `<small class="small-progress">Việc nhỏ ${small.done}/${small.total}</small>` : ''}</div>
-    <div class="progress-track" role="progressbar" aria-label="Tiến độ Việc số 1" aria-valuenow="${first?.completed ? 1 : 0}" aria-valuemin="0" aria-valuemax="1"><span style="width:${first?.completed ? 100 : 0}%"></span></div></div></section>
+  return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''}"><section class="priorities" aria-label="Ba việc quan trọng">
+    <div class="tasks"><p class="task-group-label three-label" id="three-label-${date}"><span>Ba việc quan trọng</span><span class="three-count">${st.done}/3 xong</span></p>${row(1)}${row(2)}${row(3)}</div>
+    <div class="daily-progress"><div class="progress-summary"><strong>${st.done}/3<span> việc</span></strong></div>
+    <div class="progress-track" role="progressbar" aria-label="Tiến độ ba việc" aria-valuenow="${st.done}" aria-valuemin="0" aria-valuemax="3"><span style="width:${st.done / 3 * 100}%"></span></div></div>
+    ${historical ? '' : habits.todayBlock(date)}</section>
     <section class="reflection panel" id="reflection"><div class="section-top"><div class="section-title-icon">${icon('book')}<h2>Một chút ghi lại hôm nay...</h2></div></div><label class="sr-only" for="reflection-${date}">Ghi chép ngày ${date}</label><div class="reflection-input-wrap"><textarea id="reflection-${date}" data-reflection="${date}" maxlength="100000" placeholder="Hôm nay bạn cảm thấy thế nào?">${e(day.reflection)}</textarea><button type="button" class="reflection-mic-button" data-reflection-record="${date}" aria-label="Ghi âm một chút nhìn lại" title="Ghi âm">${icon("mic")}</button></div>${historical ? `<div class="reflection-bottom"><span>${(day.reflection || '').length.toLocaleString('vi-VN')} ký tự</span></div>` : ''}</section>
     ${completeDay ? `<section class="completed-message" aria-label="Đã khép lại ngày" aria-live="polite"><span class="completed-mark">${icon('check')}</span><div><h2>Một ngày trọn vẹn.</h2><p>Bạn đã giữ lời với chính mình.</p></div></section>` : ''}
     <div class="end-day"><button class="secondary-button" data-close-day="${date}">${icon(day.closed_at ? 'sun' : 'check')} ${day.closed_at ? 'Mở lại ngày' : 'Khép lại ngày'}</button></div></div>`;
@@ -318,8 +312,9 @@ function journeyPage() {
   const modes = renderJourneyMode();
   if (state.journeyMode === 'calendar') return heading + modes + workspace.renderCalendar();
   const dates = state.range === 'week' ? weekDates(state.anchor) : monthDates(state.anchor);
-  // Main report counts Việc số 1 only (SPEC P1.10): "5 trên 7" means five planned days with Việc số 1 done.
-  const tasks = state.data.tasks.filter(t => dates.includes(t.date)), st = firstTaskStats(tasks), small = smallTaskStats(tasks);
+  // Ba việc ngang nhau (13/12/2026): tỉ lệ chính là số việc xong trên số việc đã đặt trong khoảng.
+  const tasks = state.data.tasks.filter(t => dates.includes(t.date)), st = stats(tasks);
+  const plannedDays = new Set(tasks.map(task => task.date)).size, fullDays = dates.filter(d => { const s = stats(tasks.filter(t => t.date === d)); return s.total && s.done === s.total; }).length;
   const remaining = tasks.filter(t => !t.completed), attention = outstanding(state.data.tasks).filter(t => dates.includes(t.date) && t.carry_count >= 2);
   const selected = state.selectedDate;
   const monthStart = dates[0], pad = state.range === 'month' ? (new Date(monthStart + 'T12:00Z').getUTCDay() + 6) % 7 : 0;
@@ -327,21 +322,19 @@ function journeyPage() {
   return `${heading}${modes}<div class="journey-toolbar"><button class="icon-button flip" data-period="-1" aria-label="Khoảng trước">${icon('chevron')}</button><div class="segmented" role="group" aria-label="Khoảng báo cáo"><button data-range="week" class="${state.range === 'week' ? 'active' : ''}" aria-pressed="${state.range === 'week'}">Theo tuần</button><button data-range="month" class="${state.range === 'month' ? 'active' : ''}" aria-pressed="${state.range === 'month'}">Theo tháng</button></div><button class="icon-button" data-period="1" aria-label="Khoảng sau">${icon('chevron')}</button></div>
 
     <section class="panel journey-overview" aria-label="Tổng quan tiến độ">
-      <div class="journey-ring" style="--rate:${st.rate}%" role="img" aria-label="Việc số 1 hoàn thành ${st.done} trên ${st.planned} ngày có kế hoạch, ${st.rate}%">
-        <div><strong>${st.done}/${st.planned}</strong><small>ngày xong</small></div>
+      <div class="journey-ring" style="--rate:${st.rate}%" role="img" aria-label="Tỷ lệ hoàn thành: ${st.rate}%, ${st.done} trên ${st.total} việc">
+        <div><strong>${st.rate}%</strong><small>${st.done}/${st.total} việc</small></div>
       </div>
-      <div class="journey-overview-copy"><h2>Việc số 1 ${state.range === 'week' ? 'trong tuần' : 'trong tháng'}</h2>
+      <div class="journey-overview-copy"><h2>Ba việc ${state.range === 'week' ? 'trong tuần' : 'trong tháng'}</h2>
         <p class="journey-period">${e(periodLabel)}</p>
-        <dl><div><dt>Có kế hoạch</dt><dd>${st.planned}</dd></div><div><dt>Đã xong</dt><dd>${st.done}</dd></div><div><dt>Chưa xong</dt><dd>${st.remaining}</dd></div></dl>
-        <p class="small-report">Việc nhỏ và lời nhắc: ${small.done}/${small.total} đã xong, không tính vào tỉ lệ chính.</p>
+        <dl><div><dt>Tổng số</dt><dd>${st.total}</dd></div><div><dt>Đã xong</dt><dd>${st.done}</dd></div><div><dt>Còn lại</dt><dd>${st.remaining}</dd></div></dl>
       </div>
     </section>
-    <section class="panel calendar-panel"><div class="journey-rhythm"><h2>Nhịp thực hiện</h2><span>${st.rate}% ngày xong Việc số 1</span></div><div class="calendar-grid">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<span class="calendar-weekday">${x}</span>`).join('')}${'<span></span>'.repeat(pad)}${dates.map(date => {
-      const ts = state.data.tasks.filter(t => t.date === date), first = ts.find(t => t.slot === 1), hasDay = state.data.days.find(d => d.date === date);
-      const progress = !ts.length ? '' : first?.completed ? 'complete' : 'planned';
-      const label = !ts.length ? 'chưa có kế hoạch' : !first ? 'chưa có Việc số 1' : first.completed ? 'đã xong Việc số 1' : 'Việc số 1 chưa xong';
-      return `<button data-open-day="${date}" aria-label="${e(dateLabel(date))}, ${label}${hasDay?.reflection ? ', có ghi chép' : ''}" class="calendar-day ${selected === date ? 'selected' : ''} ${date === today() ? 'is-today' : ''} ${progress}" ${date > today() ? 'disabled' : ''}><strong>${+date.slice(8)}</strong><span class="calendar-progress" aria-hidden="true">${progress === 'complete' ? icon('check') : first ? '1' : ''}</span>${hasDay?.reflection ? '<i aria-label="Có ghi chép"></i>' : ''}</button>`;
-    }).join('')}</div><div class="calendar-legend" aria-label="Trạng thái kế hoạch" role="group"><span class="legend-dot" role="img" aria-label="Có kế hoạch"></span><span class="legend-dot done" role="img" aria-label="Xong Việc số 1"></span><span class="legend-dot unplanned" role="img" aria-label="Chưa có kế hoạch"></span></div></section>
+    <section class="panel calendar-panel"><div class="journey-rhythm"><h2>Nhịp thực hiện</h2><span>${fullDays}/${plannedDays} ngày xong hết việc</span></div><div class="calendar-grid">${['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'].map(x => `<span class="calendar-weekday">${x}</span>`).join('')}${'<span></span>'.repeat(pad)}${dates.map(date => {
+      const ts = state.data.tasks.filter(t => t.date === date), s = stats(ts), hasDay = state.data.days.find(d => d.date === date);
+      const progress = !s.total ? '' : s.done === s.total ? 'complete' : 'planned';
+      return `<button data-open-day="${date}" aria-label="${e(dateLabel(date))}, ${s.total ? `${s.done}/${s.total} việc` : 'chưa có kế hoạch'}${hasDay?.reflection ? ', có ghi chép' : ''}" class="calendar-day ${selected === date ? 'selected' : ''} ${date === today() ? 'is-today' : ''} ${progress}" ${date > today() ? 'disabled' : ''}><strong>${+date.slice(8)}</strong><span class="calendar-progress" aria-hidden="true">${progress === 'complete' ? icon('check') : s.total ? `${s.done}/${s.total}` : ''}</span>${hasDay?.reflection ? '<i aria-label="Có ghi chép"></i>' : ''}</button>`;
+    }).join('')}</div><div class="calendar-legend" aria-label="Trạng thái kế hoạch" role="group"><span class="legend-dot" role="img" aria-label="Có kế hoạch"></span><span class="legend-dot done" role="img" aria-label="Xong hết việc"></span><span class="legend-dot unplanned" role="img" aria-label="Chưa có kế hoạch"></span></div></section>
     <p class="report-note">Việc chuyển ngày được tính ở từng ngày.</p>
     ${selected ? `<div class="history-label detail-heading"><h2>${e(dateLabel(selected, { weekday: 'long', year: 'numeric' }))}</h2><button class="icon-button" data-action="close-detail" aria-label="Đóng chi tiết">${icon('close')}</button></div>${dailyEditor(selected, true)}` : ''}
     <div class="journey-lists"><section class="panel"><div class="section-top"><h2>Còn dang dở</h2><span class="count-badge">${remaining.length}</span></div>${taskList(remaining, false, 2)}${outstanding(state.data.tasks).some(task => task.date < today()) ? `<button class="text-button" data-action="leftovers">Những việc còn đang dang dở ${icon('arrow')}</button>` : ''}</section><section class="panel attention-panel"><div class="section-top"><h2>Một chút chú ý</h2><span class="attention-emblem">${icon('leaf')}</span></div><p class="section-description">Những việc đã chuyển ngày từ hai lần.</p>${taskList(attention, true)}</section></div>
@@ -406,12 +399,22 @@ function settingsPage() {
 // Số khe tối đa (SPEC P1.1): mặc định 3, chỉnh được thành 2; không giảm dưới số thói quen đang ở khe.
 function chooseMaxSlots(value) {
   if (![2, 3].includes(value) || value === Number(state.data.lifestyle.max_slots)) return;
-  if (value < habits.slotCount()) return toast(`Đang có ${habits.slotCount()} thói quen trong khe. Hãy đưa bớt về Hàng chờ trước khi giảm số khe.`);
-  queue('lifestyle', { patch: { max_slots: value } });
+  if (value < habits.slotCount()) return toast(`Đang rèn ${habits.slotCount()} việc khó và vừa. Hãy cho bớt về Chờ hoặc sang Nhịp sống trước khi giảm.`);
+  const patch = { max_slots: value };
+  if (Number(state.data.lifestyle.max_hard || 2) > value) patch.max_hard = value;
+  queue('lifestyle', { patch });
+}
+function chooseMaxHard(value) {
+  if (![1, 2, 3].includes(value) || value === Number(state.data.lifestyle.max_hard || 2)) return;
+  const hard = state.data.habits.filter(h => ['slot', 'rhythm'].includes(h.zone) && difficultyOf(h) === 3).length;
+  if (value < hard) return toast(`Đang rèn ${hard} việc khó. Hãy cho bớt về Chờ hoặc sang Nhịp sống trước khi giảm.`);
+  if (value > (Number(state.data.lifestyle.max_slots) || 3)) return toast('Số việc khó không vượt quá số việc khó và vừa.');
+  queue('lifestyle', { patch: { max_hard: value } });
 }
 function lifestyleSettings() {
-  const current = Number(state.data.lifestyle.max_slots) || 3;
-  return `<section class="panel settings-section lifestyle-section"><div class="section-title-icon">${icon('sprout')}<h2>Nhịp sống</h2></div><p class="section-description">Số thói quen bạn xây cùng lúc. Ít khe giúp mỗi thói quen được chú ý trọn vẹn.</p><div class="setting-row"><span id="max-slots-label">Số khe tối đa</span><div class="segmented max-slots" role="group" aria-labelledby="max-slots-label">${[2, 3].map(value => `<button type="button" data-max-slots="${value}" class="${current === value ? 'active' : ''}" aria-pressed="${current === value}">${value} khe</button>`).join('')}</div></div></section>`;
+  const current = Number(state.data.lifestyle.max_slots) || 3, hard = Number(state.data.lifestyle.max_hard) || 2;
+  const seg = (attr, values, now, label, unit) => `<div class="setting-row"><span id="${attr}-label">${label}</span><div class="segmented ${attr}" role="group" aria-labelledby="${attr}-label">${values.map(value => `<button type="button" data-${attr}="${value}" class="${now === value ? 'active' : ''}" aria-pressed="${now === value}">${value}${unit}</button>`).join('')}</div></div>`;
+  return `<section class="panel settings-section lifestyle-section"><div class="section-title-icon">${icon('sprout')}<h2>Thói quen</h2></div><p class="section-description">Số thói quen bạn rèn cùng lúc. Ít việc khó giúp mỗi việc được chú ý trọn vẹn. Việc dễ không giới hạn.</p>${seg('max-hard', [1, 2, 3], hard, 'Việc khó tối đa', '')}${seg('max-slots', [2, 3], current, 'Khó và vừa tối đa', '')}</section>`;
 }
 function resizeTaskFields() {
   document.querySelectorAll('textarea[data-task], textarea[data-if-then], textarea[data-reason]').forEach(input => {
@@ -513,7 +516,7 @@ async function carry(id) {
     try { const uid = state.user.id; const task = await mutate({ id: crypto.randomUUID(), kind: 'carry', payload: { id, target: today() } }); if (state.user?.id !== uid) return; state.data.tasks.push(task); saveLocal(); }
     catch (err) { toast(err.message); return; }
   }
-  dialog.close(); state.selectedDate = null; navigate('today'); toast(slot === 1 ? 'Việc này là Việc số 1 hôm nay.' : 'Đã dành một ô việc nhỏ hôm nay cho công việc này.');
+  dialog.close(); state.selectedDate = null; navigate('today'); toast('Đã chuyển việc này sang hôm nay.');
 }
 async function handleAction(action) {
   if (action === 'daily-story') return opening.reopen();
@@ -836,6 +839,7 @@ document.addEventListener('click', async event => {
   if (el.dataset.workspaceAction) return workspace.handle(el);
   if (el.dataset.habitAction) return habits.handle(el);
   if (el.dataset.maxSlots) return chooseMaxSlots(+el.dataset.maxSlots);
+  if (el.dataset.maxHard) return chooseMaxHard(+el.dataset.maxHard);
   if (el.dataset.openDay) openDay(el.dataset.openDay);
   if (el.dataset.range) { state.range = el.dataset.range; state.selectedDate = null; render(); }
   if (el.dataset.period) { state.anchor = shiftDate(state.anchor, state.range === 'week' ? +el.dataset.period * 7 : +el.dataset.period * (el.dataset.period === '1' ? monthDates(state.anchor).length - (+state.anchor.slice(8) - 1) : +state.anchor.slice(8))); state.selectedDate = null; render(); }
@@ -850,9 +854,10 @@ document.addEventListener('click', async event => {
       const completed = !t.completed;
       const origin = isToday ? el.getBoundingClientRect() : null;
       queue('task', { date, slot, id: t.id, patch: { completed }, expected: { completed: t.completed } });
-      // Finishing Việc số 1 is the day's main win (SPEC P1.10).
-      if (origin && completed && slot === 1) {
-        app.querySelector('.priorities .task-first')?.classList.add('celebrating-task');
+      // Xong cả ba việc đã đặt là thắng lợi chính của ngày (ba việc ngang nhau, 13/12/2026).
+      const allDone = completed && state.data.tasks.filter(x => x.date === date).every(x => x.completed);
+      if (origin && allDone) {
+        app.querySelector(`.priorities .task[data-slot="${slot}"]`)?.classList.add('celebrating-task');
         if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           app.querySelector('.daily-progress .progress-track > span')?.animate([
             { width: '0%' }, { width: '100%' },
@@ -865,7 +870,7 @@ document.addEventListener('click', async event => {
   if (el.dataset.closeDay) {
     const date = el.dataset.closeDay;
     const wasClosed = !!state.data.days.find(day => day.date === date)?.closed_at;
-    const isComplete = !!state.data.tasks.find(task => task.date === date && task.slot === 1)?.completed;
+    const dayTasks = state.data.tasks.filter(task => task.date === date), isComplete = dayTasks.length > 0 && dayTasks.every(task => task.completed);
     queue('day', { date, patch: { closed_at: wasClosed ? null : new Date().toISOString() } });
     if (!wasClosed) {
       if (!isComplete) toast('Cảm ơn bạn đã dành thời gian cho ngày hôm nay.');

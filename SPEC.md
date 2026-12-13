@@ -45,6 +45,11 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 | Chuỗi nhắc hẹn giờ trước với OneSignal (gửi kèm giờ hẹn) để thông báo đến đúng phút | Máy chủ quét 5 phút một lần nên nhắc có thể trễ đến 5 phút; nhắc Lịch đã dùng cách hẹn trước này | 12/12/2026 7:48 |
 | Nhịp sống theo hướng A1 "chia theo buổi, hai tầng sức": giữ khe cho thói quen khó, thêm vùng thứ tư **Việc nhẹ trong nhịp** không chiếm khe; khối Nhịp sống hôm nay chia Sáng, Trong ngày, Tối | Chỉ khe lên Hôm nay nên khe đầy là ngõ cụt; việc đơn giản thành nếp nhanh (khoảng 2 tuần) còn việc khó tính bằng tháng; không nghiên cứu nào đặt con số 3 khe | 13/12/2026 10:09 |
 | Chuỗi buổi sáng là các việc nhẹ tích một chạm, thay cho "nhắc, không tích riêng" | Tự theo dõi kèm phản hồi giúp giữ thói quen (Michie 2009, Harkin 2016); anh muốn thấy và đánh giá nhịp mỗi ngày | 13/12/2026 10:09 |
+| Màn Hôm nay quay lại **ba việc quan trọng ngang nhau** như ban đầu, thay kiểu "1 + 2" và quyết định bỏ Việc nhỏ ngày 12/12/2026 19:56 | Anh chọn trong trang phác thảo ngày 13/12/2026 (câu 1), không theo đề xuất "việc đầu là Việc số 1" | 13/12/2026 14:00 |
+| Dưới ba việc là hai ô **Thói quen rèn luyện** và **Nhịp sống** (máy tính hai cột, điện thoại hai thẻ); quản lý ở trang **Danh sách thói quen** có ô tích: tích là ra Hôm nay để rèn, bỏ tích là về **Chờ** | Anh chọn hướng A hai ô (câu 2) | 13/12/2026 14:00 |
+| Mỗi thói quen có độ khó **Dễ, Vừa, Khó**; tối đa **2 việc khó** và **3 việc khó cộng vừa** đang rèn cùng lúc, việc dễ không giới hạn; hai con số chỉnh được trong Cài đặt | Anh chọn (câu 4); Dalton và Spiller 2012: càng nhiều mục tiêu cùng lúc càng khó giữ | 13/12/2026 14:00 |
+| **Mốc rèn luyện** Dễ 30, Vừa 66, Khó 100 ngày, đếm theo ngày lịch từ ngày bắt đầu rèn, lỡ một ngày không bị đếm lại; mốc là ngày dừng lại xem xét, không phải vạch đích; được chuyển sang Nhịp sống sớm bất cứ lúc nào | Anh chọn (câu 5); Lally 2010 trung vị 66 ngày, việc khó như tập thể dục lâu hơn | 13/12/2026 14:00 |
+| Ba mức làm có điểm (mỗi mức 1 điểm), màn đến mốc hỏi bốn câu mức tự động rồi gợi ý chuyển, rà soát tối Chủ nhật và tích bù hôm qua xây ở lát 2 | Anh chọn (câu 3, câu 7) | 13/12/2026 14:00 |
 
 ## Hướng đã loại và vì sao
 
@@ -53,11 +58,17 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 - Nhập thói quen vào ba ô việc của màn Hôm nay: phá triết lý ba việc quan trọng và không đủ chỗ.
 - Hiện chuỗi ngày liên tục kiểu "30 ngày không đứt": chuỗi bị đứt làm người dùng bỏ cuộc (Silverman và Barasch 2023). Thay bằng tỉ lệ tuần.
 - Coi "nhắc theo giờ cản việc thành thói quen" (Stawarz 2015): bị thử nghiệm lớn hơn Keller 2021 bác bỏ.
-- Đếm một con số ngày cố định (21 ngày hay 66 ngày) làm vạch đích: mỗi người khác nhau rất nhiều; thay bằng đo mức tự động.
+- Đếm một con số ngày cố định (21 ngày hay 66 ngày) làm vạch đích: mỗi người khác nhau rất nhiều; thay bằng đo mức tự động. Mốc 30, 66, 100 ngày (13/12/2026) chỉ là ngày dừng lại xem xét, không phải vạch đích.
+- Việc đầu tiên trong ba việc là Việc số 1 bắt buộc (đề xuất ngày 13/12/2026): anh chọn ba việc ngang nhau.
 
 ## Câu chuyện người dùng theo ưu tiên
 
 ### P1, bắt buộc cho bản đầu
+
+**Sửa ngày 13/12/2026 14:00 (anh chốt, đè lên P1.1 và P1.10 bên dưới khi vênh):** màn Hôm nay có ba việc quan trọng ngang nhau, rồi hai ô Thói quen rèn luyện và Nhịp sống. Bốn vùng cũ vẫn giữ trong cơ sở dữ liệu nhưng người dùng chỉ thấy ba nhóm: Thói quen rèn luyện (khe và việc nhẹ cũ, gồm việc Khó, Vừa, Dễ đang rèn), Nhịp sống (Nền đã có cũ) và Chờ (Hàng chờ cũ). Thói quen Khó và Vừa nằm ở vùng khe, thói quen Dễ đang rèn nằm ở vùng việc nhẹ, nên dữ liệu cũ không phải chuyển chỗ. "Số khe tối đa" nay gọi là "Khó và vừa tối đa". Mỗi dòng rèn luyện hiện chữ độ khó và "Ngày N/mốc". Bước hai của tự tạo hỏi độ khó và "Rèn ngay hôm nay" hay "Để chờ".
+- Ca nghiệm thu: Khi đã có 2 việc khó đang rèn thì ô tích của việc khó thứ ba ở mục Chờ bị khóa, kèm dòng giải thích; việc dễ vẫn tích được.
+- Ca nghiệm thu: Thói quen Khó bắt đầu rèn ngày 1/12 thì ngày 14/12 hiện "Ngày 14/100", kể cả khi có ngày lỡ ở giữa.
+- Ca nghiệm thu: Hành trình tính tỉ lệ trên cả ba việc; ngày được tô "xong hết việc" khi mọi việc đã đặt trong ngày đều xong.
 
 **P1.1. Nhịp sống nằm trong màn Hôm nay, quản lý bốn vùng ở trang riêng.** (anh chốt 12/12/2026 18:14, thay cho "màn hình Nếp sống có ba vùng" là một mục điều hướng riêng; sửa 13/12/2026 10:09 theo hướng A1: ba vùng thành bốn vùng)
 Màn Hôm nay có khối **Nhịp sống hôm nay** ngay dưới Việc số 1 (xem P1.10). Bốn vùng nằm ở trang **Quản lý nhịp sống**, mở từ nút trong khối, không có mục riêng trên thanh điều hướng:
@@ -202,6 +213,7 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 
 ## Lịch sử thay đổi
 
+- 13/12/2026 14:00: anh trả lời bảy câu ở trang phác thảo Hôm nay mới (https://claude.ai/artifact/5DidXdNwY2D87k5EgqALnG) và bảo triển khai: (1) ba việc ngang nhau như ngày xưa, thay "1 + 2" ở P1.10 và quyết định bỏ Việc nhỏ lúc 19:56 ngày 12/12; (2) hướng A hai ô Thói quen rèn luyện và Nhịp sống, trang Danh sách thói quen có ô tích và mục Chờ (sửa P1.1); (3) ba mức có điểm (sửa P1.3, xây ở lát 2); (4) tối đa 2 khó, 3 khó cộng vừa; (5) mốc Dễ 30, Vừa 66, Khó 100 ngày (sửa P1.9 mục 5, mốc là điểm xem xét); (6) gán độ khó cho thói quen đang có: Nhịp ngủ và dậy Khó, Vận động Khó, Điện thoại Vừa, Ra ánh sáng Dễ; (7) gộp tích bù hôm qua và rà soát tối Chủ nhật vào lát 2. Đến mốc thì hỏi bốn câu mức tự động rồi gợi ý chuyển sang Nhịp sống (sửa P1.7, lát 2). Lát 1 xây ngay.
 - 12/12/2026: bản nháp 1, viết từ tệp 01 và tệp 05 của dự án Business.
 - 12/12/2026 7:21: anh chọn kiểu A và duyệt SPEC, phiên bản 3.
 - 12/12/2026 7:48: anh duyệt kế hoạch triển khai P1 tám đợt và chốt bốn điểm vênh: (1) ba lời nhắc cũ sáng, trưa, tối chuyển thành ba chuỗi nhắc sửa được, lời đổi sang "Việc số 1"; (2) P1.10 "1 + 2" thay câu "Màn Hôm nay và ba việc quan trọng giữ nguyên" ở P1.1; (3) Windows dùng Super Day bằng cách cài web app qua Microsoft Edge, đóng mục Cần anh chốt; (4) chuỗi nhắc hẹn giờ trước với OneSignal để đến đúng phút. Lỗi B0 tạm gác, anh tự theo dõi trên máy thật; chưa ghi là đã sửa. Triển khai bắt đầu từ đợt 2.
