@@ -14,9 +14,9 @@ test('Today keeps the three editable tasks above their progress and navigation',
   await expect(page.locator('.greeting-name')).toContainText('bạn tập trung vào điều gì?');
   await expect(page.locator('.world-photo,.week-card')).toHaveCount(0);
   const navTop = await page.locator('.sidebar').evaluate(el => el.getBoundingClientRect().top);
-  // Đợt A: khối Nhịp sống nằm giữa Việc số 1 và việc nhỏ, nên chỉ Việc số 1 và thói quen đầu tiên chắc chắn ở màn đầu.
+  // Ba việc ngang nhau nằm trên tiến độ; ô thói quen nằm ngay dưới tiến độ.
   await expect(page.locator('.priorities .task-check, .priorities .progress-track')).toHaveCount(4);
-  for (const control of [page.locator('.task-first .task-check'), page.locator('.rhythm-habit').first()]) {
+  for (const control of [page.locator('.task[data-slot="1"] .task-check'), page.locator('.task[data-slot="3"] .task-check')]) {
     expect(await control.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThan(navTop);
   }
   const carry = page.locator('.attention-note');
@@ -28,29 +28,28 @@ test('Today keeps the three editable tasks above their progress and navigation',
   await expect(carry.locator('[data-reason]')).toHaveValue('Giữ lại lý do chuyển ngày.');
 });
 
-// "1 + 2" (SPEC P1.10): Việc số 1 decides the day; the two small tasks are optional.
-async function fillDayWithFirstOpen(page) {
+// Ba việc ngang nhau (SPEC P1.10 sửa 13/12/2026): ngày trọn vẹn là ngày xong cả ba việc đã đặt.
+async function fillDayWithOneOpen(page) {
   for (const slot of [1, 2, 3]) {
     const field = page.locator('[data-task="' + slot + '"]');
-    await field.fill(slot === 1 ? 'Việc số 1 hôm nay' : 'Việc nhỏ ' + slot);
+    await field.fill('Việc quan trọng ' + slot + ' hôm nay');
     await field.blur();
     const check = page.locator('[data-complete="' + slot + '"]');
-    if ((await check.getAttribute('aria-pressed') === 'true') !== (slot === 2)) await check.click();
+    if ((await check.getAttribute('aria-pressed') === 'true') !== (slot !== 1)) await check.click();
   }
-  await expect(page.getByRole('progressbar', { name: 'Tiến độ Việc số 1' })).toHaveAttribute('aria-valuenow', '0');
-  await expect(page.locator('.small-progress')).toHaveText('Việc nhỏ 1/2');
+  await expect(page.getByRole('progressbar', { name: 'Tiến độ ba việc' })).toHaveAttribute('aria-valuenow', '2');
 }
 
-test('Completing Việc số 1 is distinct from closing the day, which celebrates once and persists', async ({ page }) => {
+test('Completing the last task is distinct from closing the day, which celebrates once and persists', async ({ page }) => {
   await page.goto('./');
-  await fillDayWithFirstOpen(page);
+  await fillDayWithOneOpen(page);
   const close = page.locator('[data-close-day]');
-  await close.click(); // Closing is allowed before Việc số 1 is done, without the completed-day message.
+  await close.click(); // Closing is allowed before every task is done, without the completed-day message.
   await expect(close).toHaveText(/Mở lại ngày/);
   await expect(page.locator('.completed-message, [data-celebration="day"]')).toHaveCount(0);
   await close.click();
   await page.locator('[data-complete="1"]').click();
-  await expect(page.getByRole('progressbar', { name: 'Tiến độ Việc số 1' })).toHaveAttribute('aria-valuenow', '1');
+  await expect(page.getByRole('progressbar', { name: 'Tiến độ ba việc' })).toHaveAttribute('aria-valuenow', '3');
   await expect(page.locator('[data-celebration="task"] .celebration-particle')).toHaveCount(12);
   await expect(page.locator('.completed-message')).toHaveCount(0);
   await close.click();
@@ -66,19 +65,19 @@ test('Completing Việc số 1 is distinct from closing the day, which celebrate
   await expect(page.locator('[data-celebration="day"]')).toHaveCount(0);
 });
 
-test('A small task does not trigger the Việc số 1 celebration', async ({ page }) => {
+test('Finishing one task while another is open does not celebrate', async ({ page }) => {
   await page.goto('./');
-  await fillDayWithFirstOpen(page);
+  await fillDayWithOneOpen(page);
   await page.locator('[data-complete="3"]').click();
-  await expect(page.locator('.small-progress')).toHaveText('Việc nhỏ 2/2');
-  await expect(page.locator('.celebration-layer')).toHaveCount(0);
-  await expect(page.getByRole('progressbar', { name: 'Tiến độ Việc số 1' })).toHaveAttribute('aria-valuenow', '0');
+  await page.locator('[data-complete="3"]').click();
+  await expect(page.locator('[data-celebration]')).toHaveCount(0);
+  await expect(page.getByRole('progressbar', { name: 'Tiến độ ba việc' })).toHaveAttribute('aria-valuenow', '2');
 });
 
 test('Reduced motion preserves the completed-day result without particle effects', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('./');
-  await fillDayWithFirstOpen(page);
+  await fillDayWithOneOpen(page);
   await page.locator('[data-complete="1"]').click();
   await page.locator('[data-close-day]').click();
   await expect(page.getByRole('heading', { name: 'Một ngày trọn vẹn.' })).toBeVisible();
@@ -97,9 +96,8 @@ test('Journey shows totals calculated from saved task and note history', async (
   }, day);
   await page.goto('./?view=journey');
   const overview = page.locator('.journey-overview');
-  await expect(overview.getByRole('img')).toHaveAttribute('aria-label', 'Việc số 1 hoàn thành 1 trên 1 ngày có kế hoạch, 100%');
-  await expect(overview.locator('dd')).toHaveText(['1', '1', '0']);
-  await expect(overview.locator('.small-report')).toContainText('1/2 đã xong');
+  await expect(overview.getByRole('img')).toHaveAttribute('aria-label', 'Tỷ lệ hoàn thành: 67%, 2 trên 3 việc');
+  await expect(overview.locator('dd')).toHaveText(['3', '2', '1']);
   const journal = page.locator('.journal-list');
   await expect(journal.getByText('Ghi chú thật trong dữ liệu thử.')).toBeHidden();
   await journal.locator('summary').click();

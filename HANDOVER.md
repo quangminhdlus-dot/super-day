@@ -2,6 +2,14 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 13/12/2026 14:00: Hôm nay mới, lát 1 (ba việc ngang nhau, hai ô thói quen)
+
+- Anh trả lời bảy câu ở trang phác thảo (https://claude.ai/artifact/5DidXdNwY2D87k5EgqALnG) và bảo triển khai. SPEC đã ghi các quyết định ở bảng "Quyết định đã chốt", đoạn "Sửa ngày 13/12/2026 14:00" trước P1.1 và mục Lịch sử thay đổi.
+- Đã xây: ba việc quan trọng ngang nhau (nhãn "Ba việc quan trọng", tiến độ x/3, ăn mừng khi xong hết việc đã đặt; câu "nếu… thì…" cũ chỉ hiện khi việc 1 đã có sẵn); Hành trình tính trên cả ba việc. Hai ô Thói quen rèn luyện và Nhịp sống (điện thoại hai thẻ, từ 1180 điểm ảnh hai cột). Trang Danh sách thói quen có ô tích, mục Chờ, ba ô sức chứa. Độ khó Dễ, Vừa, Khó (cột `difficulty`), mốc 30, 66, 100 (cột `target_days`), giới hạn việc khó (cột `max_hard`, mặc định 2), "Ngày N/mốc" và thanh tiến tới mốc.
+- Migration `habit_difficulty_target`: thêm ba cột, gán độ khó cho thói quen đang có theo tên (anh đồng ý ở câu 6), thay hàm `apply_lifestyle_mutation` để kiểm giới hạn việc khó ngay trong database.
+- Kiểm thử: `npm test`, `npm run test:db` (hai luồng), Playwright toàn bộ 80 bài. Hai tệp `habits.spec`, `rhythm-today.spec` thay bằng `hom-nay-moi.spec`; `today-one-plus-two.spec` đổi thành `today-ba-viec.spec`.
+- Còn lại (lát 2, anh đã duyệt hướng): ba mức làm có điểm (thêm `level_2`), màn đến mốc hỏi bốn câu mức tự động rồi gợi ý chuyển, rà soát tối Chủ nhật, tích bù hôm qua.
+
 ## 13/12/2026: lát 1 hướng A1, Nhịp sống chia theo buổi, hai tầng sức
 
 - Anh chọn hướng A1 sau nghiên cứu kiểm chứng hai vòng (báo cáo https://claude.ai/artifact/Y9bGvfUAyGd9kEdEMiWZyy). SPEC đã ghi ba điểm vênh (P1.1 bốn vùng, P1.10 chia theo buổi, chuỗi sáng tích một chạm).

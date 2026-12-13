@@ -50,13 +50,11 @@ test('relative day label counts calendar days, not hours', async () => {
   assert.equal(daysBetween('2025-12-31', '2026-01-01'), 1);
 });
 
-test('"1 + 2": the main report counts only Việc số 1, small tasks stay separate', async () => {
-  const { firstTaskStats, smallTaskStats } = await import('../src/lib/domain.js');
+test('Ba việc ngang nhau: the report counts all three tasks', async () => {
+  const { stats } = await import('../src/lib/domain.js');
   const tasks = [];
   for (let i = 0; i < 7; i++) tasks.push({ slot: 1, completed: i < 5 }, { slot: 2, completed: i >= 5 }, { slot: 3, completed: true });
-  assert.deepEqual(firstTaskStats(tasks), { planned: 7, done: 5, remaining: 2, rate: 71 });
-  assert.deepEqual(smallTaskStats(tasks), { total: 14, done: 9, remaining: 5, rate: 64 });
-  assert.equal(firstTaskStats([{ slot: 2, completed: true }]).rate, 0);
+  assert.deepEqual(stats(tasks), { total: 21, done: 14, remaining: 7, rate: 67 });
 });
 
 test('"1 + 2": carry keeps Việc số 1 in slot 1 and a small task in a small slot', async () => {
@@ -158,4 +156,29 @@ test('Lát 1 Nhịp sống: chia theo buổi, việc nhẹ không chiếm khe, n
   assert.equal(rhythmDay(before, '2026-12-19').done, 1);
   // Tỉ lệ tuần của việc nhẹ chỉ đếm từ ngày tạo, không biến những ngày chưa có việc thành ngày lỡ.
   assert.deepEqual(weekRate(before, { ...r1, created_at: '2026-12-18T23:00:00Z' }, '2026-12-19'), { done: 1, planned: 1 });
+});
+
+// Hôm nay mới (13/12/2026): độ khó, mốc, ngày rèn, sức chứa.
+import { difficultyOf, targetDays, trainingDay, trainingCounts, trainingZone } from '../src/lib/domain.js';
+test('độ khó: giá trị đã lưu thắng, rồi theo tên mẫu, rồi theo vùng cũ', () => {
+  assert.equal(difficultyOf({ difficulty: 1, name: 'Vận động 30 phút', zone: 'slot' }), 1);
+  assert.equal(difficultyOf({ name: 'Điện thoại ngủ ngoài phòng', zone: 'slot' }), 2);
+  assert.equal(difficultyOf({ name: 'Việc lạ', zone: 'slot' }), 3);
+  assert.equal(difficultyOf({ name: 'Việc lạ', zone: 'rhythm' }), 1);
+  assert.equal(difficultyOf({ name: 'Việc lạ', zone: 'queue' }), 2);
+  assert.equal(trainingZone(3), 'slot'); assert.equal(trainingZone(2), 'slot'); assert.equal(trainingZone(1), 'rhythm');
+});
+test('mốc theo độ khó 30, 66, 100 và mốc tự chọn', () => {
+  assert.equal(targetDays({ difficulty: 1 }), 30); assert.equal(targetDays({ difficulty: 2 }), 66); assert.equal(targetDays({ difficulty: 3 }), 100);
+  assert.equal(targetDays({ difficulty: 3, target_days: 66 }), 66);
+});
+test('ngày rèn đếm theo lịch từ ngày bắt đầu, không đếm lại khi lỡ', () => {
+  assert.equal(trainingDay({ slot_started_on: '2026-12-12' }, '2026-12-12'), 1);
+  assert.equal(trainingDay({ slot_started_on: '2026-12-12' }, '2027-03-21'), 100);
+});
+test('sức chứa đếm việc khó và việc khó cộng vừa đang rèn', () => {
+  const c = trainingCounts({ habits: [
+    { name: 'a', zone: 'slot', difficulty: 3 }, { name: 'b', zone: 'slot', difficulty: 2 }, { name: 'c', zone: 'rhythm', difficulty: 1 },
+    { name: 'd', zone: 'queue', difficulty: 3 }, { name: 'e', zone: 'foundation', difficulty: 3 }] });
+  assert.deepEqual(c, { hard: 1, heavy: 2, total: 3 });
 });
