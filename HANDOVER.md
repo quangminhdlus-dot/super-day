@@ -2,7 +2,15 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
-## 12/12/2026 21:30: chuyển Super Day sang ngăn riêng super_day (CHƯA chạy trên Supabase thật)
+## 13/12/2026: chuyển ngăn super_day ĐÃ CHẠY trên Supabase thật
+
+- 7:01 chạy migration chuyển ngăn (phiên bản 20261213000142); thêm super_day vào Data API, Exposed schemas; gộp PR 31.
+- 7:23 Edge Function reminders bản 6 (đọc super_day). Khóa GitHub `SUPABASE_ACCESS_TOKEN` cũ bị Supabase từ chối (401); anh tạo khóa mới `github-super-day` (chỉ Edge Functions đọc và ghi, dự án Cá Nhân), hết hạn khoảng 13/3/2027.
+- 9:01 đã chạy `supabase/pending/drop_public_bridge.sql` (phiên bản 20261213020114) và `supabase/pending/cron_log_cleanup.sql` (20261213020138, lịch `super-day-cron-log-cleanup` 03:17 UTC). Hai tệp giữ trong pending vì kiểm thử chạy chúng sau migration.
+- Sau khi xóa lớp nối: iPhone và Windows gọi REST đều 200, cron 200. Bản sao: `sao_luu.*_truoc_doi_ngan`, `sao_luu.ham_truoc_doi_ngan`, xóa khi anh thấy ổn.
+- Bảng, hàm `gp_*` là của web app gia phả (luồng riêng), không thuộc Super Day.
+
+## 12/12/2026 21:30: chuyển Super Day sang ngăn riêng super_day (kế hoạch)
 
 - Luật riêng việc này: không chạy SQL thật khi anh chưa duyệt từng tệp. Không đụng `content_*` (Super Content) và `gp_*` cùng kho ảnh `gp_photos` (ứng dụng khác, chưa rõ của ai).
 - Tệp: `supabase/migrations/20261213000142_move_to_super_day_schema.sql` (chuyển + sao lưu vào `sao_luu.*_truoc_doi_ngan` + lớp nối tạm), `supabase/pending/drop_public_bridge.sql` (xóa lớp nối, chạy sau khoảng 7 ngày), `supabase/pending/cron_log_cleanup.sql` (dọn nhật ký cron, giữ 7 ngày), `supabase/rollback/super_day_back_to_public.sql` (quay lại).
