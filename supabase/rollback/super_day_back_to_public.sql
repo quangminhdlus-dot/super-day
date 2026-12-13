@@ -6,7 +6,7 @@ declare
   v_tables constant text[] := array[
     'profiles','days','tasks','reminder_settings','mutation_receipts','notification_jobs',
     'workspace_lists','calendar_events','calendar_revisions','calendar_push_jobs',
-    'daily_stories','habits','lifestyle_settings','habit_logs'];
+    'daily_stories','habits','lifestyle_settings','habit_logs','habit_reviews'];
   v_functions constant text[] := array[
     'mutate','apply_lifestyle_mutation','delete_unfinished_task','handle_new_user',
     'reject_canceled_carry','claim_due_reminders','load_calendar_events','write_calendar_events',

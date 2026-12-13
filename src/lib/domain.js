@@ -46,6 +46,7 @@ export function habitsIn(data, zone) { return (data.habits || []).filter(h => h.
 export function normalizeData(data) {
   data.habits ||= [];
   data.habitLogs ||= [];
+  data.habitReviews ||= [];
   for (const habit of data.habits) {
     const guess = PART_BY_NAME[habit.name];
     if (!PART_KEYS.includes(habit.part_of_day)) habit.part_of_day = guess?.[0] || 'day';
@@ -95,6 +96,57 @@ export function weekRate(data, habit, date) {
   }
   return { done, planned };
 }
+// Lát 2 (anh duyệt 13/12/2026): ba mức có điểm. Mức 1 = bản nhỏ nhất (status tiny), mức 2 và 3 lưu status full.
+// Lần tích cũ không có mức: Đủ hiểu là mức 3, Nhỏ là mức 1. Việc Dễ tích một chạm và thói quen kiểu bỏ "Giữ được" đều đủ 3 điểm.
+export const LEVEL_STATUS = Object.freeze({ 1: 'tiny', 2: 'full', 3: 'full' });
+export function logLevel(log) {
+  if (!log) return 0;
+  if ([1, 2, 3].includes(Number(log.level))) return Number(log.level);
+  return log.status === 'full' || log.status === 'kept' ? 3 : log.status === 'tiny' ? 1 : 0;
+}
+// Điểm hôm nay chỉ đếm thói quen rèn luyện có lịch hôm nay; Nhịp sống không tính điểm. Điểm không cộng dồn (Mazeas 2022).
+export function dayPoints(data, date) {
+  let points = 0, max = 0, done = 0, due = 0;
+  for (const habit of (data.habits || []).filter(h => isTraining(h) && scheduledOn(h, date))) {
+    const log = habitLog(data, habit.id, date), level = habit.zone === 'rhythm' ? (log?.status === 'full' || log?.status === 'kept' ? 3 : 0) : logLevel(log);
+    max += 3; due += 1; points += level; if (level > 0) done += 1;
+  }
+  return { points, max, done, due };
+}
+// Bốn câu mức tự động (SRBAI, Gardner 2012), mỗi câu 1 đến 7.
+export const SRBAI = Object.freeze(['Việc này là việc tôi làm một cách tự động.', 'Việc này là việc tôi làm mà không cần cố nhớ.', 'Việc này là việc tôi làm mà không cần suy nghĩ.', 'Việc này là việc tôi bắt đầu làm trước khi kịp nhận ra mình đang làm.']);
+export function srbaiScore(answers) { return Array.isArray(answers) && answers.length === 4 ? Math.round(answers.reduce((a, b) => a + Number(b), 0) / 4 * 10) / 10 : null; }
+export function habitReviews(data, habitId, kind) { return (data.habitReviews || []).filter(r => r.habit_id === habitId && (!kind || r.kind === kind)).sort((a, b) => a.date.localeCompare(b.date)); }
+// Rà soát tuần: mở từ 17 giờ tối Chủ nhật đến hết thứ Hai, luôn ghi vào ngày Chủ nhật của tuần đó.
+export function weeklyReviewDate(date, hour) {
+  const weekday = isoWeekday(date);
+  if (weekday === 7 && hour >= 17) return date;
+  if (weekday === 1) return shiftDate(date, -1);
+  return null;
+}
+// Đến mốc: ngày rèn đã chạm mốc. "Rèn tiếp 30 ngày" nâng mốc nên lời mời tự ẩn; không bao giờ tự chuyển.
+export function milestoneDue(habit, date) { return isTraining(habit) && trainingDay(habit, date) >= targetDays(habit); }
+// Tỉ lệ 4 tuần gần nhất tính trên 7 ngày, chỉ từ ngày bắt đầu rèn (P1.7: từ 5 trên 7 trở lên).
+export function fourWeekRate(data, habit, date) {
+  const since = trainingStart(habit); let planned = 0, done = 0;
+  for (let i = 0; i < 28; i++) {
+    const day = shiftDate(date, -i);
+    if (!scheduledOn(habit, day) || (since && day < since)) continue;
+    planned += 1; if (DONE_STATUSES.includes(habitLog(data, habit.id, day)?.status)) done += 1;
+  }
+  return planned ? Math.round(done / planned * 7 * 10) / 10 : 0;
+}
+// Gợi ý sau rà soát tuần (P1.7): rèn luyện đạt điểm tự động từ ngưỡng hai tuần liền và tỉ lệ 4 tuần từ ngưỡng thì gợi ý sang Nhịp sống;
+// Nhịp sống hai tuần liền "chưa giữ" thì gợi ý rèn lại. Chỉ gợi ý, người dùng tự bấm.
+export function reviewSuggestion(data, habit, date) {
+  const weekly = habitReviews(data, habit.id, 'weekly').filter(r => r.date <= date).slice(-2);
+  const consecutive = weekly.length === 2 && daysBetween(weekly[0].date, weekly[1].date) === 7;
+  if (!consecutive) return null;
+  if (habit.zone === 'foundation') return weekly.every(r => r.kept === false) ? 'retrain' : null;
+  if (!isTraining(habit)) return null;
+  const s = data.lifestyle || defaultLifestyle();
+  return weekly.every(r => (srbaiScore(r.answers) ?? 0) >= Number(s.graduation_score || 5.5)) && fourWeekRate(data, habit, date) >= Number(s.graduation_days_per_week || 5) ? 'graduate' : null;
+}
 // Lát 1: những gì khối Nhịp sống hôm nay hiện, theo buổi. Hàng chờ không hiện.
 // focus = đang xây (khe), light = việc nhẹ trong nhịp, base = nền đã có (chữ mờ), rest = không đến lịch hôm nay.
 const ZONE_RANK = { slot: 0, rhythm: 1, foundation: 2 };
@@ -113,7 +165,7 @@ export function rhythmDay(data, date) {
   return { parts: parts.filter(part => part.rows.length), due, done, light: parts.reduce((n, part) => n + part.rows.filter(r => r.type === 'light').length, 0) };
 }
 export function outstanding(tasks) { const parents = new Set(tasks.map(t => t.previous_task_id).filter(Boolean)); return tasks.filter(t => !t.completed && !t.carry_canceled && !parents.has(t.id)); }
-export function blankData() { return { profile: { display_name: '', timezone: DEFAULT_ZONE }, days: [], tasks: [], habits: [], habitLogs: [], lifestyle: defaultLifestyle(), reminders: [{ kind: 'morning', time: '06:00', enabled: true }, { kind: 'noon', time: '13:00', enabled: true }, { kind: 'evening', time: '20:30', enabled: true }] }; }
+export function blankData() { return { profile: { display_name: '', timezone: DEFAULT_ZONE }, days: [], tasks: [], habits: [], habitLogs: [], habitReviews: [], lifestyle: defaultLifestyle(), reminders: [{ kind: 'morning', time: '06:00', enabled: true }, { kind: 'noon', time: '13:00', enabled: true }, { kind: 'evening', time: '20:30', enabled: true }] }; }
 export function demoData(today = localDate()) {
   const data = blankData(); data.profile.display_name = 'bạn';
   const titles = ['Hoàn thành bản đề xuất đang ấp ủ', 'Dành 30 phút đọc sách', 'Đi bộ và trò chuyện cùng người thân'];
@@ -175,11 +227,15 @@ export function applyMutation(data, op) {
     if (patch.days) patch.days = [...new Set(patch.days.map(Number))].sort((a, b) => a - b);
     Object.assign(habit, patch);
   } else if (op.kind === 'habit-delete') {
-    normalizeData(data); data.habits = data.habits.filter(h => h.id !== p.id); data.habitLogs = data.habitLogs.filter(l => l.habit_id !== p.id);
+    normalizeData(data); data.habits = data.habits.filter(h => h.id !== p.id); data.habitLogs = data.habitLogs.filter(l => l.habit_id !== p.id); data.habitReviews = data.habitReviews.filter(r => r.habit_id !== p.id);
   } else if (op.kind === 'habit-log') {
     normalizeData(data);
     data.habitLogs = data.habitLogs.filter(l => !(l.habit_id === p.habit_id && l.date === p.date));
-    if (p.status) data.habitLogs.push({ habit_id: p.habit_id, date: p.date, status: p.status });
+    if (p.status) data.habitLogs.push({ habit_id: p.habit_id, date: p.date, status: p.status, ...(p.level ? { level: p.level } : {}) });
+  } else if (op.kind === 'habit-review') {
+    normalizeData(data);
+    data.habitReviews = data.habitReviews.filter(r => !(r.habit_id === p.habit_id && r.date === p.date && r.kind === p.kind));
+    data.habitReviews.push({ habit_id: p.habit_id, date: p.date, kind: p.kind, answers: p.answers || null, kept: typeof p.kept === 'boolean' ? p.kept : null });
   } else if (op.kind === 'habit-order') {
     normalizeData(data); p.ids.forEach((id, index) => { const habit = data.habits.find(h => h.id === id && h.zone === p.zone); if (habit) habit.position = index; });
   } else if (op.kind === 'lifestyle') {

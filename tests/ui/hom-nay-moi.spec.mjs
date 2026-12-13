@@ -45,9 +45,9 @@ test.describe('bản trải nghiệm', () => {
     await expect(page.locator('[data-habit-id="q"]')).toHaveCount(0);
     // Việc Dễ một chạm; việc Khó có Đủ, Nhỏ, Chưa; việc kiểu Bỏ có Giữ, Lỡ.
     await page.getByRole('button', { name: 'Ra ánh sáng: đã làm' }).click();
-    await page.getByRole('button', { name: 'Vận động 30 phút: làm bản nhỏ nhất' }).click();
-    await expect(training.locator('.rhythm-count')).toContainText('2/3 đã làm');
-    await expect(page.getByRole('button', { name: 'Điện thoại ngủ ngoài phòng: giữ được hôm nay' })).toBeVisible();
+    await page.getByRole('button', { name: /Vận động 30 phút: mức 1/ }).click();
+    await expect(training.locator('.rhythm-count')).toContainText('4/9 điểm · 2/3 việc');
+    await expect(page.getByRole('button', { name: 'Điện thoại ngủ ngoài phòng: giữ được' })).toBeVisible();
     await page.screenshot({ path: 'work/screenshots/hom-nay-moi/ren-luyen-390.png', fullPage: true });
     await panels.getByRole('tab', { name: /Nhịp sống/ }).click();
     await expect(page.locator('#habit-panel-life')).toBeVisible();
@@ -241,7 +241,7 @@ test('Mất mạng khi tích: lần tích được giữ, gửi lại cùng mã 
       if (!server.receipts.has(body.p_mutation_id)) {
         const p = body.p_payload;
         server.logs = server.logs.filter(l => !(l.habit_id === p.habit_id && l.date === p.date));
-        if (p.status) server.logs.push({ user_id: owner, habit_id: p.habit_id, date: p.date, status: p.status });
+        if (p.status) server.logs.push({ user_id: owner, habit_id: p.habit_id, date: p.date, status: p.status, ...(p.level ? { level: p.level } : {}) });
         server.applied++; server.receipts.set(body.p_mutation_id, { habit_id: p.habit_id, date: p.date, status: p.status });
       }
       return route.fulfill({ json: server.receipts.get(body.p_mutation_id) });
@@ -255,7 +255,7 @@ test('Mất mạng khi tích: lần tích được giữ, gửi lại cùng mã 
     return route.fulfill({ json: {} });
   });
   await page.goto('./');
-  const check = page.getByRole('button', { name: 'Dậy 5:30: làm bản đầy đủ' });
+  const check = page.getByRole('button', { name: 'Dậy 5:30: mức 3' });
   await expect(check).toBeVisible();
   server.offline = true;
   await check.click();
@@ -267,7 +267,7 @@ test('Mất mạng khi tích: lần tích được giữ, gửi lại cùng mã 
   await expect(page.locator('[data-sync-status]').first()).toHaveText('Đã đồng bộ');
   await page.reload();
   await expect(check).toHaveAttribute('aria-pressed', 'true');
-  expect(server.logs).toEqual([{ user_id: owner, habit_id: 'h1', date: monday, status: 'full' }]);
+  expect(server.logs).toEqual([{ user_id: owner, habit_id: 'h1', date: monday, status: 'full', level: 3 }]);
   expect(server.applied).toBe(1);
   expect(new Set(server.calls).size).toBe(1);
 });

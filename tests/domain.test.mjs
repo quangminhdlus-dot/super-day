@@ -182,3 +182,35 @@ test('sức chứa đếm việc khó và việc khó cộng vừa đang rèn', 
     { name: 'd', zone: 'queue', difficulty: 3 }, { name: 'e', zone: 'foundation', difficulty: 3 }] });
   assert.deepEqual(c, { hard: 1, heavy: 2, total: 3 });
 });
+
+test('Lát 2: mức, điểm, bốn câu mức tự động, ngày rà soát và gợi ý', async () => {
+  const { logLevel, dayPoints, srbaiScore, weeklyReviewDate, milestoneDue, reviewSuggestion } = await import('../src/lib/domain.js');
+  assert.equal(logLevel(null), 0);
+  assert.equal(logLevel({ status: 'full' }), 3);
+  assert.equal(logLevel({ status: 'tiny' }), 1);
+  assert.equal(logLevel({ status: 'full', level: 2 }), 2);
+  assert.equal(logLevel({ status: 'missed' }), 0);
+  const h = (id, zone, extra = {}) => ({ id, name: id, kind: 'build', zone, days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: '2026-11-01', ...extra });
+  const data = { habits: [h('a', 'slot', { difficulty: 3 }), h('b', 'rhythm', { difficulty: 1 }), h('c', 'slot', { kind: 'break', difficulty: 2 }), h('f', 'foundation')],
+    habitLogs: [{ habit_id: 'a', date: '2026-12-10', status: 'full', level: 2 }, { habit_id: 'b', date: '2026-12-10', status: 'full' }, { habit_id: 'c', date: '2026-12-10', status: 'lapsed' }, { habit_id: 'f', date: '2026-12-10', status: 'full' }], habitReviews: [] };
+  assert.deepEqual(dayPoints(data, '2026-12-10'), { points: 5, max: 9, done: 2, due: 3 });
+  assert.equal(srbaiScore([6, 5, 6, 5]), 5.5);
+  assert.equal(srbaiScore([1, 2]), null);
+  assert.equal(weeklyReviewDate('2026-12-13', 16), null);
+  assert.equal(weeklyReviewDate('2026-12-13', 17), '2026-12-13');
+  assert.equal(weeklyReviewDate('2026-12-14', 9), '2026-12-13');
+  assert.equal(weeklyReviewDate('2026-12-15', 20), null);
+  assert.equal(milestoneDue(h('x', 'slot', { difficulty: 3, slot_started_on: '2026-09-02' }), '2026-12-10'), true);
+  assert.equal(milestoneDue(h('x', 'slot', { difficulty: 3, slot_started_on: '2026-09-03' }), '2026-12-10'), false);
+  assert.equal(milestoneDue(h('x', 'foundation', { slot_started_on: '2026-01-01' }), '2026-12-10'), false);
+  // Gợi ý chỉ khi hai tuần liền: rèn luyện đạt 5,5 và tỉ lệ 4 tuần từ 5/7; Nhịp sống hai tuần chưa giữ.
+  const g = { habits: [h('a', 'slot', { difficulty: 3 }), h('f', 'foundation')], habitLogs: [], lifestyle: { graduation_score: 5.5, graduation_days_per_week: 5 },
+    habitReviews: [{ habit_id: 'a', date: '2026-12-06', kind: 'weekly', answers: [6, 6, 6, 6] }, { habit_id: 'a', date: '2026-12-13', kind: 'weekly', answers: [6, 5, 6, 5] },
+      { habit_id: 'f', date: '2026-11-29', kind: 'weekly', kept: false }, { habit_id: 'f', date: '2026-12-13', kind: 'weekly', kept: false }] };
+  assert.equal(reviewSuggestion(g, g.habits[0], '2026-12-13'), null); // chưa làm đều trong 4 tuần
+  for (let i = 0; i < 28; i++) g.habitLogs.push({ habit_id: 'a', date: new Date(Date.UTC(2026, 10, 16 + i)).toISOString().slice(0, 10), status: i % 7 === 0 ? 'missed' : 'tiny' });
+  assert.equal(reviewSuggestion(g, g.habits[0], '2026-12-13'), 'graduate');
+  assert.equal(reviewSuggestion(g, g.habits[1], '2026-12-13'), null); // hai lần không liền tuần
+  g.habitReviews.push({ habit_id: 'f', date: '2026-12-06', kind: 'weekly', kept: false });
+  assert.equal(reviewSuggestion(g, g.habits[1], '2026-12-13'), 'retrain');
+});

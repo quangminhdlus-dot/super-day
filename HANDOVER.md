@@ -2,6 +2,13 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 13/12/2026 14:37: Hôm nay mới, lát 2 (ba mức có điểm, đến mốc, rà soát tuần, tích bù)
+
+- Đã xây: nút Mức 1, 2, 3 (thẻ có thêm ô Phiên bản vừa), thanh "x/y điểm · a/b việc"; Tích bù hôm qua; dòng "Đã đến mốc" mở bốn câu SRBAI và hai lựa chọn Chuyển sang Nhịp sống, Rèn tiếp 30 ngày; thẻ Rà soát tuần (17 giờ Chủ nhật đến hết thứ Hai) có gợi ý sau hai tuần liền.
+- Migration `habit_levels_reviews`: cột `habits.level_2`, `habit_logs.level`, bảng `habit_reviews` (chỉ đọc cho chủ tài khoản, ghi qua `mutate` loại `habit-review`). Tệp quay lại `super_day_back_to_public.sql` đã thêm `habit_reviews`.
+- Kiểm thử: `npm test`, `npm run test:db` hai luồng, Playwright có thêm `lat-2.spec`.
+- Còn lại: lát 3 chuỗi nhắc đúng giờ (kể cả nhắc tối Chủ nhật mở rà soát); màn chi tiết thói quen P1.9 với biểu đồ mức tự động theo tuần.
+
 ## 13/12/2026 14:00: Hôm nay mới, lát 1 (ba việc ngang nhau, hai ô thói quen)
 
 - Anh trả lời bảy câu ở trang phác thảo (https://claude.ai/artifact/5DidXdNwY2D87k5EgqALnG) và bảo triển khai. SPEC đã ghi các quyết định ở bảng "Quyết định đã chốt", đoạn "Sửa ngày 13/12/2026 14:00" trước P1.1 và mục Lịch sử thay đổi.
