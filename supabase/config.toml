@@ -2,3 +2,8 @@ project_id = "super-day"
 [functions.reminders]
 # The handler validates user JWTs with Auth and authenticates cron with a separate secret.
 verify_jwt = false
+
+[api]
+# Super Day nằm trong ngăn riêng super_day; public để trống (dự án "Cá Nhân" chứa nhiều ứng dụng lối sống).
+schemas = ["public", "super_day"]
+extra_search_path = ["public", "extensions"]

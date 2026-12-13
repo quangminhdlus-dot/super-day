@@ -7,7 +7,7 @@ export async function getClient() {
   if (!client) {
     // Official Supabase SDK, loaded only for real accounts. No custom authentication system.
     const { createClient } = await import('../../vendor/supabase.js');
-    client = createClient(config.supabaseUrl, config.supabaseAnonKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'super-day-auth' } });
+    client = createClient(config.supabaseUrl, config.supabaseAnonKey, { db: { schema: 'super_day' }, auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'super-day-auth' } });
   }
   return client;
 }

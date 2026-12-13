@@ -17,7 +17,7 @@ Deno.serve(async req => {
     if (req.method !== 'POST') return json({ error: 'Phương thức không hợp lệ.' }, 405, cors);
     const { action, retry, owner } = await req.json();
     if (!['test', 'cron', 'calendar', 'calendar-queue'].includes(action)) return json({ error: 'Thao tác không hợp lệ.' }, 400, cors);
-    const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false, autoRefreshToken: false } });
+    const db = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { db: { schema: 'super_day' }, auth: { persistSession: false, autoRefreshToken: false } });
     let userId: string | null = null;
     if (action === 'cron' || action === 'calendar-queue') {
       const secret = env('REMINDER_CRON_SECRET');
