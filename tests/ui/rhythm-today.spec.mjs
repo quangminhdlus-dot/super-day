@@ -1,6 +1,6 @@
 import { test, expect } from './existing-app.mjs';
 
-// Đợt A (SPEC P1.1, P1.3, P1.4, P1.10 sửa 12/12/2026): Nhịp sống nằm trong màn Hôm nay.
+// Đợt A (SPEC P1.1, P1.3, P1.4, P1.10 sửa 12/12/2026) và lát 1 hướng A1 (sửa 13/12/2026): Nhịp sống trong màn Hôm nay, chia theo buổi, hai tầng sức.
 const monday = '2026-12-14';
 const owner = '00000000-0000-4000-8000-000000000004';
 const habit = (id, name, zone, position, extra = {}) => ({ id, name, kind: 'build', zone, position, cue: '', full_version: '', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: zone === 'slot' ? '2026-12-01' : null, ...extra });
@@ -19,102 +19,159 @@ test.describe('bản trải nghiệm', () => {
     await page.addInitScript(date => localStorage.setItem('super-day:opening:v1:demo:' + date, '1'), monday);
   });
 
-  test('Thêm cả bộ mẫu từ Hôm nay, tích một chạm, bấm lại để bỏ tích, và quản lý ba vùng', async ({ page }) => {
+  test('Thêm cả bộ mẫu từ Hôm nay: chia theo buổi, tích một chạm, bấm lại để bỏ tích, và quản lý bốn vùng', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seed(page, []);
     await page.goto('./');
     await expect(page.locator('.sidebar nav .nav-item')).toHaveText(['Hôm nay', 'Hành trình', 'Giai đoạn', 'Ý tưởng']);
     const block = page.locator('.rhythm-today');
-    await expect(block).toContainText('Chưa có thói quen nào đang xây');
-    await block.getByRole('button', { name: 'Thêm thói quen' }).click();
-    await expect(page.locator('.template-row')).toHaveCount(9);
-    await page.screenshot({ path: 'work/screenshots/dot-a/them-thoi-quen-390.png' });
-    await page.getByRole('button', { name: 'Thêm cả bộ mẫu (9)' }).click();
-    await expect(page.getByText('Đã thêm 9 thói quen từ bộ mẫu.')).toBeVisible();
-    // Thứ Hai: cả ba thói quen trong khe đều có lịch.
-    await expect(block.locator('.rhythm-name strong')).toHaveText(['Nhịp ngủ và dậy', 'Vận động 30 phút', 'Điện thoại ngủ ngoài phòng']);
-    await expect(block.locator('.rhythm-count')).toHaveText('0/3 đã tích');
-    const sleep = block.locator('.rhythm-habit').nth(0);
+    await expect(block).toContainText('Chưa có việc nào trong nhịp');
+    await block.getByRole('button', { name: 'Thêm vào nhịp sống' }).click();
+    await expect(page.locator('.template-row')).toHaveCount(12);
+    await expect(page.locator('.template-group h4')).toHaveText(['Sáng', 'Trong ngày', 'Tối']);
+    await page.screenshot({ path: 'work/screenshots/lat-1/them-vao-nhip-390.png' });
+    await page.getByRole('button', { name: 'Thêm cả bộ mẫu (12)' }).click();
+    await expect(page.getByText('Đã thêm 12 thói quen từ bộ mẫu.')).toBeVisible();
+    // Thứ Hai: khối chia ba buổi; khe và việc nhẹ tích được, nền hiện mờ, Hàng chờ không hiện.
+    await expect(block.locator('.rhythm-part-title')).toHaveText(['Sáng', 'Trong ngày', 'Tối']);
+    await expect(block.locator('.part-morning .rhythm-name strong')).toHaveText(['Nhịp ngủ và dậy', 'Cốc nước ấm buổi sáng', 'Hơi thở tỏa sáng 5 phút', 'Thiền tầm nhìn 13 phút', 'Ra ánh sáng 10 phút']);
+    await expect(block.locator('.part-day .rhythm-name strong')).toHaveText(['Ngủ trưa 20 phút', 'Vận động 30 phút']);
+    await expect(block.locator('.part-evening .rhythm-name strong')).toHaveText(['Điện thoại ngủ ngoài phòng']);
+    await expect(block.locator('.rhythm-habit.base')).toHaveCount(2);
+    await expect(block.locator('.rhythm-habit.light')).toHaveCount(3);
+    await expect(block).not.toContainText('Học tiếng Anh');
+    await expect(block.locator('.rhythm-count')).toHaveText('0/6 đã làm');
+    const sleep = block.locator('.rhythm-habit.focus').nth(0);
     await sleep.getByRole('button', { name: 'Nhịp ngủ và dậy: làm bản nhỏ nhất' }).click();
     await expect(sleep.getByRole('button', { name: 'Nhịp ngủ và dậy: làm bản nhỏ nhất' })).toHaveAttribute('aria-pressed', 'true');
     await expect(sleep.locator('.rhythm-name span')).toContainText('Tuần này 1/1');
-    const phone = block.locator('.rhythm-habit').nth(2);
-    await phone.getByRole('button', { name: 'Điện thoại ngủ ngoài phòng: giữ được hôm nay' }).click();
-    await expect(block.locator('.rhythm-count')).toHaveText('2/3 đã tích');
+    const breath = block.getByRole('button', { name: 'Hơi thở tỏa sáng 5 phút: đã làm' });
+    await breath.click();
+    await expect(breath).toHaveAttribute('aria-pressed', 'true');
+    // Nền tích được nếu muốn nhưng không tính vào con số.
+    await block.getByRole('button', { name: 'Cốc nước ấm buổi sáng: đã làm' }).click();
+    await expect(block.locator('.rhythm-count')).toHaveText('2/6 đã làm');
     await page.reload();
-    await expect(block.locator('.rhythm-count')).toHaveText('2/3 đã tích');
-    await page.screenshot({ path: 'work/screenshots/dot-a/hom-nay-390.png', fullPage: true });
-    // Bấm lại lựa chọn đang chọn để bỏ tích: hôm nay không còn bị tính vào mẫu số.
-    await phone.getByRole('button', { name: 'Điện thoại ngủ ngoài phòng: giữ được hôm nay' }).click();
-    await expect(phone.locator('.rhythm-name span')).toContainText('Tuần này: chưa tích');
-    await expect(block.locator('.rhythm-count')).toHaveText('1/3 đã tích');
-    // Bộ mẫu không thêm trùng.
-    await block.getByRole('button', { name: 'Thêm thói quen' }).click();
-    await expect(page.locator('.template-tag.added')).toHaveCount(9);
+    await expect(block.locator('.rhythm-count')).toHaveText('2/6 đã làm');
+    await expect(breath).toHaveAttribute('aria-pressed', 'true');
+    await page.screenshot({ path: 'work/screenshots/lat-1/hom-nay-390.png', fullPage: true });
+    // Bấm lại để bỏ tích.
+    await breath.click();
+    await expect(breath).toHaveAttribute('aria-pressed', 'false');
+    await expect(block.locator('.rhythm-count')).toHaveText('1/6 đã làm');
+    // Bộ mẫu không thêm trùng; việc đã có hiện nơi nó đang ở, việc trong Hàng chờ có nút đưa vào nhịp.
+    await block.getByRole('button', { name: 'Thêm vào nhịp sống' }).click();
+    await expect(page.locator('.template-tag.added')).toHaveCount(8);
+    await expect(page.locator('.template-tag.zone-rhythm[data-habit-action="move"]')).toHaveCount(4);
     await expect(page.getByRole('button', { name: /Thêm cả bộ mẫu/ })).toHaveCount(0);
     await page.getByRole('button', { name: 'Đóng' }).click();
     // Trang quản lý mở từ khối, Hôm nay vẫn sáng trên thanh điều hướng.
     await block.getByRole('button', { name: 'Quản lý nhịp sống' }).click();
     await expect(page.locator('.habits-heading h1')).toHaveText('Quản lý nhịp sống');
+    await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Khe đang xây', 'Việc nhẹ trong nhịp', 'Nền đã có', 'Hàng chờ']);
     await expect(page.locator('.zone-slot .count-badge')).toHaveText('3/3');
+    await expect(page.locator('.zone-rhythm .habit-card h3')).toHaveText(['Hơi thở tỏa sáng 5 phút', 'Thiền tầm nhìn 13 phút', 'Ra ánh sáng 10 phút']);
     await expect(page.locator('.zone-foundation .habit-card h3')).toHaveText(['Cốc nước ấm buổi sáng', 'Ngủ trưa 20 phút']);
-    await expect(page.locator('.zone-queue .habit-card h3')).toHaveText(['Học tiếng Anh', 'Thiền tử tế với chính mình', 'Viết Việc số 1 cho ngày mai', 'Tắm nước ấm trước khi ngủ']);
+    await expect(page.locator('.zone-queue .habit-card h3')).toHaveText(['Viết Việc số 1 cho ngày mai', 'Học tiếng Anh', 'Thiền tử tế với chính mình', 'Tắm nước ấm trước khi ngủ']);
     await expect(page.locator('.sidebar .nav-item.active')).toHaveText('Hôm nay');
+    await page.screenshot({ path: 'work/screenshots/lat-1/quan-ly-390.png', fullPage: true });
     await page.getByRole('button', { name: 'Hôm nay' }).first().click();
     await expect(page.locator('.rhythm-today')).toBeVisible();
   });
 
-  test('Tự tạo ba bước: tín hiệu và bản nhỏ nhất là bắt buộc; khe còn chỗ thì vào khe và hiện ngay trong Hôm nay', async ({ page }) => {
+  test('Tự tạo ba bước: chọn Khó thì vào khe, tín hiệu và bản nhỏ nhất bắt buộc, hiện ngay đúng buổi', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seed(page, [habit('a', 'Dậy 5:30', 'slot', 0)]);
     await page.goto('./');
-    await page.locator('.rhythm-today').getByRole('button', { name: 'Thêm thói quen' }).click();
-    await page.getByRole('button', { name: 'Tự tạo thói quen mới' }).click();
+    await page.locator('.rhythm-today').getByRole('button', { name: 'Thêm vào nhịp sống' }).click();
+    await page.getByRole('button', { name: 'Tự tạo việc mới' }).click();
     const wizard = page.locator('#habit-wizard');
     await wizard.getByRole('button', { name: 'Tiếp' }).click();
     await expect(wizard.locator('.habit-form-status')).toHaveText('Hãy đặt tên cho thói quen.');
-    await wizard.getByLabel('Tên thói quen').fill('dậy 5:30');
+    await wizard.getByLabel('Tên việc').fill('dậy 5:30');
     await wizard.getByRole('button', { name: 'Tiếp' }).click();
     await expect(wizard.locator('.habit-form-status')).toHaveText('Đã có thói quen cùng tên.');
-    await wizard.getByLabel('Tên thói quen').fill('Đọc sách 20 phút');
-    await expect(wizard.getByLabel('Xây ngay từ hôm nay')).toBeChecked();
-    await wizard.getByLabel('Tên thói quen').press('Enter');
-    await expect(wizard.getByText('Bước 2 trên 3: khi nào và nhỏ nhất là gì')).toBeVisible();
+    await wizard.getByLabel('Tên việc').fill('Đọc sách 20 phút');
+    await wizard.getByLabel('Tên việc').press('Enter');
+    await expect(wizard.getByText('Bước 2 trên 3: cần bao nhiêu sức, làm lúc nào')).toBeVisible();
+    // Mặc định là việc nhẹ; chọn Khó để vào khe.
+    await expect(wizard.getByLabel(/Nhẹ, chỉ cần nhớ/)).toBeChecked();
+    await wizard.getByLabel(/Khó, cần cố gắng/).check();
+    await wizard.locator('.part-choice label', { hasText: 'Tối' }).click();
     await wizard.getByRole('button', { name: 'Tiếp' }).click();
     await expect(wizard.locator('.habit-form-status')).toContainText('Hãy viết tín hiệu');
     await wizard.getByLabel('Tín hiệu: sau khi… thì tôi…').fill('Sau khi đánh răng buổi tối thì tôi đọc sách');
     await wizard.getByRole('button', { name: 'Tiếp' }).click();
     await expect(wizard.locator('.habit-form-status')).toContainText('Hãy viết phiên bản nhỏ nhất');
     await wizard.getByLabel('Phiên bản nhỏ nhất cho ngày tệ').fill('Đọc 2 trang');
-    await page.screenshot({ path: 'work/screenshots/dot-a/tu-tao-buoc-2-390.png' });
+    await page.screenshot({ path: 'work/screenshots/lat-1/tu-tao-buoc-2-390.png' });
     await wizard.getByRole('button', { name: 'Tiếp' }).click();
     await wizard.getByRole('button', { name: 'Quay lại' }).click();
     await expect(wizard.getByLabel('Phiên bản nhỏ nhất cho ngày tệ')).toHaveValue('Đọc 2 trang');
     await wizard.getByRole('button', { name: 'Tiếp' }).click();
     await wizard.getByRole('button', { name: 'Lưu thói quen' }).click();
-    await expect(page.locator('.rhythm-name strong')).toHaveText(['Dậy 5:30', 'Đọc sách 20 phút']);
-    await expect(page.locator('.rhythm-habit').nth(1)).toContainText('Nhỏ nhất: Đọc 2 trang');
+    await expect(page.getByText('“Đọc sách 20 phút” đã vào khe đang xây. Tích ngay trong Hôm nay.')).toBeVisible();
+    await expect(page.locator('.rhythm-habit.focus .rhythm-name strong')).toHaveText(['Dậy 5:30', 'Đọc sách 20 phút']);
+    await expect(page.locator('.part-evening .rhythm-habit.focus')).toContainText('Nhỏ nhất: Đọc 2 trang');
   });
 
-  test('Khe đầy: mẫu vào khe chuyển sang Hàng chờ, và tự tạo không cho chọn xây ngay', async ({ page }) => {
+  test('Ca nghiệm thu: khe đầy vẫn thêm được việc nhẹ, việc đó hiện ngay trong Hôm nay đúng buổi và tích được', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await seed(page, [habit('a', 'A', 'slot', 0), habit('b', 'B', 'slot', 1), habit('c', 'C', 'slot', 2)]);
+    await seed(page, [habit('a', 'A', 'slot', 0), habit('b', 'B', 'slot', 1), habit('c', 'C', 'slot', 2), habit('q', 'Học tiếng Anh', 'queue', 0)]);
     await page.goto('./');
-    await page.locator('.rhythm-today').getByRole('button', { name: 'Thêm thói quen' }).click();
-    await page.getByRole('button', { name: 'Thêm Nhịp ngủ và dậy vào Vào khe' }).click();
+    const block = page.locator('.rhythm-today');
+    await block.getByRole('button', { name: 'Thêm vào nhịp sống' }).click();
+    // Mẫu vào khe chuyển sang Hàng chờ khi khe đầy; nút ghi đúng nơi đến.
+    await page.getByRole('button', { name: 'Thêm Nhịp ngủ và dậy vào Hàng chờ' }).click();
     await expect(page.getByText('Đã thêm “Nhịp ngủ và dậy” vào Hàng chờ.')).toBeVisible();
-    await page.getByRole('button', { name: 'Tự tạo thói quen mới' }).click();
-    await expect(page.getByLabel(/Xây ngay từ hôm nay/)).toBeDisabled();
-    await expect(page.getByLabel('Để vào Hàng chờ')).toBeChecked();
+    // Hộp chọn vẫn mở; việc trong Hàng chờ đưa vào nhịp ngay từ đây.
+    await expect(page.getByRole('button', { name: 'Đưa Nhịp ngủ và dậy vào nhịp' })).toBeVisible();
+    await page.getByRole('button', { name: 'Đưa Học tiếng Anh vào nhịp' }).click();
+    await expect(page.getByText('“Học tiếng Anh” đã vào nhịp buổi Tối.')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(block.locator('.part-evening .rhythm-habit.light .rhythm-name strong')).toHaveText(['Học tiếng Anh']);
+    // Tự tạo: Khó bị khóa khi khe đầy, mặc định là Nhẹ; bản nhỏ nhất không bắt buộc với việc nhẹ.
+    await block.getByRole('button', { name: 'Thêm vào nhịp sống' }).click();
+    await page.getByRole('button', { name: 'Tự tạo việc mới' }).click();
+    const wizard = page.locator('#habit-wizard');
+    await wizard.getByLabel('Tên việc').fill('Uống vitamin');
+    await wizard.getByRole('button', { name: 'Tiếp' }).click();
+    await expect(wizard.getByLabel(/Khó, cần cố gắng/)).toBeDisabled();
+    await expect(wizard.getByLabel(/Nhẹ, chỉ cần nhớ/)).toBeChecked();
+    await expect(wizard).toContainText('Khe đang đầy');
+    await wizard.getByLabel('Tín hiệu: sau khi… thì tôi…').fill('Sau khi ăn sáng thì uống vitamin');
+    await wizard.getByRole('button', { name: 'Tiếp' }).click();
+    await wizard.getByRole('button', { name: 'Lưu thói quen' }).click();
+    await expect(page.getByText('“Uống vitamin” đã vào nhịp buổi Sáng. Tích ngay trong Hôm nay.')).toBeVisible();
+    const tick = block.getByRole('button', { name: 'Uống vitamin: đã làm' });
+    await expect(block.locator('.part-morning')).toContainText('Uống vitamin');
+    await tick.click();
+    await expect(tick).toHaveAttribute('aria-pressed', 'true');
+    await expect(block.locator('.rhythm-count')).toHaveText('1/5 đã làm');
+    await page.goto('./?view=habits');
+    await expect(page.locator('.zone-slot .count-badge')).toHaveText('3/3');
+    await expect(page.locator('.zone-rhythm .habit-card h3')).toHaveText(['Học tiếng Anh', 'Uống vitamin']);
   });
 
-  test('Thói quen thứ 2 đến thứ 6 không hiện để tích vào thứ Bảy', async ({ page }) => {
+  test('Thứ Bảy: thói quen thứ 2 đến thứ 6 hiện dòng Nghỉ hôm nay, không có nút tích', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-19T03:00:00Z'));
     await page.addInitScript(() => localStorage.setItem('super-day:opening:v1:demo:2026-12-19', '1'));
     await seed(page, [habit('a', 'Vận động', 'slot', 0, { days: [1, 2, 3, 4, 5] })]);
     await page.goto('./');
-    await expect(page.locator('.rhythm-habit')).toHaveCount(0);
-    await expect(page.locator('.rhythm-today')).toContainText('Hôm nay không có thói quen nào theo lịch');
+    await expect(page.locator('.rhythm-habit.rest')).toHaveCount(1);
+    await expect(page.locator('.rhythm-habit.rest')).toContainText('Nghỉ hôm nay · lịch thứ 2 đến thứ 6');
+    await expect(page.locator('.rhythm-today .habit-check, .rhythm-today .rhythm-tick')).toHaveCount(0);
+    await expect(page.locator('.rhythm-today')).toContainText('Hôm nay không có việc nào theo lịch');
+  });
+
+  test('Nút "?" giải thích vì sao hiện, vì sao ẩn', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await seed(page, [habit('a', 'Dậy 5:30', 'slot', 0)]);
+    await page.goto('./');
+    await page.getByRole('button', { name: 'Vì sao hôm nay hiện những việc này' }).click();
+    const dialog = page.locator('dialog[open]');
+    for (const text of ['Đang xây', 'Việc nhẹ', 'Nền', 'Nghỉ hôm nay', 'Hàng chờ']) await expect(dialog).toContainText(text);
+    await page.screenshot({ path: 'work/screenshots/lat-1/giai-thich-390.png' });
   });
 
   test('Cỡ máy tính 1440: khối Nhịp sống gọn trong cột Hôm nay', async ({ page }) => {
@@ -124,7 +181,7 @@ test.describe('bản trải nghiệm', () => {
     await page.locator('.rhythm-habit').first().getByRole('button', { name: /làm bản đầy đủ/ }).click();
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
     expect(overflow).toBe(false);
-    await page.screenshot({ path: 'work/screenshots/dot-a/hom-nay-1440.png' });
+    await page.screenshot({ path: 'work/screenshots/lat-1/hom-nay-1440.png' });
   });
 });
 
@@ -134,16 +191,16 @@ test('Không tràn ngang ở 320 điểm ảnh với cỡ chữ lớn', async ({
   await page.addInitScript(date => localStorage.setItem('super-day:opening:v1:demo:' + date, '1'), monday);
   await page.addInitScript(() => localStorage.setItem('super-day:appearance:demo', JSON.stringify({ fontSize: 'large', updatedAt: Date.now() })));
   await page.setViewportSize({ width: 320, height: 700 });
-  await seed(page, [habit('c', 'Điện thoại ngủ ngoài phòng', 'slot', 0, { kind: 'break' }), habit('a', 'Nhịp ngủ và dậy', 'slot', 1)]);
+  await seed(page, [habit('c', 'Điện thoại ngủ ngoài phòng', 'slot', 0, { kind: 'break' }), habit('a', 'Nhịp ngủ và dậy', 'slot', 1), habit('r', 'Hơi thở tỏa sáng 5 phút', 'rhythm', 0), habit('f', 'Cốc nước ấm buổi sáng', 'foundation', 0)]);
   await page.goto('./');
   const issues = await page.evaluate(() => {
     const width = document.documentElement.clientWidth, found = [];
     if (document.documentElement.scrollWidth > width + 1) found.push('page overflow');
-    for (const el of document.querySelectorAll('.habit-check')) { const r = el.getBoundingClientRect(); if (r.right > width + 0.5) found.push('outside: ' + el.getAttribute('aria-label')); if (r.height < 43.9) found.push('small: ' + el.getAttribute('aria-label')); }
+    for (const el of document.querySelectorAll('.habit-check, .rhythm-tick, .rhythm-help')) { const r = el.getBoundingClientRect(); if (r.right > width + 0.5) found.push('outside: ' + el.getAttribute('aria-label')); if (r.height < 43.9) found.push('small: ' + el.getAttribute('aria-label')); }
     return found;
   });
   expect(issues).toEqual([]);
-  await page.locator('.rhythm-today').screenshot({ path: 'work/screenshots/dot-a/nhip-song-320-lon.png' });
+  await page.locator('.rhythm-today').screenshot({ path: 'work/screenshots/lat-1/nhip-song-320-lon.png' });
 });
 
 test('Mất mạng khi tích: lần tích được giữ, gửi lại cùng mã thao tác khi có mạng và chỉ áp dụng một lần', async ({ page }) => {

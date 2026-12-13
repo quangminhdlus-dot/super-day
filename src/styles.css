@@ -1778,3 +1778,59 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .rhythm-label { margin-top: 12px; }
 .rhythm-label > span:first-child { color: var(--accent-readable); font-weight: 700; letter-spacing: .02em; margin-left: 0; }
 .rhythm-label > .rhythm-count { margin-left: 0; }
+
+/* Lát 1 (hướng A1): Nhịp sống chia theo buổi, hai tầng sức, bốn vùng. */
+.rhythm-heading { display: inline-flex; align-items: center; gap: 6px; }
+.rhythm-help { position: relative; display: inline-grid; place-items: center; width: 44px; height: 44px; margin: -10px -8px -10px -4px; border-radius: 50%; color: var(--muted); font-size: var(--text-sm); font-weight: 700; }
+.rhythm-help::after { content: ''; position: absolute; inset: 11px; border: 1.5px solid var(--accent-border); border-radius: 50%; pointer-events: none; }
+.rhythm-help:hover, .rhythm-help:focus-visible { color: var(--accent-readable); background: var(--accent-soft); }
+.rhythm-part { margin: 0 0 10px; }
+.rhythm-part-title { margin: 8px 0 6px 2px; color: var(--muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.rhythm-habit.light, .rhythm-habit.base { justify-content: flex-start; padding: 4px 12px 4px 4px; }
+.rhythm-habit.light .rhythm-name, .rhythm-habit.base .rhythm-name { padding: 6px 0; }
+.rhythm-tick { flex: 0 0 auto; display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: transparent; }
+.rhythm-tick::before { content: ''; grid-area: 1 / 1; width: 24px; height: 24px; border: 2px solid var(--accent-border); border-radius: 50%; background: var(--surface); }
+.rhythm-tick > .icon { grid-area: 1 / 1; width: 15px; height: 15px; position: relative; }
+.rhythm-tick:hover::before { border-color: var(--accent); }
+.rhythm-tick.on { color: var(--accent-ink); }
+.rhythm-tick.on::before { border-color: var(--accent); background: var(--accent); }
+.rhythm-habit.base { border-style: dashed; background: transparent; }
+.rhythm-habit.base .rhythm-name strong { color: var(--muted); font-weight: 400; }
+.rhythm-habit.base .rhythm-tick::before { border-color: var(--line); }
+.rhythm-habit.base .rhythm-tick.on::before { border-color: var(--accent-border); background: var(--accent-soft); }
+.rhythm-habit.base .rhythm-tick.on { color: var(--accent-readable); }
+.rhythm-tag { flex: 0 0 auto; padding: 1px 8px; border-radius: 99px; background: var(--surface-raised); color: var(--muted); font-size: var(--text-xs); }
+.rhythm-habit.rest { border-style: dashed; background: transparent; padding-top: 4px; padding-bottom: 4px; }
+.rhythm-habit.rest .rhythm-name strong { color: var(--muted); font-weight: 400; }
+.rhythm-note { margin: 4px 0 8px; padding: 10px 12px; border-radius: 12px; background: #f6efe2; color: #6b4d21; font-size: var(--text-sm); line-height: 1.6; }
+.rhythm-help-body ul { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 8px; line-height: 1.6; }
+.template-groups { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 6px; }
+.template-group h4 { margin: 6px 0 0 2px; color: var(--muted); font-size: var(--text-xs); font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.template-group .template-list { margin: 6px 0 4px; }
+.template-row.have strong { color: var(--muted); }
+.template-tag.zone-rhythm { background: #e6edda; color: var(--accent-readable); }
+.effort-choices { display: grid; gap: 8px; }
+.effort-choice { display: flex; align-items: flex-start; gap: 10px; padding: 11px 12px; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.effort-choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+.effort-choice input { flex: 0 0 auto; width: 19px; height: 19px; margin-top: 2px; accent-color: var(--accent); }
+.effort-choice > span { display: grid; gap: 2px; min-width: 0; }
+.effort-choice strong { color: var(--ink); font-size: var(--text-sm); }
+.effort-choice small { color: var(--muted); font-size: var(--text-xs); line-height: 1.5; }
+.effort-choice.off { opacity: .6; cursor: not-allowed; }
+.part-choice > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.part-choice label { position: relative; }
+.part-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.part-choice span { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border: 1px solid var(--line); border-radius: 99px; color: var(--ink); font-size: var(--text-sm); cursor: pointer; }
+.part-choice input:checked + span { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.part-choice input:focus-visible + span { outline: 2px solid var(--accent-border); outline-offset: 2px; }
+.zone-rhythm.habit-zone-panel { border-color: #cfd9c2; }
+.habit-card.zone-rhythm { border-color: #d3dcc7; }
+@media (min-width: 1100px) {
+  .habits-layout > .zone-rhythm { grid-column: 1 / -1; }
+  .zone-rhythm .habit-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+#habit-wizard input[type=radio], #habit-wizard input[type=checkbox], #habit-form input[type=radio], #habit-form input[type=checkbox] { display: inline-block; flex: 0 0 19px; width: 19px; height: 19px; min-height: 0; padding: 0; margin: 0; accent-color: var(--accent); }
+#habit-wizard .effort-choice input { margin-top: 2px; }
+#habit-wizard .part-choice input, #habit-form .part-choice input { position: absolute; opacity: 0; width: 1px; height: 1px; flex: none; }
+#habit-wizard .effort-choice, #habit-wizard .part-choice label, #habit-form .part-choice label { color: var(--ink); line-height: 1.5; }
+.rhythm-habit.light .rhythm-name strong { font-weight: 600; }

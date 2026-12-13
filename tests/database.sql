@@ -324,6 +324,25 @@ do $$ begin
   if (select name from super_day.habits where id = 'a0000000-0000-4000-8000-000000000001') <> 'Vận động' then raise exception 'Another account changed a habit'; end if;
   if (select count(*) from super_day.habits where user_id = '11111111-1111-4111-8111-111111111111') <> 4 then raise exception 'Another account deleted a habit'; end if;
 end $$;
+-- Lát 1 Nhịp sống: vùng Việc nhẹ trong nhịp không chiếm khe, buổi và thứ tự trong buổi, tích được việc nhẹ.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare r jsonb; e uuid := 'a0000000-0000-4000-8000-000000000011'; f uuid := 'a0000000-0000-4000-8000-000000000012'; begin
+  r := super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', e, 'patch', jsonb_build_object('name', 'Hơi thở tỏa sáng', 'zone', 'rhythm', 'part_of_day', 'morning')));
+  if r->>'zone' <> 'rhythm' or r->>'part_of_day' <> 'morning' or r->>'slot_started_on' is not null then raise exception 'Rhythm habit wrong: %', r; end if;
+  -- Khe đang đầy (3 trên 3 ở bước trước) mà việc nhẹ vẫn vào được: việc nhẹ không đếm vào giới hạn khe.
+  r := super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', f, 'patch', jsonb_build_object('name', 'Thiền tầm nhìn', 'zone', 'rhythm', 'part_of_day', 'morning', 'day_order', 5)));
+  if (r->>'day_order')::int <> 5 then raise exception 'Day order not saved: %', r; end if;
+  r := super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', e, 'patch', jsonb_build_object('name', 'x')));
+  if r->>'part_of_day' <> 'morning' then raise exception 'Part of day lost on edit: %', r; end if;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', e, 'patch', '{"part_of_day":"night"}'::jsonb)); raise exception 'Bad part of day accepted'; exception when check_violation then null; end;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', e, 'patch', '{"zone":"later"}'::jsonb)); raise exception 'Bad zone accepted'; exception when check_violation then null; end;
+  perform super_day.mutate(gen_random_uuid(), 'habit-order', jsonb_build_object('zone', 'rhythm', 'ids', jsonb_build_array(f, e)));
+  if (select position from super_day.habits where id = f) <> 0 then raise exception 'Rhythm reorder wrong'; end if;
+  r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', e, 'date', '2026-12-01', 'status', 'full'));
+  if r->>'status' <> 'full' then raise exception 'Rhythm log wrong: %', r; end if;
+  if (select count(*) from super_day.habits where zone = 'slot') > (select max_slots from super_day.lifestyle_settings) then raise exception 'Slot limit broken by rhythm'; end if;
+end $$;
 -- Đợt A: tích thói quen mỗi ngày qua mutate, đúng kiểu, không tích ngày tương lai, cách ly tài khoản, xóa theo thói quen.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);

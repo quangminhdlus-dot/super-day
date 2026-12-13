@@ -138,6 +138,6 @@ test('Ca nghiệm thu: bốn mục điều hướng không tràn ở 320 điểm
   await expect(page.locator('.sidebar [data-nav="habits"]')).toHaveCount(0);
   await page.locator('.rhythm-links [data-nav="habits"]').click();
   await expect(page.locator('.habits-heading h1')).toHaveText('Quản lý nhịp sống');
-  await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Khe đang xây', 'Nền đã có', 'Hàng chờ']);
+  await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Khe đang xây', 'Việc nhẹ trong nhịp', 'Nền đã có', 'Hàng chờ']);
   await expect(page).toHaveURL(/view=habits/);
 });

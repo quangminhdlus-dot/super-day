@@ -43,6 +43,8 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 | P1.10 "1 + 2" thay câu "Màn Hôm nay và ba việc quan trọng giữ nguyên" ở P1.1 | P1.10 là quyết định mới hơn | 12/12/2026 7:48 |
 | Trên Windows, cài web app hiện có qua Microsoft Edge, không làm ứng dụng đóng gói riêng | Một mã nguồn cho cả hai máy; Edge nhận thông báo khi đã đóng cửa sổ | 12/12/2026 7:48 |
 | Chuỗi nhắc hẹn giờ trước với OneSignal (gửi kèm giờ hẹn) để thông báo đến đúng phút | Máy chủ quét 5 phút một lần nên nhắc có thể trễ đến 5 phút; nhắc Lịch đã dùng cách hẹn trước này | 12/12/2026 7:48 |
+| Nhịp sống theo hướng A1 "chia theo buổi, hai tầng sức": giữ khe cho thói quen khó, thêm vùng thứ tư **Việc nhẹ trong nhịp** không chiếm khe; khối Nhịp sống hôm nay chia Sáng, Trong ngày, Tối | Chỉ khe lên Hôm nay nên khe đầy là ngõ cụt; việc đơn giản thành nếp nhanh (khoảng 2 tuần) còn việc khó tính bằng tháng; không nghiên cứu nào đặt con số 3 khe | 13/12/2026 10:09 |
+| Chuỗi buổi sáng là các việc nhẹ tích một chạm, thay cho "nhắc, không tích riêng" | Tự theo dõi kèm phản hồi giúp giữ thói quen (Michie 2009, Harkin 2016); anh muốn thấy và đánh giá nhịp mỗi ngày | 13/12/2026 10:09 |
 
 ## Hướng đã loại và vì sao
 
@@ -57,9 +59,15 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 
 ### P1, bắt buộc cho bản đầu
 
-**P1.1. Nhịp sống nằm trong màn Hôm nay, quản lý ba vùng ở trang riêng.** (anh chốt 12/12/2026 18:14, thay cho "màn hình Nếp sống có ba vùng" là một mục điều hướng riêng)
-Màn Hôm nay có khối **Nhịp sống hôm nay** ngay dưới Việc số 1 (xem P1.10). Ba vùng Khe đang xây (nổi bật), Nền đã có, Hàng chờ nằm ở trang **Quản lý nhịp sống**, mở từ nút trong khối, không có mục riêng trên thanh điều hướng. Thêm thói quen bằng bộ mẫu dựng từ danh sách ở mục "Dữ liệu khởi tạo", hoặc tự tạo qua ba bước, trong đó tín hiệu "sau khi… thì tôi…" và phiên bản nhỏ nhất là bắt buộc.
-- Ca nghiệm thu: Khi bấm "Thêm cả bộ mẫu" lúc chưa có thói quen nào thì ba thói quen vào khe hiện ngay trong khối Nhịp sống hôm nay, hai thói quen vào Nền đã có, bốn thói quen vào Hàng chờ; bấm lần nữa không thêm trùng. Màn Hôm nay đổi theo kiểu "1 + 2" ở P1.10 (anh chốt 12/12/2026 7:48, thay cho câu cũ "Màn Hôm nay và ba việc quan trọng giữ nguyên").
+**P1.1. Nhịp sống nằm trong màn Hôm nay, quản lý bốn vùng ở trang riêng.** (anh chốt 12/12/2026 18:14, thay cho "màn hình Nếp sống có ba vùng" là một mục điều hướng riêng; sửa 13/12/2026 10:09 theo hướng A1: ba vùng thành bốn vùng)
+Màn Hôm nay có khối **Nhịp sống hôm nay** ngay dưới Việc số 1 (xem P1.10). Bốn vùng nằm ở trang **Quản lý nhịp sống**, mở từ nút trong khối, không có mục riêng trên thanh điều hướng:
+- **Khe đang xây** (nổi bật, tối đa số khe đã chọn): thói quen khó, cần vài tháng, có phiên bản nhỏ nhất.
+- **Việc nhẹ trong nhịp** (vùng mới 13/12/2026): việc nhỏ gắn vào một buổi, chỉ cần nhớ là làm được, không chiếm khe, tích một chạm. Quá 8 việc nhẹ trong một ngày thì khối nhắc nhẹ là nhịp đang dày, không chặn.
+- **Nền đã có**: đã thành nếp, hiện mờ trong Hôm nay để thấy trọn nhịp.
+- **Hàng chờ**: không hiện ở Hôm nay.
+Mỗi thói quen có **buổi** (Sáng, Trong ngày, Tối) và **thứ tự trong ngày** để xếp thành chuỗi. Thêm bằng bộ mẫu xếp theo buổi, dựng từ danh sách ở mục "Dữ liệu khởi tạo", hoặc tự tạo qua ba bước. Bước hai hỏi "việc này nhẹ hay khó": nhẹ thì vào nhịp ngay, khó thì vào khe (khe đầy thì khóa lựa chọn này và gợi ý bắt đầu bằng việc nhẹ), hoặc để sau. Tín hiệu "sau khi… thì tôi…" luôn bắt buộc; phiên bản nhỏ nhất chỉ bắt buộc với thói quen khó. Việc trong Hàng chờ đưa vào nhịp được ngay từ hộp Thêm vào nhịp sống.
+- Ca nghiệm thu (13/12/2026): Khi khe đã đủ thì vẫn thêm được việc nhẹ vào nhịp, việc đó hiện ngay trong khối Nhịp sống hôm nay đúng buổi.
+- Ca nghiệm thu: Khi bấm "Thêm cả bộ mẫu" lúc chưa có thói quen nào thì ba thói quen vào khe, ba việc nhẹ của chuỗi buổi sáng vào nhịp, hai thói quen vào Nền đã có, bốn thói quen vào Hàng chờ, và tất cả trừ Hàng chờ hiện ngay trong khối Nhịp sống hôm nay đúng buổi; bấm lần nữa không thêm trùng (sửa 13/12/2026, trước là chín mẫu). Màn Hôm nay đổi theo kiểu "1 + 2" ở P1.10 (anh chốt 12/12/2026 7:48, thay cho câu cũ "Màn Hôm nay và ba việc quan trọng giữ nguyên").
 - Ca nghiệm thu: Khi khe đang xây đã đủ số khe tối đa thì nút đưa thói quen từ hàng chờ vào khe bị khóa, kèm dòng giải thích.
 - Ca nghiệm thu: Số khe tối đa mặc định là 3, chỉnh được trong Cài đặt thành 2.
 
@@ -112,6 +120,8 @@ Mở một thói quen thì thấy:
 - Kiểu A, "1 + 2" (đã chốt): ô thứ nhất là **Việc số 1**, bắt buộc, có ô câu "nếu… thì…". Hai ô còn lại là **Việc nhỏ hoặc lời nhắc**, không bắt buộc, mỗi ô có thể gắn giờ nhắc. Dùng lại cột `slot` 1 đến 3 sẵn có, không cần đổi giới hạn trong cơ sở dữ liệu. Báo cáo tuần, tháng tính tỉ lệ thành công chính theo Việc số 1.
 - Giữa Việc số 1 và hai việc nhỏ là khối **Nhịp sống hôm nay**, hiện các thói quen trong khe có lịch hôm nay để tích một chạm (Đủ, Nhỏ, Chưa; thói quen kiểu bỏ thì Giữ, Lỡ), bấm lại lựa chọn đang chọn để bỏ tích, và hiện tỉ lệ tuần ngay dưới tên thói quen. Thanh điều hướng có bốn mục: Hôm nay, Hành trình, Giai đoạn, Ý tưởng (anh chốt 12/12/2026 18:14, thay cho năm mục có Nếp sống).
 - Sửa ngày 12/12/2026 19:56 (anh chốt): màn Hôm nay bỏ phần **Việc nhỏ hoặc lời nhắc**; chỉ còn Việc số 1 và khối Nhịp sống hôm nay. Việc nhỏ đã có sẵn trong ngày vẫn hiện dưới nhãn "Việc nhỏ còn lại" để không mất dữ liệu; ngày cũ mở từ Hành trình vẫn hiện đủ ô 2 và 3.
+- Sửa ngày 13/12/2026 10:09 (anh chốt hướng A1): khối Nhịp sống hôm nay **chia theo buổi Sáng, Trong ngày, Tối**, trong mỗi buổi xếp theo thứ tự trong ngày. Thói quen trong khe có lịch hôm nay vẫn tích Đủ, Nhỏ, Chưa (hoặc Giữ, Lỡ). Việc nhẹ có lịch hôm nay tích một chạm. Nền đã có hiện chữ mờ, tích nếu muốn, không tính vào con số. Thói quen trong khe hoặc việc nhẹ không đến lịch hiện dòng xám "Nghỉ hôm nay". Con số "x/y đã làm" chỉ đếm khe và việc nhẹ có lịch hôm nay. Nút "?" cạnh tiêu đề mở lời giải thích vì sao hiện, vì sao ẩn. Tỉ lệ tuần chỉ đếm từ ngày thói quen vào khe, hoặc từ ngày tạo với việc nhẹ.
+- Để lát sau (chưa xây, cần anh duyệt tiếp): lát 2 gồm cách hiện ngày lỡ không nhấn chuỗi đứt, mục tiêu tuần có ngày dự phòng, rà soát tối Chủ nhật có bốn câu đo mức tự động, tốt nghiệp sang Nền, bảng `habit_reviews`; lát 3 là chuỗi nhắc đúng giờ.
 - Ca nghiệm thu: Khi đã có việc cũ trong ô 2 và 3 từ trước khi nâng cấp thì dữ liệu cũ vẫn hiện đúng, không mất.
 - Ca nghiệm thu: Bốn mục điều hướng và khối Nhịp sống hôm nay không tràn ở chiều ngang 320 điểm ảnh với cả ba cỡ chữ.
 
@@ -140,7 +150,7 @@ Mở một thói quen thì thấy:
 - Tín hiệu: báo thức 5:30.
 - Phiên bản đầy đủ: rời giường trong 15 phút sau 5:30, và tắt đèn lên giường lúc 21:45 đến 22:00 (cách giờ dậy khoảng 7 tiếng 30 phút đến 7 tiếng 45 phút, để ngủ thật khoảng 7 tiếng).
 - Phiên bản nhỏ nhất: dù đêm trước ngủ muộn vẫn rời giường lúc 5:30, bù bằng giấc trưa ngắn.
-- Chuỗi buổi sáng gắn vào giờ dậy (nhắc, không tích riêng): cốc nước ấm 300 đến 500 ml, ra chỗ có ánh sáng, Hơi thở tỏa sáng khoảng 5 phút, thiền tầm nhìn 13 phút, chọn việc số 1.
+- Chuỗi buổi sáng gắn vào giờ dậy (sửa 13/12/2026: mỗi bước là việc nhẹ trong nhịp, tích một chạm, thay cho "nhắc, không tích riêng"): cốc nước ấm 300 đến 500 ml, ra chỗ có ánh sáng, Hơi thở tỏa sáng khoảng 5 phút, thiền tầm nhìn 13 phút, chọn việc số 1.
 - Lưu ý nội dung: lúc 5:30 mùa đông trời còn tối, nên bước ánh sáng ghi là "bật đèn sáng ngay khi dậy, ra ánh sáng tự nhiên khi trời sáng". Đây là gợi ý của em, chưa kiểm nghiên cứu riêng cho đèn trong nhà.
 - Lý do sâu: anh tự viết.
 
@@ -195,6 +205,7 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 - 12/12/2026: bản nháp 1, viết từ tệp 01 và tệp 05 của dự án Business.
 - 12/12/2026 7:21: anh chọn kiểu A và duyệt SPEC, phiên bản 3.
 - 12/12/2026 7:48: anh duyệt kế hoạch triển khai P1 tám đợt và chốt bốn điểm vênh: (1) ba lời nhắc cũ sáng, trưa, tối chuyển thành ba chuỗi nhắc sửa được, lời đổi sang "Việc số 1"; (2) P1.10 "1 + 2" thay câu "Màn Hôm nay và ba việc quan trọng giữ nguyên" ở P1.1; (3) Windows dùng Super Day bằng cách cài web app qua Microsoft Edge, đóng mục Cần anh chốt; (4) chuỗi nhắc hẹn giờ trước với OneSignal để đến đúng phút. Lỗi B0 tạm gác, anh tự theo dõi trên máy thật; chưa ghi là đã sửa. Triển khai bắt đầu từ đợt 2.
+- 13/12/2026 10:09: sau nghiên cứu kiểm chứng hai vòng về Nhịp sống (báo cáo https://claude.ai/artifact/Y9bGvfUAyGd9kEdEMiWZyy), anh chọn hướng A1 "chia theo buổi, hai tầng sức" và chốt ba điểm vênh: (1) P1.1 ba vùng thành bốn vùng, thêm Việc nhẹ trong nhịp; (2) P1.10 khối Nhịp sống hôm nay hiện cả việc nhẹ, nền mờ và dòng nghỉ, chia theo buổi; (3) chuỗi buổi sáng tích một chạm thay cho "nhắc, không tích riêng". Lát 1 xây ngay; lát 2 và lát 3 chờ anh duyệt.
 - 12/12/2026 19:56: anh chốt bỏ phần Việc nhỏ hoặc lời nhắc khỏi màn Hôm nay (sửa P1.10); thanh điều hướng bốn mục chia đều chiều ngang iPhone.
 - 12/12/2026 18:14: anh thấy bản nâng cấp chưa ổn vì Nếp sống tách thành mục riêng và chưa thêm được thói quen. Anh duyệt: (1) Nhịp sống gắn vào màn Hôm nay, thanh điều hướng còn bốn mục, ba vùng chuyển sang trang Quản lý nhịp sống (sửa P1.1, P1.10); (2) thêm thói quen bằng bộ mẫu hoặc tự tạo ba bước; (3) tích một chạm và tỉ lệ tuần ngay trong Hôm nay; (4) hai điểm riêng là điểm làm và điểm tự động; (5) xây theo lát dùng được: đợt A gồm khối Nhịp sống, bộ mẫu, tích mỗi ngày, tỉ lệ tuần; đợt B gồm màn chi tiết, nghi thức Chủ nhật, tốt nghiệp; đợt C gồm chuỗi nhắc đúng giờ. Chưa chốt: hít đất 150 cái, gập bụng, gọi điện về nhà và đọc sách (thấy trong việc cũ) có đưa vào danh sách không.
 - 12/12/2026 7:15: bản nháp 2 theo ý anh. Thêm P1.8 mốc giờ do người dùng chọn (thay cho các giờ cố định ở mục Cần anh chốt), P1.9 màn chi tiết thói quen có chấm điểm, P1.10 sắp xếp lại màn Hôm nay hai kiểu A và B.

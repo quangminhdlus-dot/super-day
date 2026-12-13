@@ -125,3 +125,37 @@ test('Nhịp sống: tích mỗi ngày và tỉ lệ tuần không phạt ngày 
   applyMutation(data, { kind: 'habit-delete', payload: { id: 'h1' } });
   assert.equal(data.habitLogs.length, 0);
 });
+
+test('Lát 1 Nhịp sống: chia theo buổi, việc nhẹ không chiếm khe, nền mờ, dòng nghỉ và con số chỉ đếm khe với việc nhẹ', async () => {
+  const { applyMutation, rhythmDay, weekRate, normalizeData, blankData } = await import('../src/lib/domain.js');
+  const data = normalizeData(blankData());
+  data.lifestyle.max_slots = 1;
+  // 2026-12-19 là thứ Bảy.
+  data.habits.push(
+    { id: 's1', name: 'Vận động 30 phút', kind: 'build', zone: 'slot', position: 0, days: [1, 2, 3, 4, 5], slot_started_on: '2026-12-14' },
+    { id: 'f1', name: 'Cốc nước ấm buổi sáng', kind: 'build', zone: 'foundation', position: 0, days: [1, 2, 3, 4, 5, 6, 7] },
+    { id: 'q1', name: 'Học tiếng Anh', kind: 'build', zone: 'queue', position: 0, days: [1, 2, 3, 4, 5, 6, 7] });
+  const before = normalizeData(data);
+  // Tên trong bộ mẫu được đoán đúng buổi khi dữ liệu cũ chưa có cột buổi.
+  assert.equal(before.habits.find(h => h.id === 'f1').part_of_day, 'morning');
+  assert.equal(before.habits.find(h => h.id === 's1').part_of_day, 'day');
+  // Khe đã đủ (1/1) vẫn thêm được việc nhẹ vào nhịp.
+  applyMutation(before, { kind: 'habit', payload: { id: 'r1', today: '2026-12-19', patch: { name: 'Hơi thở tỏa sáng 5 phút', zone: 'rhythm', part_of_day: 'morning', day_order: 2 } } });
+  const r1 = before.habits.find(h => h.id === 'r1');
+  assert.equal(r1.zone, 'rhythm');
+  assert.equal(r1.slot_started_on, null);
+  const day = rhythmDay(before, '2026-12-19');
+  assert.deepEqual(day.parts.map(p => p.key), ['morning', 'day']);
+  assert.deepEqual(day.parts[0].rows.map(r => [r.habit.id, r.type]), [['f1', 'base'], ['r1', 'light']]);
+  // Thứ Bảy không đến lịch Vận động: hiện dòng nghỉ, không đếm vào con số.
+  assert.deepEqual(day.parts[1].rows.map(r => [r.habit.id, r.type]), [['s1', 'rest']]);
+  assert.equal(day.due, 1);
+  assert.equal(day.light, 1);
+  // Hàng chờ không hiện.
+  assert.ok(!day.parts.flatMap(p => p.rows).some(r => r.habit.id === 'q1'));
+  applyMutation(before, { kind: 'habit-log', payload: { habit_id: 'r1', date: '2026-12-19', status: 'full' } });
+  applyMutation(before, { kind: 'habit-log', payload: { habit_id: 'f1', date: '2026-12-19', status: 'full' } });
+  assert.equal(rhythmDay(before, '2026-12-19').done, 1);
+  // Tỉ lệ tuần của việc nhẹ chỉ đếm từ ngày tạo, không biến những ngày chưa có việc thành ngày lỡ.
+  assert.deepEqual(weekRate(before, { ...r1, created_at: '2026-12-18T23:00:00Z' }, '2026-12-19'), { done: 1, planned: 1 });
+});

@@ -41,11 +41,21 @@ export function daysLabel(days = []) {
   if (set.join() === '6,7') return 'Cuối tuần';
   return set.map(day => WEEKDAYS[day - 1][1]).join(', ');
 }
+// Lát 1 Nhịp sống (hướng A1, 13/12/2026): ba buổi trong ngày, việc sau nối việc trước.
+export const PARTS = Object.freeze([['morning', 'Sáng'], ['day', 'Trong ngày'], ['evening', 'Tối']]);
+const PART_KEYS = PARTS.map(([key]) => key);
+// Thói quen lưu trước lát 1 chưa có buổi: đoán theo tên bộ mẫu, giống migration 20261213033305.
+const PART_BY_NAME = { 'Nhịp ngủ và dậy': ['morning', 0], 'Cốc nước ấm buổi sáng': ['morning', 1], 'Ngủ trưa 20 phút': ['day', 10], 'Vận động 30 phút': ['day', 11], 'Viết Việc số 1 cho ngày mai': ['evening', 20], 'Học tiếng Anh': ['evening', 21], 'Thiền tử tế với chính mình': ['evening', 21], 'Tắm nước ấm trước khi ngủ': ['evening', 22], 'Điện thoại ngủ ngoài phòng': ['evening', 23] };
 export function habitsIn(data, zone) { return (data.habits || []).filter(h => h.zone === zone).sort((a, b) => a.position - b.position || String(a.created_at || '').localeCompare(String(b.created_at || ''))); }
 // Accounts and devices cached before đợt 3 have no Nếp sống fields yet.
 export function normalizeData(data) {
   data.habits ||= [];
   data.habitLogs ||= [];
+  for (const habit of data.habits) {
+    const guess = PART_BY_NAME[habit.name];
+    if (!PART_KEYS.includes(habit.part_of_day)) habit.part_of_day = guess?.[0] || 'day';
+    if (!Number.isInteger(habit.day_order)) habit.day_order = guess?.[1] ?? 0;
+  }
   data.lifestyle = { ...defaultLifestyle(), ...(data.lifestyle || {}) };
   return data;
 }
@@ -56,14 +66,33 @@ export function habitLog(data, habitId, date) { return (data.habitLogs || []).fi
 // và chỉ tính từ ngày thói quen vào khe. Không dùng chuỗi ngày liên tục.
 export function weekRate(data, habit, date) {
   const start = shiftDate(date, -(isoWeekday(date) - 1));
+  // Chỉ đếm từ ngày bắt đầu: ngày vào khe, hoặc ngày tạo với việc nhẹ và nền (không tính ngày chưa có việc thành ngày lỡ).
+  const since = habit.slot_started_on || (habit.created_at ? localDate(new Date(habit.created_at)) : null);
   let planned = 0, done = 0;
   for (let day = start; day <= date; day = shiftDate(day, 1)) {
-    if (!scheduledOn(habit, day) || (habit.slot_started_on && day < habit.slot_started_on)) continue;
+    if (!scheduledOn(habit, day) || (since && day < since)) continue;
     const log = habitLog(data, habit.id, day);
     if (day === date && !log) continue;
     planned += 1; if (log && DONE_STATUSES.includes(log.status)) done += 1;
   }
   return { done, planned };
+}
+// Lát 1: những gì khối Nhịp sống hôm nay hiện, theo buổi. Hàng chờ không hiện.
+// focus = đang xây (khe), light = việc nhẹ trong nhịp, base = nền đã có (chữ mờ), rest = không đến lịch hôm nay.
+const ZONE_RANK = { slot: 0, rhythm: 1, foundation: 2 };
+export function rhythmDay(data, date) {
+  const shown = (data.habits || []).filter(h => h.zone in ZONE_RANK)
+    .sort((a, b) => (a.day_order || 0) - (b.day_order || 0) || ZONE_RANK[a.zone] - ZONE_RANK[b.zone] || a.position - b.position);
+  const parts = PARTS.map(([key, label]) => ({ key, label, rows: [] }));
+  let due = 0, done = 0;
+  for (const habit of shown) {
+    const today = scheduledOn(habit, date);
+    if (!today && habit.zone === 'foundation') continue;
+    const type = !today ? 'rest' : habit.zone === 'slot' ? 'focus' : habit.zone === 'rhythm' ? 'light' : 'base';
+    if (type === 'focus' || type === 'light') { due += 1; if (DONE_STATUSES.includes(habitLog(data, habit.id, date)?.status)) done += 1; }
+    parts[Math.max(0, PART_KEYS.indexOf(habit.part_of_day))].rows.push({ habit, type });
+  }
+  return { parts: parts.filter(part => part.rows.length), due, done, light: parts.reduce((n, part) => n + part.rows.filter(r => r.type === 'light').length, 0) };
 }
 export function outstanding(tasks) { const parents = new Set(tasks.map(t => t.previous_task_id).filter(Boolean)); return tasks.filter(t => !t.completed && !t.carry_canceled && !parents.has(t.id)); }
 export function blankData() { return { profile: { display_name: '', timezone: DEFAULT_ZONE }, days: [], tasks: [], habits: [], habitLogs: [], lifestyle: defaultLifestyle(), reminders: [{ kind: 'morning', time: '06:00', enabled: true }, { kind: 'noon', time: '13:00', enabled: true }, { kind: 'evening', time: '20:30', enabled: true }] }; }
@@ -84,6 +113,7 @@ export function demoData(today = localDate()) {
     { id: 'demo-habit-1', name: 'Vận động 30 phút', kind: 'build', zone: 'slot', position: 0, cue: 'Sau khi đánh răng buổi tối thì thay đồ tập', full_version: '30 phút chạy chậm hoặc tập cơ', tiny_version: 'Đi bộ nhanh 10 phút', reward: 'Chỉ nghe nhạc yêu thích khi tập', why: 'Khỏe để đi đường dài', days: [1, 2, 3, 4, 5], slot_started_on: shiftDate(today, -12) },
     { id: 'demo-habit-2', name: 'Điện thoại ngủ ngoài phòng', kind: 'break', zone: 'slot', position: 1, cue: '21:00, cắm sạc ở phòng khách', full_version: 'Điện thoại nằm ngoài phòng ngủ cả đêm', tiny_version: 'Úp điện thoại xa giường', reward: 'Một cuốn sách giấy cạnh giường', why: 'Ngủ sâu để sáng dậy khỏe', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: shiftDate(today, -5) },
     { id: 'demo-habit-3', name: 'Cốc nước ấm buổi sáng', kind: 'build', zone: 'foundation', position: 0, cue: 'Ngay khi rời giường', full_version: '300 đến 500 ml nước ấm', tiny_version: 'Vài ngụm nước', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: null },
+    { id: 'demo-habit-6', name: 'Hơi thở tỏa sáng 5 phút', kind: 'build', zone: 'rhythm', position: 0, cue: 'Sau khi uống cốc nước ấm', full_version: 'Ba vòng thở, khoảng 5 phút', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: null, created_at: `${shiftDate(today, -1)}T06:00:00+07:00`, part_of_day: 'morning', day_order: 2 },
     { id: 'demo-habit-4', name: 'Học tiếng Anh', kind: 'build', zone: 'queue', position: 0, cue: '', full_version: '', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: null },
     { id: 'demo-habit-5', name: 'Viết Việc số 1 cho ngày mai', kind: 'build', zone: 'queue', position: 1, cue: 'Sau khi khép lại ngày', full_version: '', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: null },
   ];
@@ -96,7 +126,7 @@ export function demoData(today = localDate()) {
     }
   }
   if (parent && child) { parent.completed = false; child.title = parent.title; child.previous_task_id = parent.id; child.carry_count = 1; data.tasks[2].title = parent.title; data.tasks[2].previous_task_id = child.id; data.tasks[2].carry_count = 2; }
-  return data;
+  return normalizeData(data);
 }
 // Same optimistic rules in demo and the account-specific outbox; the database validates every real mutation.
 export function applyMutation(data, op) {
@@ -119,7 +149,7 @@ export function applyMutation(data, op) {
     const patch = { ...p.patch };
     if (!habit) {
       const zone = patch.zone || 'queue';
-      habit = { id: p.id, name: '', kind: 'build', zone, position: habitsIn(data, zone).length, cue: '', full_version: '', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: null };
+      habit = { id: p.id, name: '', kind: 'build', zone, position: habitsIn(data, zone).length, cue: '', full_version: '', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: null, created_at: new Date().toISOString(), part_of_day: 'day', day_order: data.habits.reduce((max, h) => Math.max(max, (h.day_order || 0) + 1), 0) };
       data.habits.push(habit);
     } else if (patch.zone && patch.zone !== habit.zone && patch.position === undefined) patch.position = habitsIn(data, patch.zone).reduce((max, h) => Math.max(max, h.position + 1), 0);
     if (patch.zone === 'slot' && habit.zone !== 'slot' && patch.slot_started_on === undefined) patch.slot_started_on = p.today || localDate();
