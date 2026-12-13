@@ -44,7 +44,7 @@ export function daysLabel(days = []) {
 // Lát 1 Nhịp sống (hướng A1, 13/12/2026): ba buổi trong ngày, việc sau nối việc trước.
 export const PARTS = Object.freeze([['morning', 'Sáng'], ['day', 'Trong ngày'], ['evening', 'Tối']]);
 const PART_KEYS = PARTS.map(([key]) => key);
-// Thói quen lưu trước lát 1 chưa có buổi: đoán theo tên bộ mẫu, giống migration 20261213040000.
+// Thói quen lưu trước lát 1 chưa có buổi: đoán theo tên bộ mẫu, giống migration 20261213033305.
 const PART_BY_NAME = { 'Nhịp ngủ và dậy': ['morning', 0], 'Cốc nước ấm buổi sáng': ['morning', 1], 'Ngủ trưa 20 phút': ['day', 10], 'Vận động 30 phút': ['day', 11], 'Viết Việc số 1 cho ngày mai': ['evening', 20], 'Học tiếng Anh': ['evening', 21], 'Thiền tử tế với chính mình': ['evening', 21], 'Tắm nước ấm trước khi ngủ': ['evening', 22], 'Điện thoại ngủ ngoài phòng': ['evening', 23] };
 export function habitsIn(data, zone) { return (data.habits || []).filter(h => h.zone === zone).sort((a, b) => a.position - b.position || String(a.created_at || '').localeCompare(String(b.created_at || ''))); }
 // Accounts and devices cached before đợt 3 have no Nếp sống fields yet.
