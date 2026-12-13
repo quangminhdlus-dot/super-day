@@ -775,6 +775,9 @@ for (const name of ['pointerup', 'pointercancel']) document.addEventListener(nam
 document.addEventListener('focusin', event => { if (event.target.matches('[data-reminder-time],[data-task-time]')) beginReminderTime(event.target); });
 // The task time input is transparent over its chip; desktop browsers need an explicit picker call.
 document.addEventListener('click', event => { const input = event.target.closest?.('input[data-task-time]'); if (input && !input.disabled) try { input.showPicker?.(); } catch { /* Focus still allows typing. */ } });
+// Thanh điểm 1 đến 10 của thói quen (lát A): chạm, kéo hoặc phím mũi tên.
+document.addEventListener('pointerdown', event => { if (event.target.closest?.('.score-bar')) habits.pointerDown(event); });
+document.addEventListener('keydown', event => { if (event.target.closest?.('.score-bar')) habits.keyDown(event); });
 document.addEventListener('keydown', event => {
   if (event.target.matches('[data-reminder-time],[data-task-time]') && event.key === 'Enter') { event.preventDefault(); finishReminderTime(event.target); event.target.blur(); }
 });
@@ -886,12 +889,14 @@ dialog.addEventListener('click', event => { if (event.target === dialog) { const
 // Keep secrets only in password inputs while this dialog is open, never in saved drafts or app state.
 dialog.addEventListener('close', () => {
   dialog.querySelectorAll('input[type="password"], input[name="nonce"]').forEach(input => { input.value = ''; });
+  if (dialog.querySelector('#habit-score-form')) render(); // Hủy tấm lý do thì thanh điểm trở về điểm đã lưu.
   calendarReminders.paint();
 });
 document.addEventListener('submit', event => {
   if (event.target.id === 'habit-wizard') { event.preventDefault(); return habits.submitWizard(event.target); }
   if (event.target.id === 'habit-milestone-form') { event.preventDefault(); return habits.submitMilestone(event.target, event.submitter); }
   if (event.target.id === 'habit-weekly-form') { event.preventDefault(); return habits.submitWeekly(event.target); }
+  if (event.target.id === 'habit-score-form') { event.preventDefault(); return habits.submitScore(event.target); }
   if (event.target.id !== 'habit-form') return;
   event.preventDefault();
   habits.submit(event.target);

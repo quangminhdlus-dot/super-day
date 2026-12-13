@@ -104,14 +104,37 @@ export function logLevel(log) {
   if ([1, 2, 3].includes(Number(log.level))) return Number(log.level);
   return log.status === 'full' || log.status === 'kept' ? 3 : log.status === 'tiny' ? 1 : 0;
 }
-// Điểm hôm nay chỉ đếm thói quen rèn luyện có lịch hôm nay; Nhịp sống không tính điểm. Điểm không cộng dồn (Mazeas 2022).
-export function dayPoints(data, date) {
-  let points = 0, max = 0, done = 0, due = 0;
-  for (const habit of (data.habits || []).filter(h => isTraining(h) && scheduledOn(h, date))) {
-    const log = habitLog(data, habit.id, date), level = habit.zone === 'rhythm' ? (log?.status === 'full' || log?.status === 'kept' ? 3 : 0) : logLevel(log);
-    max += 3; due += 1; points += level; if (level > 0) done += 1;
-  }
-  return { points, max, done, due };
+// Lát A (anh duyệt 14/12/2026 5:51): mỗi thói quen rèn luyện chấm điểm 1 đến 10 mỗi ngày; dưới 5 bắt buộc lý do.
+// Dòng nghĩa: 1 là không làm, 5 là làm bản nhỏ, 10 là trọn vẹn. Lần tích cũ quy đổi theo đúng dòng nghĩa đó
+// (giống migration 20261213231156): Mức 1 hoặc Nhỏ thành 5, Mức 2 thành 7, Mức 3 hoặc Đủ hoặc Giữ thành 10, Lỡ hoặc Chưa thành 1.
+export const REASONS = Object.freeze(['Thiếu thời gian', 'Mệt, thiếu ngủ', 'Quên', 'Lịch thay đổi', 'Ốm, đau', 'Không muốn làm', 'Đi xa', 'Khác']);
+export const LOW_SCORE = 5;
+export function logScore(log) {
+  if (!log) return null;
+  const score = Number(log.score);
+  if (Number.isInteger(score) && score >= 1 && score <= 10) return score;
+  const level = Number(log.level);
+  if (level === 1) return 5; if (level === 2) return 7; if (level === 3) return 10;
+  return { tiny: 5, full: 10, kept: 10, missed: 1, lapsed: 1 }[log.status] ?? null;
+}
+// Trạng thái suy ra từ điểm, để tỉ lệ tuần và nhắc nhở cũ vẫn đúng. Máy chủ suy ra giống hệt.
+export function scoreStatus(kind, score) {
+  if (kind === 'break') return score >= LOW_SCORE ? 'kept' : 'lapsed';
+  return score >= 7 ? 'full' : score >= LOW_SCORE ? 'tiny' : 'missed';
+}
+export function hasReason(log) { return Boolean((log?.reason_tags || []).length || String(log?.note || '').trim()); }
+const avg = list => list.length ? Math.round(list.reduce((a, b) => a + b, 0) / list.length * 10) / 10 : null;
+// Điểm hôm nay = trung bình điểm các thói quen rèn luyện có lịch hôm nay đã chấm. Nhịp sống không chấm điểm.
+export function dayScore(data, date) {
+  const due = (data.habits || []).filter(h => isTraining(h) && scheduledOn(h, date) && (!trainingStart(h) || trainingStart(h) <= date));
+  const scores = due.map(h => logScore(habitLog(data, h.id, date))).filter(n => n !== null);
+  return { avg: avg(scores), scored: scores.length, due: due.length };
+}
+// Điểm trung bình của một thói quen trong khoảng ngày [from, to].
+export function habitAverage(data, habit, from, to) {
+  const scores = [];
+  for (let day = from; day <= to; day = shiftDate(day, 1)) { const n = logScore(habitLog(data, habit.id, day)); if (n !== null) scores.push(n); }
+  return avg(scores);
 }
 // Bốn câu mức tự động (SRBAI, Gardner 2012), mỗi câu 1 đến 7.
 export const SRBAI = Object.freeze(['Việc này là việc tôi làm một cách tự động.', 'Việc này là việc tôi làm mà không cần cố nhớ.', 'Việc này là việc tôi làm mà không cần suy nghĩ.', 'Việc này là việc tôi bắt đầu làm trước khi kịp nhận ra mình đang làm.']);
@@ -136,16 +159,92 @@ export function fourWeekRate(data, habit, date) {
   }
   return planned ? Math.round(done / planned * 7 * 10) / 10 : 0;
 }
-// Gợi ý sau rà soát tuần (P1.7): rèn luyện đạt điểm tự động từ ngưỡng hai tuần liền và tỉ lệ 4 tuần từ ngưỡng thì gợi ý sang Nhịp sống;
-// Nhịp sống hai tuần liền "chưa giữ" thì gợi ý rèn lại. Chỉ gợi ý, người dùng tự bấm.
+// Nhịp sống hai tuần liền "chưa giữ" thì gợi ý rèn lại (P2.1). Chỉ gợi ý, người dùng tự bấm.
 export function reviewSuggestion(data, habit, date) {
-  const weekly = habitReviews(data, habit.id, 'weekly').filter(r => r.date <= date).slice(-2);
-  const consecutive = weekly.length === 2 && daysBetween(weekly[0].date, weekly[1].date) === 7;
-  if (!consecutive) return null;
-  if (habit.zone === 'foundation') return weekly.every(r => r.kept === false) ? 'retrain' : null;
-  if (!isTraining(habit)) return null;
-  const s = data.lifestyle || defaultLifestyle();
-  return weekly.every(r => (srbaiScore(r.answers) ?? 0) >= Number(s.graduation_score || 5.5)) && fourWeekRate(data, habit, date) >= Number(s.graduation_days_per_week || 5) ? 'graduate' : null;
+  if (habit.zone !== 'foundation') return null;
+  const weekly = habitReviews(data, habit.id, 'weekly').filter(r => r.date <= date && typeof r.kept === 'boolean').slice(-2);
+  return weekly.length === 2 && daysBetween(weekly[0].date, weekly[1].date) === 7 && weekly.every(r => r.kept === false) ? 'retrain' : null;
+}
+// Tổng kết tuần (lát A, anh duyệt 14/12/2026): tự tìm quy luật trong điểm và lý do, tối đa bốn gợi ý.
+// Các ngưỡng là thiết kế ban đầu, chưa có nghiên cứu đặt đúng các con số này; chỉnh sau vài tuần dùng thật.
+export const WEEKDAY_NAMES = Object.freeze(['thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy', 'Chủ nhật']);
+const REASON_ADVICE = {
+  'Thiếu thời gian': 'Thử dời sang buổi khác vào những ngày này, hoặc đặt bản 10 phút làm mức đạt cho ngày bận.',
+  'Mệt, thiếu ngủ': 'Giấc ngủ đang kéo việc này xuống. Giữ giờ ngủ trước, và cho phép bản nhỏ vào ngày mệt.',
+  'Quên': 'Gắn việc này ngay sau một việc bạn đã làm hằng ngày, hoặc đặt nhắc đúng giờ.',
+  'Lịch thay đổi': 'Viết sẵn phương án dự phòng: nếu lịch đổi thì làm bản nhỏ ở đâu, lúc nào.',
+  'Ốm, đau': 'Lúc ốm thì nghỉ là đúng. Khỏe lại thì bắt đầu bằng bản nhỏ vài ngày.',
+  'Không muốn làm': 'Có thể việc này đang quá sức hoặc thiếu niềm vui. Thử bản nhỏ hơn, hoặc ghép với điều bạn thích.',
+  'Đi xa': 'Viết một bản dùng khi đi xa, ví dụ 10 phút ở nơi ở.',
+  'Khác': 'Đọc lại ghi chú của những ngày đó để tìm điểm chung.',
+};
+const fmt1 = n => String(n).replace('.', ',');
+export function weekSummary(data, sunday) {
+  const monday = shiftDate(sunday, -6), habits = (data.habits || []).filter(isTraining).sort((a, b) => (a.day_order || 0) - (b.day_order || 0));
+  const scoreOf = (h, day) => (!trainingStart(h) || trainingStart(h) <= day) ? logScore(habitLog(data, h.id, day)) : null;
+  const weekAvg = (h, end) => habitAverage(data, h, shiftDate(end, -6), end);
+  const allScores = (from, to) => { const out = []; for (let d = from; d <= to; d = shiftDate(d, 1)) for (const h of habits) { const n = scoreOf(h, d); if (n !== null) out.push(n); } return out; };
+  let due = 0, scored = 0;
+  for (let d = monday; d <= sunday; d = shiftDate(d, 1)) for (const h of habits) {
+    if (!scheduledOn(h, d) || (trainingStart(h) && trainingStart(h) > d)) continue;
+    due += 1; if (scoreOf(h, d) !== null) scored += 1;
+  }
+  const lifestyle = avg(allScores(monday, sunday)), previous = avg(allScores(shiftDate(monday, -7), shiftDate(sunday, -7)));
+  const rows = habits.map(h => {
+    const now = weekAvg(h, sunday), before = weekAvg(h, shiftDate(sunday, -7));
+    const trend = now === null || before === null ? 'flat' : now - before >= 0.5 ? 'up' : now - before <= -0.5 ? 'down' : 'flat';
+    return { habit: h, avg: now, trend };
+  }).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+  const tips = [];
+  // 1. Lý do lặp lại từ 3 lần trong tuần.
+  for (const h of habits) {
+    const count = {}, days = {};
+    for (let d = monday; d <= sunday; d = shiftDate(d, 1)) {
+      const log = habitLog(data, h.id, d); if (!log || logScore(log) >= LOW_SCORE) continue;
+      for (const tag of log.reason_tags || []) { count[tag] = (count[tag] || 0) + 1; (days[tag] ||= []).push(isoWeekday(d)); }
+    }
+    const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
+    if (top && top[1] >= 3) {
+      const names = [...new Set(days[top[0]])].sort((a, b) => a - b).map(n => WEEKDAY_NAMES[n - 1]);
+      tips.push({ kind: 'reason', habit: h, title: `${h.name}: “${top[0]}” lặp lại ${top[1]} lần.`, text: `Rơi vào ${names.join(', ')}. ${REASON_ADVICE[top[0]] || REASON_ADVICE['Khác']}` });
+    }
+  }
+  // 2. Đi xuống hai tuần liền.
+  for (const h of habits) {
+    const w0 = weekAvg(h, sunday), w1 = weekAvg(h, shiftDate(sunday, -7)), w2 = weekAvg(h, shiftDate(sunday, -14));
+    if (w0 !== null && w1 !== null && w2 !== null && w2 > w1 && w1 > w0 && w0 < 7)
+      tips.push({ kind: 'down', habit: h, title: `${h.name} đi xuống hai tuần liền (${fmt1(w2)}, ${fmt1(w1)}, ${fmt1(w0)}).`, text: 'Tuần tới thử hạ xuống bản nhỏ hơn, giữ được nhịp quan trọng hơn làm trọn rồi bỏ hẳn.' });
+  }
+  // 3. Thói quen đi cùng nhau trong 28 ngày: ngày A dưới 5 thì B thấp hơn hẳn ngày thường.
+  const from28 = shiftDate(sunday, -27);
+  for (const a of habits) for (const b of habits) {
+    if (a === b) continue;
+    const low = [], other = [];
+    for (let d = from28; d <= sunday; d = shiftDate(d, 1)) { const x = scoreOf(a, d), y = scoreOf(b, d); if (x === null || y === null) continue; (x < LOW_SCORE ? low : other).push(y); }
+    const mLow = avg(low), mOther = avg(other);
+    if (low.length >= 2 && other.length >= 2 && mOther - mLow >= 2 && !tips.some(t => t.kind === 'pair' && t.habit === b))
+      tips.push({ kind: 'pair', habit: a, title: `Những ngày ${a.name} dưới 5, ${b.name} chỉ đạt trung bình ${fmt1(mLow)}.`, text: `Ngày khác đạt ${fmt1(mOther)}. Hai việc đang đi cùng nhau, chưa chắc là nguyên nhân. Giữ ${a.name} có thể kéo cả ${b.name} lên.` });
+  }
+  // 4. Ngày yếu nhất trong tuần (28 ngày gần nhất).
+  const byDay = Array.from({ length: 7 }, () => ({ scores: [], dates: new Set() }));
+  for (let d = from28; d <= sunday; d = shiftDate(d, 1)) for (const h of habits) { const n = scoreOf(h, d); if (n !== null) { byDay[isoWeekday(d) - 1].scores.push(n); byDay[isoWeekday(d) - 1].dates.add(d); } }
+  const overall = avg(byDay.flatMap(x => x.scores)), ranked = byDay.map((x, i) => ({ i, m: avg(x.scores), n: x.dates.size })).filter(x => x.m !== null && x.n >= 2).sort((a, b) => a.m - b.m);
+  if (overall !== null && ranked.length >= 3 && ranked[0].m <= overall - 1.5)
+    tips.push({ kind: 'weekday', title: `${WEEKDAY_NAMES[ranked[0].i][0].toUpperCase() + WEEKDAY_NAMES[ranked[0].i].slice(1)} là ngày thấp nhất (${fmt1(ranked[0].m)}).`, text: `Trung bình các ngày là ${fmt1(overall)}. Lịch ngày này có thể khác ngày thường, thử viết một bản riêng cho ngày này.` });
+  // 5. Sẵn sàng chuyển sang Nhịp sống: bốn tuần liền từ 8 và còn tối đa 14 ngày đến mốc.
+  for (const h of habits) {
+    const weeks = [0, 7, 14, 21].map(n => weekAvg(h, shiftDate(sunday, -n)));
+    const left = targetDays(h) - trainingDay(h, sunday);
+    if (weeks.every(w => w !== null && w >= 8) && left <= 14)
+      tips.push({ kind: 'ready', habit: h, title: `${h.name} đạt từ 8 bốn tuần liền.`, text: left > 0 ? `Còn ${left} ngày đến mốc. Đến mốc ứng dụng sẽ hỏi bạn có chuyển sang Nhịp sống không.` : 'Đã đến mốc. Bạn có thể chuyển sang Nhịp sống ngay.' });
+  }
+  // 6. Bỏ trống nhiều ngày.
+  for (const h of habits) {
+    let missing = 0;
+    for (let d = monday; d <= sunday; d = shiftDate(d, 1)) if (scheduledOn(h, d) && (!trainingStart(h) || trainingStart(h) <= d) && scoreOf(h, d) === null) missing += 1;
+    if (missing >= 3) tips.push({ kind: 'blank', habit: h, title: `${h.name} bỏ trống ${missing} ngày.`, text: 'Còn muốn rèn việc này không? Nếu chưa phải lúc, đưa về Chờ cũng là một lựa chọn tốt.' });
+  }
+  return { monday, sunday, lifestyle, previous, delta: lifestyle !== null && previous !== null ? Math.round((lifestyle - previous) * 10) / 10 : null, scored, due, rows, tips: tips.slice(0, 4) };
 }
 // Lát 1: những gì khối Nhịp sống hôm nay hiện, theo buổi. Hàng chờ không hiện.
 // focus = đang xây (khe), light = việc nhẹ trong nhịp, base = nền đã có (chữ mờ), rest = không đến lịch hôm nay.
@@ -231,7 +330,9 @@ export function applyMutation(data, op) {
   } else if (op.kind === 'habit-log') {
     normalizeData(data);
     data.habitLogs = data.habitLogs.filter(l => !(l.habit_id === p.habit_id && l.date === p.date));
-    if (p.status) data.habitLogs.push({ habit_id: p.habit_id, date: p.date, status: p.status, ...(p.level ? { level: p.level } : {}) });
+    const habit = data.habits.find(h => h.id === p.habit_id);
+    if (Number.isInteger(p.score)) data.habitLogs.push({ habit_id: p.habit_id, date: p.date, status: scoreStatus(habit?.kind, p.score), level: null, score: p.score, reason_tags: (p.reason_tags || []).map(t => String(t).trim()).filter(Boolean), note: String(p.note || '').trim() });
+    else if (p.status) data.habitLogs.push({ habit_id: p.habit_id, date: p.date, status: p.status, ...(p.level ? { level: p.level } : {}) });
   } else if (op.kind === 'habit-review') {
     normalizeData(data);
     data.habitReviews = data.habitReviews.filter(r => !(r.habit_id === p.habit_id && r.date === p.date && r.kind === p.kind));
