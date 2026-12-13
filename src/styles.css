@@ -1065,15 +1065,13 @@ main { --shell-edge: clamp(18px, 5.7vw, 26px); padding-inline: var(--shell-edge)
 .daily-story-cover .opening-copy h1.long-name { font-size: clamp(31px, 8vw, 64px); }
 .daily-story-cover .opening-country { font-size: clamp(18px, 4.5vw, 30px); }
 .opening-story-status { max-width: 28rem; margin: 16px 0 0; color: #254532; font-size: 16px; }
-.opening-story-skip, .today-story-button {
+.today-story-button {
   pointer-events: auto;
   min-height: 44px;
   color: #305b43;
   font-weight: 650;
   font-size: 14px;
 }
-.opening-story-skip { margin: 12px 0 0 4px; padding: 8px 12px; background: #fffaf2; border-radius: 999px; }
-.opening-is-breaking .opening-story-skip { pointer-events: none; }
 .today-story-button {
   display: inline-flex;
   align-items: center;
@@ -1852,7 +1850,6 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .habit-panels[data-tab="training"] .panel-life, .habit-panels[data-tab="life"] .panel-training { display: none; }
 .habit-panel-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; min-height: 22px; }
 .habit-panel-top h3 { display: none; color: var(--accent-readable); font-size: var(--text-body); }
-.habit-panel-intro { margin: 0 0 8px; color: var(--muted); font-size: var(--text-sm); line-height: 1.6; }
 .diff-chip { display: inline-block; margin-right: 7px; padding: 0 7px; border-radius: 6px; font-size: var(--text-xs); font-weight: 700; line-height: 1.6; vertical-align: 1px; }
 .diff-chip.diff-1 { background: var(--accent-soft); color: var(--accent-readable); }
 .diff-chip.diff-2 { background: #f1eacd; color: #6b5719; }
@@ -1927,13 +1924,6 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .backfill-banner .text-button { min-height: 44px; }
 .habit-panels.is-backfill .panel-training { outline: 2px solid #e6d9a8; outline-offset: 6px; border-radius: 12px; }
 .rhythm-links { flex-wrap: wrap; }
-.weekly-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; padding: 14px 16px; border-radius: 14px; background: var(--accent-soft); border: 1px solid #d5e0cf; }
-.weekly-card > div { flex: 1 1 220px; min-width: 0; }
-.weekly-card strong { font-size: var(--text-body); }
-.weekly-card p { margin: 4px 0 0; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
-.weekly-card .weekly-tip { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; color: var(--ink); }
-.weekly-card .weekly-tip .text-button { min-height: 44px; }
-.weekly-card.done { background: var(--surface-raised); border-color: var(--line, #e7e1d6); }
 .review-form { display: grid; gap: 12px; }
 .review-group { margin: 8px 0 0; font-size: var(--text-body); }
 .review-habit { display: grid; gap: 10px; padding: 12px; border-radius: 12px; background: var(--surface-raised); border: 0; }
@@ -1951,7 +1941,6 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .kept-q legend { font-weight: 700; font-size: var(--text-sm); margin-bottom: 8px; }
 .kept-choice { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .kept-choice span { padding: 0 10px; }
-@media (min-width: 1180px) { .habit-panels > .weekly-card { grid-column: 1 / -1; margin-bottom: 0; } }
 .srbai-ends span:last-child { text-align: right; }
 
 /* Lát A (anh duyệt 14/12/2026): thanh điểm 1 đến 10, tấm lý do, Danh sách thói quen có thanh hành động, tổng kết tuần. */
@@ -1973,7 +1962,6 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .score-value { flex: 0 0 auto; display: grid; place-items: center; width: 58px; min-height: 48px; border-radius: 13px; background: var(--accent-soft); color: var(--accent-readable); font-size: 22px; font-weight: 800; line-height: 1; }
 .score-value.low { background: #f3e1da; color: #9b3d38; }
 .score-value.none { background: var(--surface-raised); color: var(--dim); font-size: var(--text-xs); font-weight: 700; line-height: 1.2; padding: 4px; text-align: center; }
-.score-hint { margin: 2px 0 0; color: var(--dim); font-size: var(--text-xs); }
 .score-reason { margin: 8px 0 0; padding: 8px 12px; border-radius: 10px; background: #fbefea; color: #8a3a2f; font-size: var(--text-sm); line-height: 1.5; overflow-wrap: anywhere; }
 .score-reason .text-button { min-height: 32px; padding: 0 4px; font-size: var(--text-sm); }
 .score-form .reason-chips { display: flex; flex-wrap: wrap; gap: 8px; border: 0; padding: 0; margin: 0 0 12px; }
@@ -2017,3 +2005,73 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .week-tips .text-button { min-height: 40px; padding-left: 0; }
 @media (max-width: 380px) { .week-rows li { grid-template-columns: minmax(0, 1fr) 54px 30px 16px; } .score-value { width: 52px; } .habit-row-tools .habit-action { padding-inline: 6px; } }
 #habit-score-form input[name="plan"] { margin-bottom: 8px; }
+
+/* Tinh giản (anh chốt 14/12/2026 6:43): bớt chữ, nút biểu tượng, Nhịp sống chỉ xem, Lối sống ở Hành trình. */
+.habit-name-button { display: inline; padding: 0; margin: 0; background: none; border: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; min-height: 32px; }
+.habit-name-button:hover { color: var(--accent-readable); }
+.habit-row { align-items: center; }
+.habit-row .habit-icons { flex: 0 0 auto; margin: 0; gap: 2px; flex-wrap: nowrap; }
+.habit-icon { width: 44px; height: 44px; color: var(--muted); }
+.habit-icon:hover { color: var(--accent-readable); background: var(--accent-soft); }
+.habit-meta .icon { width: 14px; height: 14px; vertical-align: -2px; }
+.habit-bulk-count { display: inline-flex; align-items: center; gap: 6px; flex: 1 0 auto; font-weight: 800; font-size: 18px; }
+.habit-bulk-count .icon { width: 18px; height: 18px; }
+.habit-bulk-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 14px; }
+.habit-bulk-icon .icon { width: 22px; height: 22px; }
+.habit-bulk-move { background: #fff; color: var(--ink); }
+.habit-bulk .habit-bulk-delete { background: transparent; color: #f3b9a8; border: 1.5px solid #f3b9a8; }
+.template-tag[data-habit-action="template"] { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; }
+.score-value.none { font-size: 22px; }
+.score-reason { display: flex; align-items: center; gap: 6px; }
+.score-reason-edit { flex: 0 0 auto; width: 36px; height: 36px; margin-left: auto; color: inherit; }
+.score-reason-edit .icon { width: 16px; height: 16px; }
+.rhythm-habit.base { padding: 0; border: 0; background: transparent; display: block; }
+.rhythm-habit.base .swipe { border-radius: 14px; }
+.life-row { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px; border: 1px dashed var(--line); border-radius: 14px; background: var(--surface); }
+.life-row .rhythm-name { cursor: default; padding: 4px 0; }
+.life-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+.rhythm-habit.base .swipe-action { border-radius: 0; }
+.journey-life { margin-top: 22px; padding: 17px 15px; }
+.journey-life .section-top { align-items: baseline; }
+.life-score { display: inline-flex; align-items: baseline; gap: 4px; }
+.life-score b { font-size: 30px; line-height: 1; }
+.life-score small { color: var(--muted); font-size: var(--text-sm); }
+.life-delta { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--surface-raised); color: var(--muted); font-size: var(--text-xs); font-weight: 800; }
+.life-delta.up { background: var(--accent-soft); color: var(--accent-readable); }
+.life-delta.down { background: #f3e1da; color: #9b3d38; }
+.life-curve { display: block; width: 100%; height: auto; max-height: 220px; margin: 10px 0 14px; overflow: visible; }
+.life-curve .curve-low { fill: #f7e8e2; }
+.life-curve .curve-grid line { stroke: var(--line); stroke-width: 1; }
+.life-curve text { fill: var(--dim); font-size: 9px; font-family: inherit; }
+.life-curve polyline { fill: none; stroke: var(--accent); stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
+.life-curve circle { fill: var(--accent); }
+.life-curve circle.low { fill: #b4524a; }
+.life-curve circle.is-last { stroke: var(--surface); stroke-width: 2; }
+.week-tips li { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
+.week-tips li p { flex: 1; margin: 0; font-size: var(--text-sm); line-height: 1.5; }
+.kept-list { list-style: none; margin: 6px 0 0; padding: 0; }
+.kept-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid var(--line); font-size: var(--text-sm); font-weight: 700; }
+.kept-toggle { display: inline-flex; gap: 6px; flex: 0 0 auto; }
+.kept-toggle button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface); color: var(--dim); }
+.kept-toggle button .icon { width: 18px; height: 18px; }
+.kept-toggle .kept-yes.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.kept-toggle .kept-no.on { background: #b4524a; border-color: #b4524a; color: #fff; }
+.journey-undone { margin-top: 22px; padding: 17px 15px; }
+.repeated-task small { color: var(--muted); }
+.repeated-task p { margin: 4px 0 0; color: var(--muted); font-size: var(--text-sm); }
+.leftover-actions .icon-button { width: 44px; height: 44px; }
+.opening-story-lead {
+  max-width: 30rem;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fffaf2e6;
+  color: #193a2a;
+  font-size: 16px;
+  line-height: 1.55;
+  text-shadow: none;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

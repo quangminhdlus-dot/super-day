@@ -43,8 +43,8 @@ export function installOpeningStory(dialog, story, onExit) {
   const trigger = document.createElement('button');
   trigger.type = 'button';
   trigger.className = 'opening-story-trigger';
-  trigger.textContent = 'Đọc câu chuyện';
-  copy.insertBefore(trigger, copy.querySelector('.opening-story-skip'));
+  trigger.textContent = 'Đọc tiếp';
+  copy.append(trigger);
 
   const panel = document.createElement('section');
   panel.className = 'opening-story';

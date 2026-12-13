@@ -147,14 +147,13 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     const retry = document.createElement('button');
     retry.type = 'button';
     retry.className = 'opening-story-trigger';
-    retry.textContent = 'Thử tải lại';
+    retry.textContent = 'Thử lại';
     retry.hidden = true;
-    const skip = document.createElement('button');
-    skip.type = 'button';
-    skip.className = 'opening-story-skip';
-    skip.textContent = manual ? 'Đóng' : 'Vào Hôm nay';
-    skip.addEventListener('click', dismiss);
-    copy.append(retry, skip);
+    // Mở app là thấy câu chuyện ngay (anh chốt 14/12/2026 6:43): một nút Đọc tiếp, chạm chỗ khác là vào Hôm nay.
+    const lead = document.createElement('p');
+    lead.className = 'opening-story-lead';
+    lead.hidden = true;
+    copy.append(lead, retry);
     openDialog();
 
     async function load() {
@@ -163,7 +162,7 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
       opening.request = request;
       retry.disabled = true;
       status.hidden = false;
-      status.textContent = 'Đang tải câu chuyện…';
+      status.textContent = '…';
       const timeout = setTimeout(() => request.abort(), STORY_REQUEST_TIMEOUT);
       try {
         const story = await loadOpeningStory(account, date, request.signal);
@@ -178,7 +177,10 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
         dialog.dataset.story = story.id;
         status.hidden = true;
         retry.hidden = true;
-        reader = installOpeningStory(dialog, story, manual ? () => dismiss() : null);
+        const first = story.story_markdown.split(/\n\s*\n/).map(part => part.replace(/\n/g, ' ').trim()).find(Boolean) || '';
+        lead.textContent = first;
+        lead.hidden = !first;
+        reader = installOpeningStory(dialog, story, () => dismiss());
         if (manual) reader.open();
         else if (document.activeElement === retry) reader.trigger.focus();
 
@@ -194,8 +196,8 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
       } catch {
         if (current !== opening || opening.started) return;
         status.textContent = navigator.onLine
-          ? 'Chưa tải được câu chuyện hôm nay. Bạn có thể thử lại.'
-          : 'Thiết bị đang ngoại tuyến. Hãy kết nối mạng rồi thử lại.';
+          ? 'Chưa tải được câu chuyện.'
+          : 'Đang ngoại tuyến.';
         retry.hidden = false;
       } finally {
         clearTimeout(timeout);
