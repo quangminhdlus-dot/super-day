@@ -437,6 +437,32 @@ do $$ begin
   begin perform super_day.mutate(gen_random_uuid(), 'habit-review', '{"habit_id":"a0000000-0000-4000-8000-000000000001","date":"2026-12-06","kind":"weekly","kept":true}'); raise exception 'Cross-account review write';
   exception when raise_exception then if sqlerrm <> 'Không tìm thấy thói quen của bạn.' then raise; end if; end;
 end $$;
+-- Lát A (14/12/2026): điểm 1 đến 10, dưới 5 bắt buộc lý do, trạng thái suy ra từ điểm, ngày thành nếp.
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare r jsonb; a uuid := 'a0000000-0000-4000-8000-000000000001'; b uuid := 'a0000000-0000-4000-8000-000000000002'; begin
+  r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-08', 'score', 8));
+  if (r->>'score')::int is distinct from 8 or r->>'status' is distinct from 'full' or r->>'level' is not null then raise exception 'Score 8 wrong: %', r; end if;
+  r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-08', 'score', 5, 'note', 'Bản nhỏ'));
+  if r->>'status' <> 'tiny' or r->>'note' <> 'Bản nhỏ' then raise exception 'Score 5 wrong: %', r; end if;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-09', 'score', 3)); raise exception 'Low score without reason accepted';
+  exception when raise_exception then if sqlerrm <> 'Điểm dưới 5 cần ghi lý do.' then raise; end if; end;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-09', 'score', 3, 'reason_tags', '["  "]'::jsonb, 'note', '   ')); raise exception 'Blank reason accepted';
+  exception when raise_exception then if sqlerrm <> 'Điểm dưới 5 cần ghi lý do.' then raise; end if; end;
+  r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-09', 'score', 3, 'reason_tags', '["Thiếu thời gian","Mệt, thiếu ngủ"]'::jsonb));
+  if r->>'status' <> 'missed' or r->'reason_tags' <> '["Thiếu thời gian","Mệt, thiếu ngủ"]'::jsonb then raise exception 'Low score wrong: %', r; end if;
+  r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', b, 'date', '2026-12-09', 'score', 2, 'note', 'Lướt điện thoại tới khuya'));
+  if r->>'status' <> 'lapsed' then raise exception 'Break low score wrong: %', r; end if;
+  r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', b, 'date', '2026-12-10', 'score', 9));
+  if r->>'status' <> 'kept' then raise exception 'Break high score wrong: %', r; end if;
+  begin perform super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-10', 'score', 11)); raise exception 'Score 11 accepted';
+  exception when raise_exception then if sqlerrm <> 'Điểm phải từ 1 đến 10.' then raise; end if; end;
+  -- Ghi lại bằng mức (bản cũ) thì xóa điểm, để hai kiểu không lẫn nhau.
+  perform super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-09', 'status', 'full', 'level', 3));
+  if (select score from super_day.habit_logs where habit_id = a and date = '2026-12-09') is not null then raise exception 'Level write kept score'; end if;
+  perform super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', a, 'date', '2026-12-09', 'status', null));
+  r := super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', b, 'patch', '{"zone":"foundation","graduated_on":"2026-12-10"}'::jsonb));
+  if r->>'graduated_on' <> '2026-12-10' or r->>'zone' <> 'foundation' then raise exception 'Graduation date wrong: %', r; end if;
+end $$;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
 do $$ begin
   perform super_day.mutate(gen_random_uuid(), 'habit-delete', '{"id":"a0000000-0000-4000-8000-000000000001"}');

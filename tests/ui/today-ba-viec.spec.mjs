@@ -132,6 +132,6 @@ test('Ca nghiệm thu: bốn mục điều hướng không tràn ở 320 điểm
   await expect(page.locator('.sidebar [data-nav="habits"]')).toHaveCount(0);
   await page.locator('.rhythm-links [data-nav="habits"]').first().click();
   await expect(page.locator('.habits-heading h1')).toHaveText('Danh sách thói quen');
-  await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Đang rèn luyện', 'Chờ', 'Nhịp sống']);
+  await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Chờ', 'Đang rèn luyện', 'Nhịp sống']);
   await expect(page).toHaveURL(/view=habits/);
 });

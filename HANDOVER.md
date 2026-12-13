@@ -2,6 +2,14 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 14/12/2026: Hôm nay mới, lát A (điểm 1 đến 10, lý do, Danh sách thói quen, tổng kết tuần)
+
+- Anh báo em hiểu sai (5:36), em làm trang đề xuất https://claude.ai/artifact/JcDJD3oC2FB8tY7gw5Yq2g, anh duyệt cả năm câu (5:51).
+- Đã xây: thanh điểm 1 đến 10 (`scoreBar`, `pointerDown`, `keyDown` trong `habits-view.js`), tấm lý do `#habit-score-form` (dưới 5 bắt buộc lý do), trang Danh sách thói quen chọn nhiều rồi Chuyển sang rèn luyện hoặc Xóa, Đã thành nếp ghi `graduated_on`, đến mốc hỏi một câu, Tổng kết tuần (`weekSummary` trong `domain.js`).
+- Migration `20261213231156_habit_scores` (đổi tên theo version thật khi chạy): thêm `habit_logs.score`, `reason_tags`, `note`, `habits.graduated_on`; quy đổi lần tích cũ; hàm `apply_lifestyle_mutation` nhận `score`.
+- Lỗi đã gặp: cú click sau khi thả tay trên thanh rơi vào nền hộp thoại và đóng tấm lý do, nên `pointerDown` nuốt cú click đó và lưu điểm ở lượt sau. Kiểm thử chạm thanh phải cuộn thanh vào màn hình trước.
+- Còn lại: lát B biểu đồ Lối sống trong Hành trình (đường điểm trung bình 7 ngày, bảng màu theo ngày, xếp hạng 4 tuần, giai đoạn đặc biệt); lát 3 chuỗi nhắc đúng giờ.
+
 ## 13/12/2026 14:37: Hôm nay mới, lát 2 (ba mức có điểm, đến mốc, rà soát tuần, tích bù)
 
 - Đã xây: nút Mức 1, 2, 3 (thẻ có thêm ô Phiên bản vừa), thanh "x/y điểm · a/b việc"; Tích bù hôm qua; dòng "Đã đến mốc" mở bốn câu SRBAI và hai lựa chọn Chuyển sang Nhịp sống, Rèn tiếp 30 ngày; thẻ Rà soát tuần (17 giờ Chủ nhật đến hết thứ Hai) có gợi ý sau hai tuần liền.
