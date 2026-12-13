@@ -24,27 +24,29 @@ test.describe('bản trải nghiệm', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await demoWith(page, []);
     await page.goto('./?view=habits');
-    await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Khe đang xây', 'Nền đã có', 'Hàng chờ']);
+    // Lát 1 (hướng A1): bốn vùng, thêm Việc nhẹ trong nhịp.
+    await expect(page.locator('.habit-zone-panel h2')).toHaveText(['Khe đang xây', 'Việc nhẹ trong nhịp', 'Nền đã có', 'Hàng chờ']);
     await expect(page.locator('.zone-slot .count-badge')).toHaveText('0/3');
-    // Đợt A: "Thêm thói quen" mở bộ mẫu; tự tạo đi qua ba bước, rồi thẻ năm ô vẫn sửa được như cũ.
-    await page.getByRole('button', { name: 'Thêm thói quen' }).click();
-    await page.getByRole('button', { name: 'Tự tạo thói quen mới' }).click();
+    // "Thêm vào nhịp sống" mở bộ mẫu; tự tạo đi qua ba bước, rồi thẻ năm ô vẫn sửa được như cũ.
+    await page.getByRole('button', { name: 'Thêm vào nhịp sống' }).click();
+    await page.getByRole('button', { name: 'Tự tạo việc mới' }).click();
     const wizard = page.locator('#habit-wizard');
-    await wizard.getByLabel('Tên thói quen').fill('Vận động 30 phút');
+    await wizard.getByLabel('Tên việc').fill('Vận động 30 phút');
     for (const label of ['T7', 'CN']) await wizard.locator('.habit-days label', { hasText: label }).click();
-    await wizard.getByLabel('Để vào Hàng chờ').check();
     await wizard.getByRole('button', { name: 'Tiếp' }).click();
+    await wizard.getByLabel('Để sau').check();
+    await wizard.locator('.part-choice label', { hasText: 'Trong ngày' }).click();
     await wizard.getByLabel('Tín hiệu: sau khi… thì tôi…').fill('Sau khi đánh răng buổi tối thì thay đồ tập');
     await wizard.getByLabel('Phiên bản nhỏ nhất cho ngày tệ').fill('Đi bộ nhanh 10 phút');
-    await wizard.getByLabel('Phiên bản đầy đủ (không bắt buộc)').fill('30 phút chạy chậm');
     await wizard.getByRole('button', { name: 'Tiếp' }).click();
+    await wizard.getByLabel('Phiên bản đầy đủ').fill('30 phút chạy chậm');
     await wizard.getByLabel('Niềm vui ngay lúc làm').fill('Nghe nhạc yêu thích');
     await wizard.getByLabel('Lý do sâu').fill('Khỏe để đi đường dài');
     await wizard.getByRole('button', { name: 'Lưu thói quen' }).click();
     const form = page.locator('#habit-form');
     const card = page.locator('.zone-queue .habit-card').first();
     await expect(card.locator('h3')).toHaveText('Vận động 30 phút');
-    await expect(card.locator('.habit-meta')).toHaveText('Thứ 2 đến thứ 6');
+    await expect(card.locator('.habit-meta')).toHaveText('Thứ 2 đến thứ 6 · Trong ngày');
     await page.reload();
     await card.getByRole('button', { name: 'Mở thẻ' }).click();
     for (const [label, value] of [['Tín hiệu', 'Sau khi đánh răng buổi tối thì thay đồ tập'], ['Phiên bản đầy đủ', '30 phút chạy chậm'], ['Phiên bản nhỏ nhất cho ngày tệ', 'Đi bộ nhanh 10 phút'], ['Niềm vui ngay lúc làm', 'Nghe nhạc yêu thích'], ['Lý do sâu', 'Khỏe để đi đường dài']])
@@ -56,7 +58,7 @@ test.describe('bản trải nghiệm', () => {
     await expect(card.locator('.habit-kind')).toHaveText('Bỏ');
     // Moving into a slot on a Saturday shows the Monday–Friday habit as resting today.
     await card.getByRole('button', { name: 'Đưa vào khe' }).click();
-    await expect(page.locator('.zone-slot .habit-card:not(.habit-empty) .habit-meta')).toHaveText('Thứ 2 đến thứ 6 · Ngày thứ 1 trong khe · Hôm nay nghỉ');
+    await expect(page.locator('.zone-slot .habit-card:not(.habit-empty) .habit-meta')).toHaveText('Thứ 2 đến thứ 6 · Trong ngày · Ngày thứ 1 trong khe · Hôm nay nghỉ');
   });
 
   test('Ca nghiệm thu: khe đã đủ thì nút đưa từ Hàng chờ vào khe bị khóa, kèm dòng giải thích', async ({ page }) => {

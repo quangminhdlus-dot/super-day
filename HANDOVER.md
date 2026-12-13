@@ -2,6 +2,13 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 13/12/2026: lát 1 hướng A1, Nhịp sống chia theo buổi, hai tầng sức
+
+- Anh chọn hướng A1 sau nghiên cứu kiểm chứng hai vòng (báo cáo https://claude.ai/artifact/Y9bGvfUAyGd9kEdEMiWZyy). SPEC đã ghi ba điểm vênh (P1.1 bốn vùng, P1.10 chia theo buổi, chuỗi sáng tích một chạm).
+- Đã xây: vùng `rhythm` (Việc nhẹ trong nhịp), cột `part_of_day`, `day_order`; khối Hôm nay chia Sáng, Trong ngày, Tối với dòng nền mờ và dòng Nghỉ hôm nay; nút "?" giải thích; hộp Thêm vào nhịp sống xếp theo buổi, 12 mẫu (thêm Hơi thở tỏa sáng, Thiền tầm nhìn, Ra ánh sáng); tự tạo hỏi nhẹ hay khó, khe đầy không còn ngõ cụt.
+- Kiểm thử: `npm test`, `npm run test:db` (hai luồng), Playwright toàn bộ. Ảnh: thư mục dự án `super-day/lat-1-nhip-song/`.
+- Còn lại (chờ anh duyệt): lát 2 (ngày lỡ không nhấn chuỗi đứt, mục tiêu tuần có ngày dự phòng, rà soát tối Chủ nhật đo mức tự động, tốt nghiệp, bảng `habit_reviews`), lát 3 (chuỗi nhắc đúng giờ).
+
 ## 13/12/2026: chuyển ngăn super_day ĐÃ CHẠY trên Supabase thật
 
 - 7:01 chạy migration chuyển ngăn (phiên bản 20261213000142); thêm super_day vào Data API, Exposed schemas; gộp PR 31.
