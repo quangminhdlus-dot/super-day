@@ -37,35 +37,31 @@ export async function loadOpeningStory(account, date, signal) {
   return data?.story_markdown ? { ...data, photo: linkTo(data.image_url, true) } : null;
 }
 
-export function installOpeningStory(dialog, story, onExit) {
-  const copy = dialog.querySelector('.opening-copy');
-  const surface = dialog.querySelector('.opening-surface');
-  const trigger = document.createElement('button');
-  trigger.type = 'button';
-  trigger.className = 'opening-story-trigger';
-  trigger.textContent = 'Đọc tiếp';
-  copy.append(trigger);
+// Đổ câu chuyện vào trang đọc: dải ảnh tràn viền ở trên, tên, tiêu đề phụ, toàn bộ bài và nguồn ở dưới.
+export function fillStory(dialog, story, place = {}) {
+  const title = place.name || story.title;
+  dialog.querySelector('h1').textContent = title;
+  const kicker = dialog.querySelector('.story-kicker');
+  kicker.textContent = place.country || story.location_or_lifespan || '';
+  kicker.hidden = !kicker.textContent;
+  const subtitle = dialog.querySelector('.story-subtitle');
+  subtitle.textContent = story.subtitle && story.subtitle !== title ? story.subtitle : '';
+  subtitle.hidden = !subtitle.textContent;
 
-  const panel = document.createElement('section');
-  panel.className = 'opening-story';
-  panel.hidden = true;
-  panel.innerHTML = `<button type="button" class="opening-story-back">‹ Quay lại ảnh</button>
-    <article><p class="opening-story-context"></p>
-    <h2 id="opening-story-title" tabindex="-1"></h2><div class="opening-story-body"></div>
-    <footer></footer></article>`;
-  dialog.append(panel);
+  const hero = dialog.querySelector('.story-hero');
+  const { gallery } = createStoryGallery(story, place.position);
+  hero.replaceChildren(gallery);
+  const sync = () => dialog.classList.toggle('no-story-photo', gallery.hidden);
+  sync();
+  new MutationObserver(sync).observe(gallery, { attributes: true, attributeFilter: ['hidden'] });
 
-  const heading = panel.querySelector('h2');
-  heading.textContent = story.subtitle || story.title;
-  const context = panel.querySelector('.opening-story-context');
-  context.textContent = [story.title, story.location_or_lifespan]
-    .filter((value, index) => value && (index === 0 || !story.title.includes(value))).join(' · ');
-  const { gallery, reset } = createStoryGallery(story);
-  context.before(gallery);
-  const body = panel.querySelector('.opening-story-body');
+  const body = dialog.querySelector('.opening-story-body');
+  body.replaceChildren();
   for (const paragraph of story.story_markdown.split(/\n\s*\n/)) {
+    const text = paragraph.replace(/\n/g, ' ').trim();
+    if (!text) continue;
     const element = document.createElement('p');
-    element.textContent = paragraph.replace(/\n/g, ' ');
+    element.textContent = text;
     body.append(element);
   }
   if (story.afterthought) {
@@ -75,41 +71,17 @@ export function installOpeningStory(dialog, story, onExit) {
     body.append(afterthought);
   }
 
-  const footer = panel.querySelector('footer');
-  function addLink(label, value) {
-    const href = linkTo(value);
+  const footer = dialog.querySelector('.story-sources');
+  footer.replaceChildren();
+  story.sources.forEach((url, i) => {
+    const href = linkTo(url);
     if (!href) return;
     const link = document.createElement('a');
     link.href = href;
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
-    link.textContent = label;
+    link.textContent = story.sources.length === 1 ? 'Nguồn câu chuyện' : `Nguồn ${i + 1}`;
     footer.append(link);
-  }
-  story.sources.forEach((url, i) => addLink(story.sources.length === 1 ? 'Nguồn câu chuyện' : `Nguồn ${i + 1}`, url));
-
-  function back() {
-    if (panel.hidden) return false;
-    panel.hidden = true;
-    surface.inert = false;
-    copy.inert = false;
-    dialog.setAttribute('aria-labelledby', 'opening-place-name');
-    trigger.focus();
-    return true;
-  }
-
-  function open() {
-    panel.hidden = false;
-    panel.scrollTop = 0;
-    reset();
-    surface.inert = true;
-    copy.inert = true;
-    dialog.setAttribute('aria-labelledby', heading.id);
-    heading.focus({ preventScroll: true });
-  }
-  const backButton = panel.querySelector('button');
-  if (onExit) backButton.textContent = '‹ Về Hôm nay';
-  trigger.addEventListener('click', open);
-  backButton.addEventListener('click', onExit || back);
-  return { open, back, trigger };
+  });
+  dialog.querySelector('.story-done').hidden = false;
 }

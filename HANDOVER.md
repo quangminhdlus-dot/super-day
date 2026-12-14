@@ -2,6 +2,14 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 15/12/2026: Chống chạm nhầm thanh điểm, Câu chuyện hôm nay tràn viền
+
+- Gốc rễ chạm nhầm: `.score-bar` cũ đặt `touch-action: none` trên cả dải cao 44 điểm ảnh rộng hết thẻ, và `pointerDown` chấm ngay khi ngón tay chạm xuống. Vì vậy mọi cú lướt dọc bắt đầu trên thanh vừa không cuộn được trang vừa đổi điểm.
+- `habits-view.js`: thanh nay `touch-action: pan-y`; `pointerDown` với cảm ứng chỉ nhận khi chạm trong 24 điểm ảnh quanh tâm núm (`onKnob`), bắt đầu kéo khi đi ngang 8 điểm ảnh và ngang hơn dọc 1,2 lần, hoặc giữ yên 280 ms (`HOLD_MS`); đi dọc trước hoặc trình duyệt gửi `pointercancel` thì bỏ, không lưu. Khi đang kéo thì `touchmove` không thụ động chặn cuộn. Chuột vẫn chấm ở bất kỳ chỗ nào trên thanh. Ô số luôn mở `openScore` có hàng `score-pick` 1 đến 10 (`pickScore`: từ 5 lưu ngay giữ ghi chú đang gõ, dưới 5 vẽ lại tấm với phần lý do).
+- `daily-opening.js`: tài khoản thật đi nhánh `showStory` (trang đọc `.daily-story`); bìa địa danh của bản trải nghiệm giữ nguyên hiệu ứng vỡ ảnh. `opening-story.js` có `fillStory` thay `installOpeningStory`; `story-gallery.js` nhận vị trí ảnh bìa và có chấm vị trí.
+- Không đổi cơ sở dữ liệu. Kiểm thử: `tests/ui/cham-nham-cau-chuyen.spec.mjs` (cuộn bằng chuỗi chạm thật qua CDP). Trang Hôm nay cuộn trong `main`, không phải `window`. Ảnh: thư mục dự án `super-day/cham-nham-cau-chuyen/`.
+- Chưa kiểm trên iPhone thật. Nếu anh còn thấy chạm nhầm: hỏi thao tác cụ thể (lướt nhanh hay chạm dừng cuộn) để chỉnh `DRAG_SLOP` hoặc vùng núm.
+
 ## 14/12/2026 7:27: Trải nghiệm chạm và chuyển động (không đổi chức năng)
 
 - `src/lib/motion.js`: `before(app, view)` chụp trạng thái ngay trước khi vẽ lại (ô việc đã xong, thanh tiến độ, thanh điểm theo `data-saved`, các phần tử `data-pop`), `after` so sánh rồi chỉ chạy hiệu ứng ở chỗ vừa đổi (lớp `just-done`, `just-scored`, `just-changed`, `just-invited`; thanh tiến độ và thanh điểm chạy bằng Web Animations từ giá trị cũ). `transition(update)` bọc `navigate()` bằng View Transitions; bỏ qua khi có hộp thoại, Giảm chuyển động, `navigator.webdriver` (kiểm thử tự động) hoặc trình duyệt chưa hỗ trợ. `dayPart(hourIn(zone))` đặt `html[data-daypart]` mỗi lần vẽ.

@@ -70,9 +70,9 @@ test('opens after the daily photo and saves only the displayed events to the acc
     event('all-day', 'Gửi thiệp', ''), event('walk', 'Đi bộ', '06:00'), event('later', 'Lịch ngày sau', '10:00', '2026-12-04'),
   ] };
   await visit(page, remote, '07:45', { showOpening: true });
-  await expect(page.getByRole('button', { name: 'Mở Hôm nay' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Về Hôm nay' })).toBeVisible();
   await expect(daily(page)).toHaveCount(0);
-  await page.getByRole('button', { name: 'Mở Hôm nay' }).click();
+  await page.getByRole('button', { name: 'Về Hôm nay' }).click();
   await expect(daily(page).locator('li strong')).toHaveText(['Đi bộ', 'Về quê', 'Gửi thiệp']);
   await expect(daily(page)).toContainText('11:00');
   await expect(daily(page)).toContainText('Ga Hà Nội');
