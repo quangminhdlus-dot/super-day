@@ -60,6 +60,7 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 | **Tổng kết và đường cong lối sống ở Hành trình** (mục Lối sống), theo tuần và theo tháng của thanh chọn khoảng: điểm lối sống (trung bình mọi điểm đã chấm), so với khoảng trước, đường cong 12 tuần hoặc 12 tháng, điểm từng thói quen, gợi ý, Nhịp sống còn giữ chọn một chạm. Hôm nay bỏ thẻ tổng kết tuần. Thay câu "biểu đồ để lát B" ở dòng trên | Anh nêu 14/12/2026 6:43 | 14/12/2026 6:43 |
 | **Còn dang dở ở Hành trình** chỉ liệt kê việc ghi đi ghi lại từ hai ngày (trước hôm nay) mà chưa lần nào xong, gom theo tên, kèm số lần và lý do; bỏ mục "Một chút chú ý" vì trùng | Anh nêu 14/12/2026 6:43 | 14/12/2026 6:43 |
 | **Màn mở đầu**: mở app là thấy câu chuyện ngay (ảnh, tên, đoạn đầu), chỉ một nút Đọc tiếp; chạm chỗ khác vào thẳng Hôm nay; trong bài đọc, nút ‹ Về Hôm nay. Hôm nay luôn có nút Câu chuyện hôm nay | Anh nêu 14/12/2026 6:43 | 14/12/2026 6:43 |
+| **Trải nghiệm chạm và chuyển động**: không đổi chức năng nào; thêm hiệu ứng đúng chỗ vừa đổi (ô việc vừa xong nảy và vẽ dấu tích, thanh tiến độ chạy tới, thanh điểm lướt tới chỗ chạm, núm to lên khi kéo, ô số nảy theo từng nấc, con số đếm nảy), nút bấm lún nhẹ, hai thẻ Thói quen rèn luyện và Nhịp sống có nền trượt, hộp thoại hiện mềm, chuyển màn mờ chéo với vệt chọn trượt, vuốt nhanh mà ngắn vẫn mở thẻ, thanh trên cùng mờ khi cuộn, xong cả ba việc thì nút Khép lại ngày chuyển màu chính, sắc nền đầu trang đổi theo bảy buổi trong ngày theo giờ của tài khoản. Máy bật Giảm chuyển động thì bỏ mọi chuyển dịch | Anh giao 14/12/2026 7:27 (nâng cấp trải nghiệm, tự đề xuất, tự phản biện ba vòng rồi làm luôn) | 14/12/2026 7:27 |
 
 ## Hướng đã loại và vì sao
 
@@ -70,6 +71,9 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 - Coi "nhắc theo giờ cản việc thành thói quen" (Stawarz 2015): bị thử nghiệm lớn hơn Keller 2021 bác bỏ.
 - Đếm một con số ngày cố định (21 ngày hay 66 ngày) làm vạch đích: mỗi người khác nhau rất nhiều; thay bằng đo mức tự động. Mốc 30, 66, 100 ngày (13/12/2026) chỉ là ngày dừng lại xem xét, không phải vạch đích.
 - Việc đầu tiên trong ba việc là Việc số 1 bắt buộc (đề xuất ngày 13/12/2026): anh chọn ba việc ngang nhau.
+- Rung khi chạm trên iPhone (14/12/2026): web không có lệnh rung trên iPhone; mẹo dùng công tắc ẩn đã bị Apple chặn từ iOS 26.5, máy tính Windows không rung. Không làm.
+- Vuốt trái phải để đổi giữa Thói quen rèn luyện và Nhịp sống, hoặc giữa hôm nay và hôm qua (14/12/2026): đụng với kéo thanh điểm và vuốt thẻ Nhịp sống, dễ chạm nhầm. Thay bằng nền trượt khi chạm thẻ.
+- Âm thanh khi tích (14/12/2026): iPhone thường để im lặng, nghe nhiều lần trong ngày dễ phiền.
 
 ## Câu chuyện người dùng theo ưu tiên
 
@@ -239,6 +243,8 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 - Đã chốt 12/12/2026 7:48: trên Windows, cài web app hiện có qua trình duyệt Microsoft Edge (một mã nguồn cho cả hai máy, Edge nhận thông báo khi đã đóng cửa sổ), không làm ứng dụng đóng gói riêng.
 
 ## Lịch sử thay đổi
+
+- 14/12/2026 7:27: anh giao nâng cấp trải nghiệm toàn bộ Super Day, không đổi chức năng. Đã nghiên cứu (Apple Human Interface Guidelines phần rung và chuyển động, chuẩn chuyển động của Emil Kowalski, hỗ trợ View Transitions trên Safari 18 trở lên), dùng thử ở 390 và 1440 điểm ảnh, tự phản biện ba vòng, rồi xây (dòng "Trải nghiệm chạm và chuyển động" trong bảng quyết định). Loại: rung trên iPhone, vuốt đổi thẻ hoặc đổi ngày, âm thanh. Thời tiết và chế độ tối buổi đêm chờ anh chọn vì cần quyền vị trí, dịch vụ ngoài hoặc đổi màu toàn bộ.
 
 - 14/12/2026 5:51: anh duyệt cả năm đề xuất ở trang https://claude.ai/artifact/JcDJD3oC2FB8tY7gw5Yq2g và lát A được xây: chấm điểm 1 đến 10, dưới 5 bắt buộc lý do, trang Danh sách thói quen có thanh hành động, đến mốc hỏi một câu, tổng kết tuần theo điểm và lý do (đoạn "Lát A" trước P1.1, bốn dòng trong bảng quyết định). Thêm cột habit_logs.score, reason_tags, note và habits.graduated_on. Lát B (biểu đồ Lối sống trong Hành trình) chờ làm tiếp.
 - 14/12/2026 6:43: anh bảo làm luôn sáu ý: tinh giản chữ và dùng biểu tượng, Nhịp sống chỉ xem có vuốt Rèn lại/Xóa, tổng kết và đường cong lối sống chuyển sang Hành trình theo tuần và tháng, Còn dang dở chỉ còn việc ghi lại nhiều lần, màn mở đầu hiện câu chuyện ngay với một nút Đọc tiếp (năm dòng trong bảng quyết định).

@@ -2075,3 +2075,162 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+
+/* ===== Trải nghiệm chạm và chuyển động (nâng cấp 14/12/2026) =====
+   Thời lượng: bấm 120 ms, đổi trạng thái 180 đến 320 ms, hộp thoại 240 ms, ăn mừng dưới 1,1 giây.
+   Đường cong ease-out mạnh để phản hồi tức thì và dừng mềm. Chỉ dùng transform và opacity.
+   Khi máy bật Giảm chuyển động: bỏ mọi chuyển dịch, chỉ giữ đổi màu. */
+:root {
+  --ease-out: cubic-bezier(.23, 1, .32, 1);
+  --ease-in-out: cubic-bezier(.77, 0, .175, 1);
+  --ease-sheet: cubic-bezier(.32, .72, 0, 1);
+}
+
+/* Chữ: tiêu đề cân dòng, đoạn văn tránh chữ mồ côi cuối dòng, con số đều cột để không nhảy khi đổi. */
+h1, h2, .opening-copy h1 { text-wrap: balance; }
+p, .dialog-copy, .rhythm-name span { text-wrap: pretty; }
+.three-count, .progress-summary strong, .habit-points, .score-value, .day-badge, .count-badge, .rhythm-count { font-variant-numeric: tabular-nums; }
+::selection { background: #dfe7cf; color: var(--ink); }
+textarea, input { caret-color: var(--accent); }
+
+/* Bấm: nút lún nhẹ 3% rồi bật lại, thay cho cú dịch 1 điểm ảnh. */
+button:active:not(:disabled) { transform: scale(.97); }
+button { transition: background .15s, border-color .15s, color .15s, transform .12s var(--ease-out), box-shadow .2s; }
+.score-bar, .score-bar:active, .swipe-action:active, .nav-item:active { transform: none; }
+.nav-item:active:not(:disabled) > .icon { transform: scale(.9); }
+.nav-item > .icon { transition: transform .12s var(--ease-out); }
+.task-check:active:not(:disabled)::before { transform: translate(-50%, -50%) scale(.86); }
+.task-check::before { transition: background .18s, border-color .18s, transform .16s var(--ease-out); }
+
+/* Tên thói quen ở Hôm nay: vùng chạm cao hơn mà không đổi bố cục. */
+.rhythm-habit .rhythm-name { min-height: 40px; }
+
+/* Ô việc vừa xong: vòng tròn nảy nhẹ, dấu tích vẽ ra, chữ lắng xuống. */
+@keyframes check-pop { 0% { transform: translate(-50%, -50%) scale(.7); } 55% { transform: translate(-50%, -50%) scale(1.12); } 100% { transform: translate(-50%, -50%) scale(1); } }
+@keyframes check-draw { from { stroke-dashoffset: 24; } to { stroke-dashoffset: 0; } }
+@keyframes task-settle { from { opacity: .55; } to { opacity: 1; } }
+@keyframes ring-out { from { opacity: .55; transform: translate(-50%, -50%) scale(1); } to { opacity: 0; transform: translate(-50%, -50%) scale(1.9); } }
+.task.just-done .task-check::after { content: ''; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--accent-border); pointer-events: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .task.just-done .task-check::before { animation: check-pop .38s var(--ease-out); }
+  .task.just-done .task-check::after { animation: ring-out .5s var(--ease-out) both; }
+  .task.just-done .task-check .icon path, .task.just-done .task-check .icon polyline { stroke-dasharray: 24; animation: check-draw .32s .06s var(--ease-out) both; }
+  .task.just-done textarea { animation: task-settle .3s var(--ease-out); }
+}
+@media (prefers-reduced-motion: reduce) { .task.just-done .task-check::after { display: none; } }
+
+/* Con số đếm vừa đổi: nảy nhẹ một lần. */
+@keyframes count-pop { 0% { transform: scale(1); } 40% { transform: scale(1.18); } 100% { transform: scale(1); } }
+[data-pop] { display: inline-block; transform-origin: center; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-pop].just-changed { animation: count-pop .32s var(--ease-out); }
+}
+
+/* Thanh tiến độ ba việc: bo tròn đầu thanh, đủ ba việc thì có vệt sáng vàng lướt qua một lần. */
+.daily-progress .progress-track > span { position: relative; overflow: hidden; }
+@keyframes sheen { from { transform: translateX(-100%); } to { transform: translateX(220%); } }
+@media (prefers-reduced-motion: no-preference) {
+  .all-done .daily-progress .progress-track > span::after { content: ''; position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, #f4dca6cc, transparent); animation: sheen 1.1s .25s var(--ease-in-out) both; }
+}
+
+/* Xong cả ba việc mà chưa khép ngày: nút Khép lại ngày chuyển sang màu chính để mời khép lại. */
+.all-done .end-day .secondary-button { background: var(--accent); color: var(--accent-ink); box-shadow: 0 6px 18px #48644133; }
+.all-done .end-day .secondary-button:hover { background: var(--accent-hover); }
+@keyframes invite { 0% { transform: translateY(6px); opacity: .6; } 100% { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .end-day.just-invited .secondary-button { animation: invite .42s var(--ease-out); }
+}
+
+/* Thanh điểm: núm to lên khi đang kéo để ngón tay cảm được, đổi màu mượt giữa thấp và cao,
+   ô số nảy khi điểm đổi. Ô chưa chấm nhẹ hơn để không giống một dấu trừ. */
+.score-knob { transition: transform .16s var(--ease-out), border-color .2s, box-shadow .2s; }
+.score-fill { transition: background-color .2s; }
+.score-bar.dragging .score-knob { transform: scale(1.22); box-shadow: 0 2px 10px rgba(36, 43, 39, .28); }
+.score-ticks i { transition: background-color .2s; }
+@media (hover: hover) and (pointer: fine) { .score-bar:not(.dragging):hover .score-ticks i { background: #ddd6c6; } }
+.score-value { transition: background-color .2s, color .2s; }
+.score-value.none { background: transparent; border: 1.5px dashed #d9d1c2; color: #a39b8c; font-weight: 600; }
+@keyframes knob-land { 0% { transform: scale(1.3); } 60% { transform: scale(.94); } 100% { transform: scale(1); } }
+@keyframes value-pop { 0% { transform: scale(.82); } 55% { transform: scale(1.1); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) {
+  .score-bar.just-scored .score-knob { animation: knob-land .36s var(--ease-out); }
+  .score-value.just-scored { animation: value-pop .34s var(--ease-out); }
+}
+
+/* Hai thẻ Thói quen rèn luyện và Nhịp sống trên điện thoại: nền trắng trượt sang thẻ được chọn,
+   nội dung hiện dần từ phía thẻ đó. */
+@media (max-width: 1179px) {
+  .habit-tabs { position: relative; isolation: isolate; }
+  .habit-tabs::before { content: ''; position: absolute; z-index: -1; top: 4px; bottom: 4px; left: 4px; width: calc(50% - 6px); border-radius: 11px; background: var(--surface); box-shadow: 0 1px 3px rgba(36, 43, 39, .1); transition: transform .28s var(--ease-out); }
+  .habit-panels[data-tab="life"] .habit-tabs::before { transform: translateX(calc(100% + 4px)); }
+  .habit-tab.on { background: transparent; box-shadow: none; }
+  .habit-tab { transition: color .2s; }
+}
+@keyframes panel-in-right { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+@keyframes panel-in-left { from { opacity: 0; transform: translateX(-14px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) and (max-width: 1179px) {
+  .habit-panels.tab-moved[data-tab="life"] .panel-life { animation: panel-in-right .26s var(--ease-out); }
+  .habit-panels.tab-moved[data-tab="training"] .panel-training { animation: panel-in-left .26s var(--ease-out); }
+}
+
+/* Hộp thoại: hiện ra từ 96% kèm mờ dần, nền sau tối dần; đóng thì lùi nhanh ở trình duyệt hỗ trợ. */
+#dialog { transition: opacity .2s var(--ease-out), transform .24s var(--ease-out), overlay .2s allow-discrete, display .2s allow-discrete; }
+#dialog::backdrop { transition: opacity .24s var(--ease-out), overlay .2s allow-discrete, display .2s allow-discrete; }
+#dialog:not([open]) { opacity: 0; transform: translateY(6px) scale(.98); }
+#dialog:not([open])::backdrop { opacity: 0; }
+@starting-style {
+  #dialog[open] { opacity: 0; transform: translateY(10px) scale(.96); }
+  #dialog[open]::backdrop { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #dialog, #dialog:not([open]) { transform: none; }
+}
+
+/* Thông báo nhỏ dưới đáy: trượt lên mềm hơn. */
+#toast { transition: opacity .24s var(--ease-out), transform .32s var(--ease-out); }
+
+/* Thanh trên cùng: cuộn xuống thì có viền mảnh và nền mờ để tách khỏi nội dung. */
+.topbar { transition: box-shadow .2s, background-color .2s; }
+@media (max-width: 1023px) {
+  .page.is-scrolled .topbar { background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); box-shadow: 0 1px 0 #e9e0d5; }
+}
+
+/* Vuốt thẻ: hai nút hiện dần theo độ vuốt (biến --reveal do mã đặt từ 0 đến 1). */
+.swipe[data-swiping] .swipe-actions .swipe-action { opacity: calc(.35 + var(--reveal, 0) * .65); transform: scale(calc(.82 + var(--reveal, 0) * .18)); transition: none; }
+.swipe-action { transition: opacity .2s, transform .22s var(--ease-out); }
+.swipe-content { transition: transform .32s var(--ease-sheet); }
+
+/* Mở màn hình: các khối hiện lần lượt, mỗi khối cách nhau 40 ms, chỉ một lần khi vào màn. */
+@keyframes rise-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: no-preference) {
+  .page.is-entering main > * { animation: rise-in .38s var(--ease-out) both; }
+  .page.is-entering main > :nth-child(2) { animation-delay: 40ms; }
+  .page.is-entering main > :nth-child(3) { animation-delay: 80ms; }
+  .page.is-entering main > :nth-child(4) { animation-delay: 120ms; }
+  .page.is-entering main > :nth-child(n+5) { animation-delay: 160ms; }
+}
+
+/* Chuyển màn bằng View Transitions: nội dung mờ chéo 200 ms, khung điều hướng đứng yên, vệt chọn trượt. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .2s; animation-timing-function: var(--ease-out); }
+.app-dock { view-transition-name: dock; }
+.nav-item.active { view-transition-name: nav-active; }
+::view-transition-group(nav-active) { animation-duration: .28s; animation-timing-function: var(--ease-out); }
+::view-transition-old(dock), ::view-transition-new(dock) { animation: none; }
+
+/* Sắc nền đầu trang theo buổi trong ngày (giờ của tài khoản). Chỉ đổi quầng sáng phía trên, chữ và thẻ giữ nguyên. */
+html[data-daypart="dawn"] .page::before { background: radial-gradient(ellipse at 88% 4%, #f6d9cf9e, transparent 42%), radial-gradient(ellipse at 28% 6%, #fff8f3, transparent 66%); }
+html[data-daypart="morning"] .page::before { background: radial-gradient(ellipse at 91% 7%, #eadfb8a6, transparent 40%), radial-gradient(ellipse at 32% 9%, #fffdf6, transparent 65%); }
+html[data-daypart="noon"] .page::before { background: radial-gradient(ellipse at 70% 0%, #f1e7c48a, transparent 46%), radial-gradient(ellipse at 30% 8%, #fffefb, transparent 66%); }
+html[data-daypart="afternoon"] .page::before { background: radial-gradient(ellipse at 94% 10%, #ecd6aea1, transparent 42%), radial-gradient(ellipse at 32% 9%, #fffaf2, transparent 65%); }
+html[data-daypart="golden"] .page::before { background: radial-gradient(ellipse at 96% 14%, #f0c99aa8, transparent 44%), radial-gradient(ellipse at 22% 6%, #fff4e8, transparent 64%); }
+html[data-daypart="evening"] .page::before { background: radial-gradient(ellipse at 90% 6%, #d9cfe0a0, transparent 42%), radial-gradient(ellipse at 30% 8%, #faf6f2, transparent 64%); }
+html[data-daypart="night"] .page::before { background: radial-gradient(ellipse at 88% 4%, #cdd3dc9c, transparent 42%), radial-gradient(ellipse at 30% 8%, #f6f3ef, transparent 64%); }
+/* Chạm một điểm trên thanh: phần tô và núm lướt tới chỗ chạm; khi kéo thì bám sát ngón tay. */
+.score-fill { transition: width .22s var(--ease-out), background-color .2s; }
+.score-knob { transition: left .22s var(--ease-out), transform .16s var(--ease-out), border-color .2s, box-shadow .2s; }
+.score-bar.moving .score-fill, .score-bar.moving .score-knob { transition-property: background-color, transform, border-color, box-shadow; }
+@keyframes value-tick { 0% { transform: scale(1); } 45% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: no-preference) { .score-value.tick { animation: value-tick .16s var(--ease-out); } }
+
+/* Trên màn cảm ứng, iPhone giữ trạng thái rê chuột sau khi chạm, làm ô vừa tích trông nhạt đi. Chỉ sáng lên khi có chuột thật. */
+@media (hover: none) { .task-check:hover:not(:disabled)::before { filter: none; } }

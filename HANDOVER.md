@@ -2,6 +2,16 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 14/12/2026 7:27: Trải nghiệm chạm và chuyển động (không đổi chức năng)
+
+- `src/lib/motion.js`: `before(app, view)` chụp trạng thái ngay trước khi vẽ lại (ô việc đã xong, thanh tiến độ, thanh điểm theo `data-saved`, các phần tử `data-pop`), `after` so sánh rồi chỉ chạy hiệu ứng ở chỗ vừa đổi (lớp `just-done`, `just-scored`, `just-changed`, `just-invited`; thanh tiến độ và thanh điểm chạy bằng Web Animations từ giá trị cũ). `transition(update)` bọc `navigate()` bằng View Transitions; bỏ qua khi có hộp thoại, Giảm chuyển động, `navigator.webdriver` (kiểm thử tự động) hoặc trình duyệt chưa hỗ trợ. `dayPart(hourIn(zone))` đặt `html[data-daypart]` mỗi lần vẽ.
+- `app.js`: `.day-editor.all-done` khi xong mọi việc đã đặt mà chưa khép ngày (nút Khép lại ngày màu chính); `enterPage()` cho khối hiện lần lượt lần đầu mở; `syncScrolled()` đặt `.page.is-scrolled`. Bỏ đoạn tự chạy thanh tiến độ 0 đến 100% cũ (lớp chuyển động thay).
+- `habits-view.js`: `data-saved` trên thanh điểm, lớp `moving` khi kéo (bỏ chuyển tiếp để bám tay), ô số nảy mỗi nấc (`tick`), `tab-moved` khi đổi thẻ.
+- `swipe-actions.js`: vận tốc vuốt trên 0,11 điểm ảnh mỗi mili giây thì mở hoặc đóng theo hướng vuốt; biến `--reveal` cho hai nút hiện dần.
+- CSS: khối "Trải nghiệm chạm và chuyển động" cuối `styles.css`. Mọi chuyển dịch nằm trong `prefers-reduced-motion: no-preference`; rê chuột chỉ sáng khi có chuột thật (iPhone giữ trạng thái rê sau khi chạm).
+- Kiểm thử: `npm test` 71/71 (tệp `auth.test.mjs` thêm bản giả `createMotion`), Playwright 92/92, thêm `tests/ui/trai-nghiem.spec.mjs`. Ảnh: thư mục dự án `super-day/trai-nghiem/`.
+- Chờ anh chọn: sắc nền theo thời tiết, chế độ tối buổi đêm. Rung trên iPhone không làm được (Apple chặn từ iOS 26.5).
+
 ## 14/12/2026 6:43: Tinh giản, Lối sống ở Hành trình, màn mở đầu hiện câu chuyện
 
 - Bỏ chữ hướng dẫn thừa ở Hôm nay, Danh sách thói quen, Hành trình, Cài đặt (bỏ cả mục Sao lưu & đồng bộ vì chỉ có chữ), nút chữ đổi sang biểu tượng có aria-label.

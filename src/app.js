@@ -15,6 +15,7 @@ import { installSwipeActions } from './lib/swipe-actions.js';
 import { createDailyOpening } from './lib/daily-opening.js';
 import { createWorkspace } from './lib/workspace.js';
 import { createCalendarReminders } from './lib/calendar-reminders.js';
+import { createMotion, dayPart, hourIn } from './lib/motion.js';
 
 installViewportGuard(document);
 
@@ -83,6 +84,7 @@ const workspace = createWorkspace({
 });
 installRoadmapDrag(document, workspace.movePhase);
 installSwipeActions(document);
+const motion = createMotion(window);
 const habits = createHabitsView({ data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), icon, e, openDialog, dialog, toast, rerender: () => render() });
 const opening = createDailyOpening({
   background: app,
@@ -95,6 +97,7 @@ const opening = createDailyOpening({
   enterToday() {
     render();
     scrollToTop();
+    enterPage();
     const heading = app.querySelector('.greeting-name');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
@@ -215,8 +218,7 @@ function navigate(view, panel = 'overview') {
   state.journeyMode = panel;
   state.selectedDate = null;
   updateLocation();
-  render();
-  scrollToTop();
+  motion.transition(() => { render(); scrollToTop(); });
   syncWorkspaceView();
 }
 function syncWorkspaceView() {
@@ -289,9 +291,9 @@ function dailyEditor(date, historical = false) {
     return `<div class="task task-equal ${t?.completed ? 'is-complete' : ''} ${!t ? 'is-empty' : ''}" data-slot="${slot}"><div class="task-main"><button class="task-check" data-complete="${slot}" data-edit-date="${date}" aria-label="${t?.completed ? 'Bỏ đánh dấu' : 'Hoàn thành'} ${name}" aria-pressed="${!!t?.completed}" ${!t ? 'disabled' : ''}>${t?.completed ? icon('check') : ''}</button><div class="task-content"><label for="task-${date}-${slot}" class="sr-only">Việc quan trọng ${slot}</label><textarea id="task-${date}-${slot}" data-task="${slot}" data-edit-date="${date}" rows="1" maxlength="500" autocomplete="off" placeholder="Việc quan trọng ${slot}">${e(t?.title)}</textarea>${extra}${!t?.completed && (moved || t?.carry_canceled || t?.carry_count) ? `<div class="task-meta">${moved ? `<button class="inline-link" data-open-day="${moved.date}">Đã chuyển đến ${e(dateLabel(moved.date, { month: 'numeric' }))} ${icon('arrow')}</button>` : `<span class="carry-label">${t.carry_canceled ? 'Đã xóa việc chuyển tiếp' : 'Đã chuyển ' + t.carry_count + ' lần'}</span>`}</div>` : ''}</div>${reminder}</div>${t && t.carry_count >= 2 && !t.completed ? `<details class="attention-note" ${document.getElementById('reason-' + t.id)?.closest('details')?.open ? 'open' : ''}><summary>Đã chuyển ngày nhiều lần</summary><div><p>Điều gì đang khiến bạn chưa thực hiện được?</p><label class="sr-only" for="reason-${t.id}">Điều khiến bạn chưa thực hiện</label><textarea id="reason-${t.id}" data-reason="${slot}" data-edit-date="${date}" rows="2" maxlength="5000" placeholder="Điều gì đang khiến bạn chưa bắt đầu?">${e(t.reason)}</textarea></div></details>` : ''}${t && !t.completed && !moved && !t.carry_canceled && date < today() ? `<button class="carry-button" data-carry="${t.id}">Chuyển sang hôm nay ${icon('arrow')}</button>` : ''}</div>`;
   };
 
-  return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''}"><section class="priorities" aria-label="Ba việc quan trọng">
-    <div class="tasks"><p class="task-group-label three-label" id="three-label-${date}"><span>Ba việc quan trọng</span><span class="three-count">${st.done}/3 xong</span></p>${row(1)}${row(2)}${row(3)}</div>
-    <div class="daily-progress"><div class="progress-summary"><strong>${st.done}/3<span> việc</span></strong></div>
+  return `<div class="day-editor ${completeDay ? 'is-complete-day' : ''} ${!historical && !day.closed_at && st.total > 0 && st.done === st.total ? 'all-done' : ''}"><section class="priorities" aria-label="Ba việc quan trọng">
+    <div class="tasks"><p class="task-group-label three-label" id="three-label-${date}"><span>Ba việc quan trọng</span><span class="three-count" data-pop="three">${st.done}/3 xong</span></p>${row(1)}${row(2)}${row(3)}</div>
+    <div class="daily-progress"><div class="progress-summary"><strong data-pop="progress">${st.done}/3<span> việc</span></strong></div>
     <div class="progress-track" role="progressbar" aria-label="Tiến độ ba việc" aria-valuenow="${st.done}" aria-valuemin="0" aria-valuemax="3"><span style="width:${st.done / 3 * 100}%"></span></div></div>
     ${historical ? '' : habits.todayBlock(date)}</section>
     <section class="reflection panel" id="reflection"><div class="section-top"><div class="section-title-icon">${icon('book')}<h2>Một chút ghi lại hôm nay...</h2></div></div><label class="sr-only" for="reflection-${date}">Ghi chép ngày ${date}</label><div class="reflection-input-wrap"><textarea id="reflection-${date}" data-reflection="${date}" maxlength="100000" placeholder="Hôm nay bạn cảm thấy thế nào?">${e(day.reflection)}</textarea><button type="button" class="reflection-mic-button" data-reflection-record="${date}" aria-label="Ghi âm một chút nhìn lại" title="Ghi âm">${icon("mic")}</button></div>${historical ? `<div class="reflection-bottom"><span>${(day.reflection || '').length.toLocaleString('vi-VN')} ký tự</span></div>` : ''}</section>
@@ -457,13 +459,31 @@ function render() {
   const focused = document.activeElement, id = focused?.id, selection = typeof focused?.selectionStart === 'number' ? [focused.selectionStart, focused.selectionEnd] : null;
   const content = ({ today: todayPage, habits: habits.render, journey: journeyPage, phases: workspace.renderPhases, ideas: workspace.renderIdeas, settings: settingsPage })[state.view]();
   const scroll = app.querySelector(`.page-${state.view} main`)?.scrollTop;
+  if (document.documentElement) document.documentElement.dataset.daypart = dayPart(hourIn(state.data.profile.timezone || DEFAULT_ZONE));
+  motion.before(app, state.view);
   app.innerHTML = shell(content);
+  motion.after(app, state.view);
+  syncScrolled();
+  if (!pageEntered && !state.loading && !state.booting) { pageEntered = true; enterPage(); }
   calendarReminders.paint();
   if (scroll) app.querySelector('main').scrollTop = scroll;
   for (const [draftId, draft] of textDrafts) { const input = document.getElementById(draftId); if (input) { input.value = draft.value; textDrafts.set(draftId, input); } }
   resizeTaskFields();
   if (id) { const input = document.getElementById(id); if (input) { input.focus({ preventScroll: true }); if (selection && input.setSelectionRange) try { input.setSelectionRange(...selection); } catch {} } }
 }
+// Lần đầu mở ứng dụng (hoặc vừa đọc xong câu chuyện): các khối Hôm nay hiện lần lượt, chỉ một lần.
+let pageEntered = false;
+function enterPage() {
+  const page = app.querySelector('.page'); if (!page) return;
+  page.classList.add('is-entering');
+  setTimeout(() => page.classList.remove('is-entering'), 700);
+}
+// Cuộn xuống thì thanh trên cùng có viền mảnh và nền mờ (trên điện thoại phần cuộn là thẻ main).
+function syncScrolled() {
+  const page = app.querySelector('.page'), main = page?.querySelector('main');
+  if (page) page.classList.toggle('is-scrolled', (main?.scrollTop || 0) > 4 || window.scrollY > 4);
+}
+document.addEventListener('scroll', event => { if (event.target === document || event.target?.matches?.('main')) syncScrolled(); }, { capture: true, passive: true });
 function openDialog(title, content, { ideaEditor = false, phaseEditor = false } = {}) {
   dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-dialog-close aria-label="Đóng" ${ideaEditor || phaseEditor ? 'autofocus' : ''}>${icon('close')}</button></div>${content}`;
   dialog.classList.toggle('idea-editor-dialog', ideaEditor);
@@ -856,11 +876,6 @@ document.addEventListener('click', async event => {
       const allDone = completed && state.data.tasks.filter(x => x.date === date).every(x => x.completed);
       if (origin && allDone) {
         app.querySelector(`.priorities .task[data-slot="${slot}"]`)?.classList.add('celebrating-task');
-        if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          app.querySelector('.daily-progress .progress-track > span')?.animate([
-            { width: '0%' }, { width: '100%' },
-          ], { duration: 420, easing: 'ease-out' });
-        }
         celebrate('task', origin.x + origin.width / 2, origin.y + origin.height / 2);
       }
     }

@@ -36,6 +36,10 @@ Từ 13/12/2026 14:00, ba việc ngang nhau: tỉ lệ ở Hành trình là số
 
 `mutation_receipts` chống lặp thao tác sau mất kết nối. `notification_jobs` chống gửi trùng theo tài khoản/loại nhắc/ngày địa phương; UUID job được gửi thành `idempotency_key` cho OneSignal. Hai bảng này không có quyền đọc/ghi cho client. Lease cho phép thử lại các lần gửi bị gián đoạn; khung nhắc giới hạn để không gửi nhắc cũ nhiều giờ sau.
 
+## Chuyển động
+
+Ứng dụng vẽ lại cả trang sau mỗi thao tác, nên hiệu ứng không gắn vào phần tử cũ. `src/lib/motion.js` chụp trạng thái trước khi vẽ và so sau khi vẽ để chạy hiệu ứng đúng chỗ vừa đổi; chuyển màn dùng View Transitions (Safari 18 trở lên, Edge 111 trở lên), trình duyệt cũ chỉ đổi màn tức thì. Không lưu gì vào cơ sở dữ liệu. Sắc nền theo buổi đọc giờ theo múi giờ của tài khoản.
+
 ## Lưu và đồng bộ
 
 Supabase là nguồn chính. Khi đang đăng nhập, bản chụp và hàng đợi bản nháp được lưu theo khóa riêng chứa UUID tài khoản trong localStorage để không mất thay đổi khi mất mạng. Ghi được tuần tự hóa theo từng tài khoản ở máy chủ. Cùng một thay đổi được gửi lại với cùng mã thao tác nên không áp dụng hai lần.

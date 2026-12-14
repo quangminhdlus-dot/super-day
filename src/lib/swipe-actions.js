@@ -15,6 +15,9 @@ export function installSwipeActions(document) {
     if (!card) return;
     card.style.transition = animate ? '' : 'none';
     card.style.transform = x ? `translateX(${x}px)` : '';
+    // Hai nút hiện dần theo độ vuốt (0 là đóng, 1 là mở hết).
+    const width = actionsWidth(row);
+    if (width) row.style.setProperty('--reveal', Math.max(0, Math.min(1, -x / width)).toFixed(3));
   }
 
   function close(row = open, animate = true) {
@@ -48,7 +51,7 @@ export function installSwipeActions(document) {
     if (!row || onActions) { gesture = undefined; return; }
     const touch = event.changedTouches[0];
     const base = row === open ? -actionsWidth(row) : 0;
-    gesture = { row, id: touch.identifier, x: touch.clientX, y: touch.clientY, base, offset: base, axis: '' };
+    gesture = { row, id: touch.identifier, x: touch.clientX, y: touch.clientY, base, offset: base, axis: '', lastX: touch.clientX, lastT: window.performance.now(), velocity: 0 };
   }, { passive: true });
 
   document.addEventListener('touchmove', event => {
@@ -66,6 +69,9 @@ export function installSwipeActions(document) {
       gesture.width = actionsWidth(gesture.row);
     }
     if (event.cancelable) event.preventDefault();
+    // Vận tốc vuốt (điểm ảnh mỗi mili giây), để cú vuốt nhanh mà ngắn vẫn mở hoặc đóng được.
+    const now = window.performance.now(), dt = now - gesture.lastT;
+    if (dt > 0) { gesture.velocity = (touch.clientX - gesture.lastX) / dt; gesture.lastX = touch.clientX; gesture.lastT = now; }
     const raw = gesture.base + dx;
     // Resist a little past both ends instead of stopping dead.
     gesture.offset = raw > 0 ? raw / 4 : raw < -gesture.width ? -gesture.width + (raw + gesture.width) / 4 : raw;
@@ -75,7 +81,7 @@ export function installSwipeActions(document) {
   function end(event) {
     if (!gesture) return;
     if (![...event.changedTouches].some(item => item.identifier === gesture.id)) return;
-    const { row, axis, offset, base } = gesture;
+    const { row, axis, offset, base, velocity } = gesture;
     const width = gesture.width || actionsWidth(row);
     gesture = undefined;
     row.removeAttribute('data-swiping');
@@ -86,7 +92,8 @@ export function installSwipeActions(document) {
     }
     swallowClickUntil = Date.now() + 450;
     const step = Math.min(48, width / 3);
-    if (event.type === 'touchend' && offset < (base ? -width + step : -step)) reveal(row);
+    const flick = Math.abs(velocity) > .11 ? Math.sign(velocity) : 0;
+    if (event.type === 'touchend' && (flick < 0 || (!flick && offset < (base ? -width + step : -step)))) reveal(row);
     else close(row);
   }
   document.addEventListener('touchend', end);
