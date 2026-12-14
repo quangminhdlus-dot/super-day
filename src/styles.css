@@ -1554,7 +1554,10 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
   .app-dock .sidebar { position: static; border-bottom: 0; background: #fbf6ef; backdrop-filter: none; padding-inline: max(12px, env(safe-area-inset-left)) max(12px, env(safe-area-inset-right)); }
   .app-dock :is(.voice-launch, .calendar-launch) { position: absolute; bottom: calc(100% + 12px); }
   [data-nav-keyboard] .app-dock { visibility: hidden; }
-  [data-nav-keyboard] #app > .page { position: absolute; grid-row: auto; inset: var(--keyboard-top) 0 auto; height: var(--keyboard-height); }
+  [data-keyboard-room] #app > .page main { padding-bottom: calc(24px + var(--keyboard-room, 0px)); }
+  /* Bàn phím bật: giữ mép trên của trang, chỉ co mép dưới tới đỉnh bàn phím. Không kéo trang
+     theo khung nhìn Safari đã đẩy, nên chữ không bị kéo ngược lên xuống (sửa 14/12/2026). */
+  [data-nav-keyboard] #app > .page { position: absolute; grid-row: auto; inset: 0 0 auto; height: var(--keyboard-bottom, var(--keyboard-height)); }
   .idea-editor-dialog {
     position: fixed;
     inset: calc(env(safe-area-inset-top) + 8px) max(8px, env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 8px) max(8px, env(safe-area-inset-left));

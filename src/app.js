@@ -75,7 +75,7 @@ const workspace = createWorkspace({
     const calendarVisible = state.view === 'today' || (state.view === 'journey' && state.journeyMode === 'calendar');
     if ((kind === 'events' ? !calendarVisible : state.view !== kind) || app.querySelector('[data-dragging]')) return;
     if (document.activeElement?.matches('[data-workspace-search]')) workspace.refreshIdeaList();
-    else render();
+    else renderSoon();
   },
   startIdeaVoice: () => openWorkspaceRecorder(ideaRecorder),
   startRoadmapVoice: () => openWorkspaceRecorder(roadmapRecorder),
@@ -254,8 +254,8 @@ async function refresh() {
   const revision = mutationRevision;
   loadPromise = (async () => {
     await flush(); if (state.outbox.length) return;
-    try { const data = await loadAccount(); if (state.user?.id !== uid || state.outbox.length || revision !== mutationRevision || textDrafts.size || editingReminderTime()) return; state.data = data; saveLocal(); render(); }
-    catch (err) { state.syncError = err.message; render(); }
+    try { const data = await loadAccount(); if (state.user?.id !== uid || state.outbox.length || revision !== mutationRevision || textDrafts.size || editingReminderTime()) return; state.data = data; saveLocal(); renderSoon(); }
+    catch (err) { state.syncError = err.message; renderSoon(); }
   })();
   try { await loadPromise; } finally { loadPromise = null; }
 }
@@ -321,9 +321,11 @@ function journeyPage() {
   const repeated = repeatedUndone(state.data.tasks, today(), dates[0], dates[dates.length - 1]);
   const selected = state.selectedDate;
   const monthStart = dates[0], pad = state.range === 'month' ? (new Date(monthStart + 'T12:00Z').getUTCDay() + 6) % 7 : 0;
+  // Lối sống đứng đầu Hành trình (anh chốt 14/12/2026): điểm lối sống là thước đo chính của Super Day; ba việc và lịch theo sau.
   const periodLabel = state.range === 'week' ? `${dateLabel(dates[0], { month: 'numeric' })} – ${dateLabel(dates[6], { month: 'numeric', year: 'numeric' })}` : dateLabel(monthStart, { day: undefined, month: 'long', year: 'numeric' });
   return `${heading}${modes}<div class="journey-toolbar"><button class="icon-button flip" data-period="-1" aria-label="Khoảng trước">${icon('chevron')}</button><div class="segmented" role="group" aria-label="Khoảng báo cáo"><button data-range="week" class="${state.range === 'week' ? 'active' : ''}" aria-pressed="${state.range === 'week'}">Theo tuần</button><button data-range="month" class="${state.range === 'month' ? 'active' : ''}" aria-pressed="${state.range === 'month'}">Theo tháng</button></div><button class="icon-button" data-period="1" aria-label="Khoảng sau">${icon('chevron')}</button></div>
 
+    ${habits.journeyBlock(dates[0], dates[dates.length - 1], state.range)}
     <section class="panel journey-overview" aria-label="Tổng quan tiến độ">
       <div class="journey-ring" style="--rate:${st.rate}%" role="img" aria-label="Tỷ lệ hoàn thành: ${st.rate}%, ${st.done} trên ${st.total} việc">
         <div><strong>${st.rate}%</strong><small>${st.done}/${st.total} việc</small></div>
@@ -339,7 +341,6 @@ function journeyPage() {
       return `<button data-open-day="${date}" aria-label="${e(dateLabel(date))}, ${s.total ? `${s.done}/${s.total} việc` : 'chưa có kế hoạch'}${hasDay?.reflection ? ', có ghi chép' : ''}" class="calendar-day ${selected === date ? 'selected' : ''} ${date === today() ? 'is-today' : ''} ${progress}" ${date > today() ? 'disabled' : ''}><strong>${+date.slice(8)}</strong><span class="calendar-progress" aria-hidden="true">${progress === 'complete' ? icon('check') : s.total ? `${s.done}/${s.total}` : ''}</span>${hasDay?.reflection ? '<i aria-label="Có ghi chép"></i>' : ''}</button>`;
     }).join('')}</div><div class="calendar-legend" aria-label="Trạng thái kế hoạch" role="group"><span class="legend-dot" role="img" aria-label="Có kế hoạch"></span><span class="legend-dot done" role="img" aria-label="Xong hết việc"></span><span class="legend-dot unplanned" role="img" aria-label="Chưa có kế hoạch"></span></div></section>
     ${selected ? `<div class="history-label detail-heading"><h2>${e(dateLabel(selected, { weekday: 'long', year: 'numeric' }))}</h2><button class="icon-button" data-action="close-detail" aria-label="Đóng chi tiết">${icon('close')}</button></div>${dailyEditor(selected, true)}` : ''}
-    ${habits.journeyBlock(dates[0], dates[dates.length - 1], state.range)}
     <section class="panel journey-undone"><div class="section-top"><h2>Còn dang dở</h2><span class="count-badge">${repeated.length}</span></div>${repeated.length ? repeated.map(r => `<div class="history-task repeated-task"><div><strong>${e(r.title)}</strong><small>${r.count} lần · ${e(dateLabel(r.first, { month: 'numeric' }))} – ${e(dateLabel(r.last, { month: 'numeric' }))}</small>${r.reason ? `<p>${e(r.reason)}</p>` : ''}</div><button class="icon-button" data-open-day="${r.latest.date}" aria-label="Xem ${e(r.title)}">${icon('arrow')}</button></div>`).join('') : '<div class="empty-state">Không có.</div>'}${outstanding(state.data.tasks).some(task => task.date < today()) ? `<button class="text-button" data-action="leftovers">Việc cũ chưa xong ${icon('arrow')}</button>` : ''}</section>
     <details class="panel journal-list" ${document.querySelector('.journal-list')?.open ? 'open' : ''}><summary class="section-title-icon">${icon('book')}<h2>Những dòng để nhớ</h2>${icon('chevron')}</summary>${state.data.days.filter(d => dates.includes(d.date) && d.reflection).sort((a,b) => b.date.localeCompare(a.date)).map(d => `<button class="journal-item" data-open-day="${d.date}"><span>${e(dateLabel(d.date, { weekday: 'short' }))}</span><p>${e(d.reflection.slice(0, 240))}${d.reflection.length > 240 ? '…' : ''}</p>${icon('arrow')}</button>`).join('') || '<div class="empty-state">Một vài dòng khi bạn muốn. Những ghi chép của bạn sẽ ở đây.</div>'}</details>`;
 }
@@ -360,7 +361,7 @@ async function updatePushInfo(userId) {
   state.pushInfo = info;
   if (!state.pushBusy) state.pushStatus = pushStateLabel(info);
   if (info.ready && state.pushError.startsWith('[PUSH_')) state.pushError = '';
-  if (changed) render();
+  if (changed) renderSoon();
 }
 async function connectPush(userId) {
   const sdk = await preparePush(userId);
@@ -413,11 +414,27 @@ function lifestyleSettings() {
   const seg = (attr, values, now, label, unit) => `<div class="setting-row"><span id="${attr}-label">${label}</span><div class="segmented ${attr}" role="group" aria-labelledby="${attr}-label">${values.map(value => `<button type="button" data-${attr}="${value}" class="${now === value ? 'active' : ''}" aria-pressed="${now === value}">${value}${unit}</button>`).join('')}</div></div>`;
   return `<section class="panel settings-section lifestyle-section"><div class="section-title-icon">${icon('sprout')}<h2>Thói quen</h2></div>${seg('max-hard', [1, 2, 3], hard, 'Việc khó tối đa', '')}${seg('max-slots', [2, 3], current, 'Khó và vừa tối đa', '')}</section>`;
 }
-function resizeTaskFields() {
-  document.querySelectorAll('textarea[data-task], textarea[data-if-then], textarea[data-reason]').forEach(input => {
-    input.style.height = 'auto'; input.style.height = `${input.scrollHeight + 2}px`;
-  });
+// Ô chữ tự giãn theo nội dung. Đo chiều cao bằng cách đặt tạm 'auto' làm vùng cuộn co lại một
+// thoáng và trình duyệt kéo vị trí cuộn về, nên chữ nhảy mỗi lần gõ trên iPhone (sửa 14/12/2026):
+// giữ nguyên vị trí cuộn và chỉ đổi chiều cao khi thật sự khác.
+function fitField(input) {
+  const scroller = input.closest('main'), top = scroller?.scrollTop, windowTop = window.scrollY;
+  const current = input.style.height;
+  input.style.height = 'auto';
+  const next = `${input.scrollHeight + 2}px`;
+  input.style.height = next === current ? current : next;
+  if (scroller && scroller.scrollTop !== top) scroller.scrollTop = top;
+  if (window.scrollY !== windowTop) window.scrollTo({ top: windowTop, behavior: 'instant' });
 }
+function resizeTaskFields() {
+  document.querySelectorAll('textarea[data-task], textarea[data-if-then], textarea[data-reason]').forEach(fitField);
+}
+// Đang gõ chữ trên trang thì không vẽ lại cả trang vì việc chạy ngầm (đồng bộ, tải lại, lịch):
+// vẽ lại thay ô đang gõ bằng ô mới, bàn phím iPhone khép rồi mở lại và trang nhảy. Vẽ sau khi rời ô.
+let renderAfterTyping = false;
+function typingInPage() { const el = document.activeElement; return Boolean(el && app.contains(el) && el.matches('textarea, input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=time]):not([type=date])')); }
+function renderSoon() { if (typingInPage()) { renderAfterTyping = true; renderStatus(); return; } render(); }
+document.addEventListener('focusout', () => setTimeout(() => { if (renderAfterTyping && !typingInPage()) { renderAfterTyping = false; render(); } }, 0));
 function receiveAppearance(user) {
   state.appearance = readAppearance(localStorage, user);
   storeAppearance(localStorage, user?.id, state.appearance);
@@ -449,6 +466,7 @@ function chooseFontSize(fontSize) {
   applyAppearance(document.documentElement, state.appearance); render(); syncAppearance();
 }
 function render() {
+  renderAfterTyping = false;
   opening.reconcile();
   // A native iOS picker belongs to its input DOM node. Replacing that node closes
   // the picker even if focus is restored afterwards. Apply background UI changes
@@ -466,9 +484,10 @@ function render() {
   syncScrolled();
   if (!pageEntered && !state.loading && !state.booting) { pageEntered = true; enterPage(); }
   calendarReminders.paint();
-  if (scroll) app.querySelector('main').scrollTop = scroll;
   for (const [draftId, draft] of textDrafts) { const input = document.getElementById(draftId); if (input) { input.value = draft.value; textDrafts.set(draftId, input); } }
   resizeTaskFields();
+  // Trả vị trí cuộn sau khi các ô chữ đã giãn đủ cao, nếu không trang ngắn tạm thời làm vị trí bị cắt.
+  if (scroll) app.querySelector('main').scrollTop = scroll;
   if (id) { const input = document.getElementById(id); if (input) { input.focus({ preventScroll: true }); if (selection && input.setSelectionRange) try { input.setSelectionRange(...selection); } catch {} } }
 }
 // Lần đầu mở ứng dụng (hoặc vừa đọc xong câu chuyện): các khối Hôm nay hiện lần lượt, chỉ một lần.
@@ -822,7 +841,7 @@ document.addEventListener('input', event => {
   const el = event.target;
   if (el.matches('[data-workspace-search]')) return workspace.setSearch(el.value);
   if (!el.matches('[data-task],[data-if-then],[data-reason],[data-reflection],[data-profile="display_name"]')) return;
-  if (el.matches('textarea[data-task],textarea[data-if-then],textarea[data-reason]')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }
+  if (el.matches('textarea[data-task],textarea[data-if-then],textarea[data-reason]')) fitField(el);
   clearTimeout(textTimers.get(el.id)); textDrafts.set(el.id, el); textTimers.set(el.id, setTimeout(() => flushText(el.id), 650));
 });
 document.addEventListener('focusout', event => {

@@ -65,3 +65,5 @@ Không khóa dữ liệu sau khi khép ngày; người dùng vẫn chỉnh sửa
 
 
 Tinh giản 14/12/2026: tổng kết tuần và đường cong lối sống nằm ở Hành trình (habits.journeyBlock, domain periodSummary/lifestyleSeries); điểm lối sống là trung bình mọi điểm đã chấm trong khoảng, kể cả thói quen đã đổi vùng. Còn dang dở dùng repeatedUndone (gom theo tên, từ hai ngày trước hôm nay, chưa lần nào xong). Nhịp sống ở Hôm nay dùng hàng vuốt chung (swipe-actions.js).
+
+Bàn phím iPhone (14/12/2026): `src/lib/viewport.js` không chống lại cách Safari đẩy khung nhìn. Khi bàn phím bật, trang giữ mép trên ở 0 và chỉ co mép dưới tới đỉnh bàn phím (`--keyboard-bottom`); chạm vào ô thì cuộn trước để ô nằm trên vùng bàn phím (chiều cao nhớ trong `super-day:keyboard-height`); chỉ chỉnh thêm một lần sau khi bàn phím đứng yên. Đang gõ thì việc chạy ngầm gọi `renderSoon`, không thay ô đang gõ.

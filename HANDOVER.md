@@ -2,6 +2,14 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 14/12/2026 14:30: Gõ chữ trên iPhone không nhảy, Lối sống lên đầu Hành trình
+
+- Gốc rễ lỗi nhảy: `viewport.js` cũ đặt trang ở `top: offsetTop` của khung nhìn Safari (bù mất cú đẩy Safari vừa làm để lộ ô) rồi cuộn ô lên sát mép trên; hai bên chỉnh ngược nhau nên chữ chạy lên chạy xuống. Kiểm thử mới chứng minh bản cũ làm ô dời 60 điểm ảnh khi offsetTop đổi.
+- Cách sửa: (1) khi bàn phím bật, trang giữ `top: 0`, chỉ co mép dưới tới `--keyboard-bottom` (offsetTop cộng chiều cao khung nhìn); (2) `focusin` trên điện thoại cảm ứng cuộn vừa đủ để ô nằm trên vùng bàn phím sắp che, theo chiều cao bàn phím lần trước (localStorage `super-day:keyboard-height`, lần đầu ước 45%), và thêm chỗ trống cuối `main` (`data-keyboard-room`) để ô cuối trang cuộn lên được; (3) sau khi bàn phím đứng yên 220 ms mới xem ô còn bị che không, mỗi lần chạm chỉ chỉnh một lần, vừa đủ.
+- `app.js`: `fitField` giữ vị trí cuộn khi ô chữ tự giãn; `renderSoon` hoãn vẽ lại do việc chạy ngầm (tải lại tài khoản, đồng bộ lịch, ý tưởng, thông báo) khi đang gõ, vẽ sau khi rời ô; `render` trả vị trí cuộn sau khi các ô đã giãn.
+- Hành trình: `habits.journeyBlock` đặt ngay sau thanh chọn khoảng.
+- Kiểm thử: `tests/ui/ban-phim-iphone.spec.mjs` (bốn bài). Chưa kiểm trên iPhone thật: Playwright chỉ giả được số đo khung nhìn, không giả được cách Safari đẩy trang. Ảnh: thư mục dự án `super-day/ban-phim-va-loi-song/`.
+
 ## 14/12/2026 7:27: Trải nghiệm chạm và chuyển động (không đổi chức năng)
 
 - `src/lib/motion.js`: `before(app, view)` chụp trạng thái ngay trước khi vẽ lại (ô việc đã xong, thanh tiến độ, thanh điểm theo `data-saved`, các phần tử `data-pop`), `after` so sánh rồi chỉ chạy hiệu ứng ở chỗ vừa đổi (lớp `just-done`, `just-scored`, `just-changed`, `just-invited`; thanh tiến độ và thanh điểm chạy bằng Web Animations từ giá trị cũ). `transition(update)` bọc `navigate()` bằng View Transitions; bỏ qua khi có hộp thoại, Giảm chuyển động, `navigator.webdriver` (kiểm thử tự động) hoặc trình duyệt chưa hỗ trợ. `dayPart(hourIn(zone))` đặt `html[data-daypart]` mỗi lần vẽ.
