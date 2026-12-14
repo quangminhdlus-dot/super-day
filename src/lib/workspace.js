@@ -234,8 +234,8 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       const eventZone = item?.timezone || zone();
       fields += input('time', eventZone === DEFAULT_ZONE ? 'Giờ Việt Nam' : `Giờ (${e(eventZone)})`, item?.time, 'time');
       fields += input('location', 'Địa điểm', item?.location, 'text', 'maxlength="300"');
-      fields += signedIn() ? '<p class="field-hint">Lịch có giờ được nhắc trước 60 và 15 phút khi các mốc này còn ở tương lai.</p>' :
-        `<label class="workspace-checkbox"><input type="checkbox" name="remind" ${item?.remind ? 'checked' : ''}> Nhắc trong ứng dụng</label><p class="field-hint">Nhắc khi Super Day đang mở. Cần có giờ để đặt nhắc.</p>`;
+      fields += signedIn() ? '' :
+        `<label class="workspace-checkbox"><input type="checkbox" name="remind" ${item?.remind ? 'checked' : ''}> Nhắc trong ứng dụng</label>`;
     }
     fields += textarea('note', 'Nội dung', (draft || item)?.note, collection === 'events' ? 'maxlength="5000" rows="3"' : 'rows="5"');
     open(fromIdea ? 'Chuyển thành giai đoạn' : (item ? 'Sửa ' : 'Thêm ') + title, `<form data-workspace-form="${collection}" data-id="${e(item?.id)}" ${fromIdea ? `data-from-idea="${e(fromIdea.id)}"` : ''}>${fields}

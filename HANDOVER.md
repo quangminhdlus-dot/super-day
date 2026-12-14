@@ -2,6 +2,15 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 14/12/2026 6:43: Tinh giản, Lối sống ở Hành trình, màn mở đầu hiện câu chuyện
+
+- Bỏ chữ hướng dẫn thừa ở Hôm nay, Danh sách thói quen, Hành trình, Cài đặt (bỏ cả mục Sao lưu & đồng bộ vì chỉ có chữ), nút chữ đổi sang biểu tượng có aria-label.
+- Nhịp sống ở Hôm nay chỉ xem, vuốt trái có Rèn lại (data-habit-action toggle) và Xóa (delete).
+- Hành trình: habits.journeyBlock(from, to, unit) vẽ mục Lối sống; domain.js thêm lifestyleScore, periodSummary, lifestyleSeries, monthStart/monthEnd/shiftMonth, repeatedUndone. Còn giữ của Nhịp sống ghi habit_reviews kind weekly với ngày = min(Chủ nhật, hôm nay); reviewSuggestion gom theo tuần.
+- Bỏ weeklyCard, openWeekly, submitWeekly, form habit-weekly-form.
+- Màn mở đầu: bỏ nút Vào Hôm nay; thêm đoạn đầu .opening-story-lead; nút Đọc tiếp; bài đọc luôn có ‹ Về Hôm nay.
+- Không đổi cơ sở dữ liệu. Ảnh: thư mục dự án super-day/tinh-gian/.
+
 ## 14/12/2026: Hôm nay mới, lát A (điểm 1 đến 10, lý do, Danh sách thói quen, tổng kết tuần)
 
 - Anh báo em hiểu sai (5:36), em làm trang đề xuất https://claude.ai/artifact/JcDJD3oC2FB8tY7gw5Yq2g, anh duyệt cả năm câu (5:51).

@@ -88,7 +88,11 @@ test('Journey keeps period navigation and independently deletes or carries an un
   await expect(page.locator('.legend-dot').first()).toHaveCSS('background-color', 'rgb(95, 102, 87)');
   await expect(page.locator('.legend-dot.done')).toHaveCSS('background-color', 'rgb(65, 96, 61)');
 
-  await page.getByRole('button', { name: 'Những việc còn đang dang dở' }).tap();
+  // Còn dang dở chỉ gom việc ghi lại từ hai ngày mà chưa xong (anh chốt 14/12/2026).
+  await expect(page.locator('.repeated-task')).toHaveCount(1);
+  await expect(page.locator('.repeated-task')).toContainText('Việc có lịch sử');
+  await expect(page.locator('.repeated-task')).toContainText('2 lần');
+  await page.getByRole('button', { name: 'Việc cũ chưa xong' }).tap();
   const remove = modal(page).getByRole('button', { name: 'Xóa Việc có lịch sử' });
   page.once('dialog', confirm => confirm.dismiss());
   await remove.tap();
@@ -96,7 +100,7 @@ test('Journey keeps period navigation and independently deletes or carries an un
   page.once('dialog', confirm => confirm.accept());
   await remove.tap();
   await expect(remove).toHaveCount(0);
-  await modal(page).getByRole('button', { name: 'Chuyển sang hôm nay', exact: true }).tap();
+  await modal(page).getByRole('button', { name: 'Chuyển Việc chuyển riêng sang hôm nay', exact: true }).tap();
   await expect(page.locator('[data-task="2"]')).toHaveValue('Việc chuyển riêng');
   const tasks = await page.evaluate(() => JSON.parse(localStorage.getItem('super-day:demo:v1')).tasks);
   expect(tasks.find(task => task.id === 'source')).toMatchObject({ title: 'Việc có lịch sử', completed: false, carry_canceled: true });

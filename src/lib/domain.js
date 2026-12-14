@@ -162,8 +162,11 @@ export function fourWeekRate(data, habit, date) {
 // Nhịp sống hai tuần liền "chưa giữ" thì gợi ý rèn lại (P2.1). Chỉ gợi ý, người dùng tự bấm.
 export function reviewSuggestion(data, habit, date) {
   if (habit.zone !== 'foundation') return null;
-  const weekly = habitReviews(data, habit.id, 'weekly').filter(r => r.date <= date && typeof r.kept === 'boolean').slice(-2);
-  return weekly.length === 2 && daysBetween(weekly[0].date, weekly[1].date) === 7 && weekly.every(r => r.kept === false) ? 'retrain' : null;
+  // Mỗi tuần lấy câu trả lời mới nhất (Hành trình ghi ngày trả lời, không phải luôn là Chủ nhật).
+  const byWeek = new Map();
+  for (const r of habitReviews(data, habit.id, 'weekly')) if (r.date <= date && typeof r.kept === 'boolean') byWeek.set(weekDates(r.date)[0], r);
+  const weekly = [...byWeek.entries()].sort((a, b) => a[0].localeCompare(b[0])).slice(-2);
+  return weekly.length === 2 && daysBetween(weekly[0][0], weekly[1][0]) === 7 && weekly.every(([, r]) => r.kept === false) ? 'retrain' : null;
 }
 // Tổng kết tuần (lát A, anh duyệt 14/12/2026): tự tìm quy luật trong điểm và lý do, tối đa bốn gợi ý.
 // Các ngưỡng là thiết kế ban đầu, chưa có nghiên cứu đặt đúng các con số này; chỉnh sau vài tuần dùng thật.
@@ -245,6 +248,61 @@ export function weekSummary(data, sunday) {
     if (missing >= 3) tips.push({ kind: 'blank', habit: h, title: `${h.name} bỏ trống ${missing} ngày.`, text: 'Còn muốn rèn việc này không? Nếu chưa phải lúc, đưa về Chờ cũng là một lựa chọn tốt.' });
   }
   return { monday, sunday, lifestyle, previous, delta: lifestyle !== null && previous !== null ? Math.round((lifestyle - previous) * 10) / 10 : null, scored, due, rows, tips: tips.slice(0, 4) };
+}
+// Hành trình (anh chốt 14/12/2026 6:43): điểm lối sống theo khoảng ngày bất kỳ, tính trên mọi điểm đã chấm
+// (kể cả thói quen nay đã sang Nhịp sống hay về Chờ), để đường cong không gãy khi một việc đổi vùng.
+const scoresIn = (data, from, to) => (data.habitLogs || []).filter(l => l.date >= from && l.date <= to).map(logScore).filter(n => n !== null);
+export function lifestyleScore(data, from, to) { return avg(scoresIn(data, from, to)); }
+export function monthStart(date) { return date.slice(0, 7) + '-01'; }
+export function monthEnd(date) { return shiftDate(shiftDate(monthStart(date), 32).slice(0, 7) + '-01', -1); }
+export function shiftMonth(date, n) { const y = +date.slice(0, 4), m = +date.slice(5, 7) - 1 + n; return `${Math.floor(y + Math.floor(m / 12))}-${String((m % 12 + 12) % 12 + 1).padStart(2, '0')}-01`; }
+// Khoảng [from, to] của Hành trình: điểm, so với khoảng trước cùng độ dài, từng thói quen có điểm, số lần đã chấm.
+export function periodSummary(data, from, to, unit = 'week') {
+  const prevFrom = unit === 'month' ? shiftMonth(from, -1) : shiftDate(from, -7), prevTo = unit === 'month' ? monthEnd(prevFrom) : shiftDate(to, -7);
+  const lifestyle = lifestyleScore(data, from, to), previous = lifestyleScore(data, prevFrom, prevTo);
+  const scoredIds = new Set((data.habitLogs || []).filter(l => l.date >= from && l.date <= to && logScore(l) !== null).map(l => l.habit_id));
+  const habits = (data.habits || []).filter(h => isTraining(h) || scoredIds.has(h.id)).sort((a, b) => (a.day_order || 0) - (b.day_order || 0));
+  let due = 0, scored = 0;
+  for (let d = from; d <= to; d = shiftDate(d, 1)) for (const h of habits.filter(isTraining)) {
+    if (!scheduledOn(h, d) || (trainingStart(h) && trainingStart(h) > d)) continue;
+    due += 1; if (logScore(habitLog(data, h.id, d)) !== null) scored += 1;
+  }
+  const rows = habits.map(h => {
+    const now = habitAverage(data, h, from, to), before = habitAverage(data, h, prevFrom, prevTo);
+    const trend = now === null || before === null ? 'flat' : now - before >= 0.5 ? 'up' : now - before <= -0.5 ? 'down' : 'flat';
+    return { habit: h, avg: now, trend };
+  }).filter(r => r.avg !== null || isTraining(r.habit)).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
+  return { from, to, lifestyle, previous, delta: lifestyle !== null && previous !== null ? Math.round((lifestyle - previous) * 10) / 10 : null, scored, due, rows };
+}
+// Đường cong lối sống: n điểm theo tuần (thứ Hai đến Chủ nhật) hoặc theo tháng, kết thúc ở khoảng chứa ngày end.
+export function lifestyleSeries(data, end, unit = 'week', n = 12) {
+  const out = [];
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const from = unit === 'month' ? shiftMonth(end, -i) : shiftDate(weekDates(end)[0], -7 * i);
+    const to = unit === 'month' ? monthEnd(from) : shiftDate(from, 6);
+    out.push({ from, to, value: lifestyleScore(data, from, to) });
+  }
+  return out;
+}
+// "Còn dang dở" ở Hành trình: việc ghi đi ghi lại từ hai ngày trước hôm nay mà chưa lần nào xong.
+// Gom theo tên (bỏ hoa thường, khoảng trắng, dấu câu cuối). Việc của riêng hôm nay không tính.
+const taskKey = title => String(title || '').toLowerCase().normalize('NFC').replace(/\s+/g, ' ').replace(/[\s.,;:!?…-]+$/u, '').trim();
+export function repeatedUndone(tasks, today, from = '0000-01-01', to = '9999-12-31') {
+  const groups = new Map();
+  for (const t of tasks || []) {
+    const key = taskKey(t.title); if (!key) continue;
+    (groups.get(key) || groups.set(key, []).get(key)).push(t);
+  }
+  const out = [];
+  for (const list of groups.values()) {
+    if (list.some(t => t.completed)) continue;
+    const days = [...new Set(list.filter(t => t.date < today).map(t => t.date))].sort();
+    if (days.length < 2 || !list.some(t => t.date >= from && t.date <= to)) continue;
+    const latest = [...list].sort((a, b) => b.date.localeCompare(a.date) || (b.slot || 0) - (a.slot || 0))[0];
+    const reason = [...list].reverse().find(t => String(t.reason || '').trim())?.reason || '';
+    out.push({ title: latest.title, count: days.length, first: days[0], last: days[days.length - 1], latest, reason });
+  }
+  return out.sort((a, b) => b.count - a.count || b.last.localeCompare(a.last));
 }
 // Lát 1: những gì khối Nhịp sống hôm nay hiện, theo buổi. Hàng chờ không hiện.
 // focus = đang xây (khe), light = việc nhẹ trong nhịp, base = nền đã có (chữ mờ), rest = không đến lịch hôm nay.

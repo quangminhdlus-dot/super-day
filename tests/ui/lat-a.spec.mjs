@@ -1,4 +1,4 @@
-import { test, expect } from './existing-app.mjs';
+import { test, expect, swipeOpen } from './existing-app.mjs';
 
 // Hôm nay mới, lát A (anh duyệt 14/12/2026 5:51): chấm điểm 1 đến 10, dưới 5 bắt buộc lý do, chấm bù hôm qua,
 // đến mốc hỏi một câu, tổng kết tuần có gợi ý từ điểm và lý do.
@@ -32,16 +32,16 @@ async function tapScore(page, name, n) {
   await page.mouse.click(box.x + box.width * (n - 1) / 9, box.y + box.height / 2);
 }
 
-test('Chạm vào thanh là chấm; từ 5 lưu ngay, dưới 5 bắt buộc lý do, hủy thì không lưu; Nhịp sống vẫn một chạm', async ({ page }) => {
+test('Chạm vào thanh là chấm; từ 5 lưu ngay, dưới 5 bắt buộc lý do, hủy thì không lưu; Nhịp sống chỉ xem, vuốt để Rèn lại', async ({ page }) => {
   await open(page, { clock: '2026-12-10T03:00:00Z', habits: [move, phone, light, water] }); // thứ Năm
   const points = page.locator('.habit-points');
-  await expect(points).toContainText('Điểm hôm nay –/10 · 0/3 đã chấm');
-  await expect(page.locator('[data-habit-id="k"] .score-value')).toHaveText('Chạm để chấm');
-  await expect(page.locator('[data-habit-id="k"] .score-hint')).toHaveText('1 là không làm · 5 là làm bản nhỏ · 10 là trọn vẹn');
-  await expect(page.locator('[data-habit-id="v"] .score-hint')).toHaveText('1 là lỡ hẳn · 5 là giữ được một phần · 10 là giữ trọn');
+  await expect(points).toContainText('–/10 · 0/3');
+  // Tinh giản (anh chốt 14/12/2026 6:43): chưa chấm chỉ hiện dấu gạch, không còn dòng hướng dẫn dưới thanh.
+  await expect(page.locator('[data-habit-id="k"] .score-value')).toHaveText('–');
+  await expect(page.locator('.score-hint, .habit-panel-intro')).toHaveCount(0);
   await tapScore(page, 'Ra ánh sáng 10 phút', 9);
   await expect(page.getByRole('slider', { name: 'Điểm Ra ánh sáng 10 phút' })).toHaveAttribute('aria-valuenow', '9');
-  await expect(points).toContainText('Điểm hôm nay 9/10 · 1/3 đã chấm');
+  await expect(points).toContainText('9/10 · 1/3');
   // Dưới 5: tấm lý do hiện, chưa lưu khi chưa có lý do.
   await tapScore(page, 'Vận động 30 phút', 3);
   const sheet = page.locator('dialog[open]');
@@ -56,13 +56,13 @@ test('Chạm vào thanh là chấm; từ 5 lưu ngay, dưới 5 bắt buộc lý
   await tapScore(page, 'Vận động 30 phút', 3);
   await sheet.locator('.reason-chips label', { hasText: 'Thiếu thời gian' }).click();
   await sheet.getByLabel('Viết thêm').fill('Họp đến 19 giờ');
-  await sheet.getByLabel(/Lần sau gặp lại/).fill('Đi bộ sau bữa trưa');
+  await sheet.getByLabel(/Lần sau mình sẽ/).fill('Đi bộ sau bữa trưa');
   await page.screenshot({ path: 'work/screenshots/lat-a/ly-do-390.png' });
   await sheet.getByRole('button', { name: 'Lưu điểm 3' }).click();
   const row = page.locator('[data-habit-id="k"]');
-  await expect(row.locator('.score-reason')).toContainText('Lý do: Thiếu thời gian · Họp đến 19 giờ');
+  await expect(row.locator('.score-reason')).toContainText('Thiếu thời gian · Họp đến 19 giờ');
   await expect(row.locator('.score-value')).toHaveText('3');
-  await expect(points).toContainText('Điểm hôm nay 6/10 · 2/3 đã chấm');
+  await expect(points).toContainText('6/10 · 2/3');
   expect((await stored(page)).habitLogs.find(l => l.habit_id === 'k')).toMatchObject({ status: 'missed', score: 3, reason_tags: ['Thiếu thời gian'], note: 'Họp đến 19 giờ\nLần sau: Đi bộ sau bữa trưa' });
   // Bàn phím: mũi tên chấm được; kiểu Bỏ từ 5 là giữ được.
   const phoneBar = page.getByRole('slider', { name: 'Điểm Điện thoại ngủ ngoài phòng' });
@@ -70,17 +70,34 @@ test('Chạm vào thanh là chấm; từ 5 lưu ngay, dưới 5 bắt buộc lý
   await phoneBar.press('ArrowRight');
   await expect(phoneBar).toHaveAttribute('aria-valuenow', '8');
   expect((await stored(page)).habitLogs.find(l => l.habit_id === 'v')).toMatchObject({ status: 'kept', score: 8 });
-  // Nhịp sống: một chạm, không có thanh điểm.
+  // Nhịp sống chỉ để xem: không thanh điểm, không nút tích.
   await page.getByRole('tab', { name: /Nhịp sống/ }).click();
-  await expect(page.locator('#habit-panel-life .score-bar')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Cốc nước ấm buổi sáng: đã làm' }).click();
-  await expect(page.getByRole('button', { name: 'Cốc nước ấm buổi sáng: đã làm' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('#habit-panel-life .score-bar, #habit-panel-life [data-habit-action="log"]')).toHaveCount(0);
   await page.getByRole('tab', { name: /Thói quen rèn luyện/ }).click();
   await page.screenshot({ path: 'work/screenshots/lat-a/hom-nay-390.png', fullPage: true });
   // Bỏ chấm từ ô số.
   await row.locator('.score-value').click();
   await sheet.getByRole('button', { name: 'Bỏ chấm' }).click();
-  await expect(row.locator('.score-value')).toHaveText('Chạm để chấm');
+  await expect(row.locator('.score-value')).toHaveText('–');
+});
+
+test.describe('điện thoại cảm ứng', () => {
+  test.use({ isMobile: true, hasTouch: true });
+  test('Nhịp sống vuốt trái: Rèn lại đưa về rèn luyện, Xóa hỏi rồi xóa', async ({ page }) => {
+    const tea = habit('t', 'Trà chiều', 'foundation', { part_of_day: 'day', position: 1 });
+    await open(page, { clock: '2026-12-10T03:00:00Z', habits: [move, water, tea] });
+    await page.getByRole('tab', { name: /Nhịp sống/ }).tap();
+    const life = page.locator('#habit-panel-life');
+    await swipeOpen(page, life.locator('[data-habit-id="f"] .swipe-content'), 160);
+    await expect(life.locator('[data-habit-id="f"] .swipe')).toHaveAttribute('data-swipe-open', '');
+    await page.screenshot({ path: 'work/screenshots/tinh-gian/nhip-song-vuot-390.png', fullPage: true });
+    await life.getByRole('button', { name: 'Rèn lại Cốc nước ấm buổi sáng' }).tap();
+    await expect.poll(async () => ['slot', 'rhythm'].includes((await stored(page)).habits.find(h => h.id === 'f').zone)).toBe(true);
+    await swipeOpen(page, life.locator('[data-habit-id="t"] .swipe-content'), 160);
+    page.once('dialog', confirm => confirm.accept());
+    await life.getByRole('button', { name: 'Xóa Trà chiều' }).tap();
+    await expect.poll(async () => (await stored(page)).habits.some(h => h.id === 't')).toBe(false);
+  });
 });
 
 test('Kéo trên thanh đổi điểm liên tục rồi lưu điểm cuối; lần tích cũ hiện điểm quy đổi', async ({ page }) => {
@@ -102,12 +119,12 @@ test('Kéo trên thanh đổi điểm liên tục rồi lưu điểm cuối; l�
 test('Chấm bù hôm qua: ô rèn luyện hiện ngày hôm qua, chấm đúng ngày rồi về hôm nay', async ({ page }) => {
   await open(page, { clock: '2026-12-10T03:00:00Z', habits: [move, light] });
   await page.getByRole('button', { name: 'Chấm bù hôm qua' }).click();
-  await expect(page.locator('.backfill-banner')).toContainText('Đang chấm bù cho hôm qua, thứ Tư');
+  await expect(page.locator('.backfill-banner')).toContainText('Thứ Tư');
   await page.getByRole('slider', { name: 'Điểm Vận động 30 phút' }).press('6');
   expect((await stored(page)).habitLogs.find(l => l.habit_id === 'k')).toMatchObject({ date: '2026-12-09', score: 6 });
-  await expect(page.locator('.habit-points')).toContainText('Điểm hôm qua 6/10');
+  await expect(page.locator('.habit-points')).toContainText('6/10');
   await page.getByRole('button', { name: 'Về hôm nay' }).click();
-  await expect(page.locator('.habit-points')).toContainText('Điểm hôm nay –/10 · 0/2 đã chấm');
+  await expect(page.locator('.habit-points')).toContainText('–/10 · 0/2');
 });
 
 test('Đến mốc hỏi một câu đã thành nếp chưa: chuyển sang Nhịp sống ghi ngày hoàn thành, hoặc rèn tiếp 30 ngày', async ({ page }) => {
@@ -132,32 +149,34 @@ test('Đến mốc hỏi một câu đã thành nếp chưa: chuyển sang Nhị
   await expect(page.locator('.milestone-call')).toHaveCount(0);
 });
 
-test('Tổng kết tuần tối Chủ nhật: điểm lối sống, từng thói quen, gợi ý từ lý do lặp lại; Nhịp sống hỏi còn giữ', async ({ page }) => {
+test('Hành trình, mục Lối sống: điểm tuần và tháng, đường cong, từng thói quen, gợi ý; Nhịp sống còn giữ một chạm; Hôm nay không còn thẻ tổng kết', async ({ page }) => {
   const logs = [];
   for (const [d, n, tags] of [['2026-12-08', 3, ['Thiếu thời gian']], ['2026-12-09', 8], ['2026-12-10', 3, ['Thiếu thời gian']], ['2026-12-11', 7], ['2026-12-12', 3, ['Thiếu thời gian']], ['2026-12-13', 6]]) logs.push(log('k', d, n, tags || []));
   for (const d of ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13']) logs.push(log('s', d, 8));
   for (const d of ['2026-11-30', '2026-12-01', '2026-12-02']) logs.push(log('s', d, 6));
   await open(page, { clock: '2026-12-13T11:00:00Z', habits: [move, sleep, water], logs }); // 18:00 Chủ nhật
-  const card = page.locator('.weekly-card');
-  await expect(card).toContainText('Tổng kết tuần');
-  await expect(card).toContainText('Điểm lối sống 6,6, +0,6 so với tuần trước');
-  await expect(card).toContainText('Còn 1 câu Nhịp sống');
-  await card.getByRole('button', { name: 'Xem tổng kết' }).click();
-  const dialog = page.locator('dialog[open]');
-  await expect(dialog.locator('.week-kpi b')).toHaveText(['6,6', '+0,6', '13/14']);
-  await expect(dialog.locator('.week-rows .week-name')).toHaveText(['Nhịp ngủ và dậy', 'Vận động 30 phút']);
-  await expect(dialog.locator('.week-tips')).toContainText('Vận động 30 phút: “Thiếu thời gian” lặp lại 3 lần.');
-  await expect(dialog.locator('.week-tips')).toContainText('Rơi vào thứ Ba, thứ Năm, thứ Bảy');
-  await page.screenshot({ path: 'work/screenshots/lat-a/tong-ket-tuan-390.png', fullPage: true });
-  await dialog.getByRole('button', { name: 'Lưu tổng kết' }).click();
-  await expect(dialog.locator('.habit-form-status')).toContainText('Cốc nước ấm buổi sáng');
-  await dialog.locator('.kept-choice label', { hasText: 'Còn giữ' }).click();
-  await dialog.getByRole('button', { name: 'Lưu tổng kết' }).click();
+  await expect(page.locator('.weekly-card')).toHaveCount(0);
+  await page.goto('./?view=journey');
+  const life = page.locator('.journey-life');
+  await expect(life.locator('.life-score b')).toHaveText('6,6');
+  await expect(life.locator('.life-delta')).toHaveText('▲ 0,6');
+  await expect(life.locator('.life-curve')).toHaveAttribute('aria-label', /12 tuần: 30\/11: 6, 7\/12: 6,6/);
+  await expect(life.locator('.week-rows .week-name')).toHaveText(['Nhịp ngủ và dậy', 'Vận động 30 phút']);
+  await expect(life.locator('.week-tips')).toContainText('Vận động 30 phút: “Thiếu thời gian” lặp lại 3 lần.');
+  await expect(life.locator('.week-tips')).toContainText('Rơi vào thứ Ba, thứ Năm, thứ Bảy');
+  await life.getByRole('button', { name: 'Cốc nước ấm buổi sáng: còn giữ' }).click();
+  await expect(life.getByRole('button', { name: 'Cốc nước ấm buổi sáng: còn giữ' })).toHaveAttribute('aria-pressed', 'true');
   expect((await stored(page)).habitReviews).toEqual([{ habit_id: 'f', date: '2026-12-13', kind: 'weekly', answers: null, kept: true }]);
-  await expect(card).not.toContainText('Còn 1 câu');
+  await page.screenshot({ path: 'work/screenshots/tinh-gian/hanh-trinh-tuan-390.png', fullPage: true });
+  await page.getByRole('button', { name: 'Theo tháng' }).click();
+  await expect(life.locator('.life-score b')).toHaveText('6,5');
+  await expect(life.locator('.life-delta')).toHaveText('▲ 0,5');
+  await expect(life.locator('.life-curve')).toHaveAttribute('aria-label', /12 tháng: T11: 6, T12: 6,5/);
+  await expect(life.locator('.kept-list')).toHaveCount(0);
+  await page.screenshot({ path: 'work/screenshots/tinh-gian/hanh-trinh-thang-390.png', fullPage: true });
 });
 
-test('Lát A không tràn ngang ở 320 điểm ảnh, kể cả tấm lý do và tổng kết tuần với cỡ chữ lớn; máy tính 1440 có ảnh', async ({ page }) => {
+test('Lát A không tràn ngang ở 320 điểm ảnh, kể cả tấm lý do và Hành trình với cỡ chữ lớn; máy tính 1440 có ảnh', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('super-day:appearance:demo', JSON.stringify({ fontSize: 'large', updatedAt: Date.now() })));
   const logs = [log('k', '2026-12-12', 3, ['Quên']), log('s', '2026-12-12', 9)];
   await open(page, { clock: '2026-12-13T11:00:00Z', habits: [move, phone, sleep, light, water, habit('q', 'Học tiếng Anh', 'queue', { difficulty: 3 })], logs, width: 320 });
@@ -166,9 +185,9 @@ test('Lát A không tràn ngang ở 320 điểm ảnh, kể cả tấm lý do v�
   await page.getByRole('slider', { name: 'Điểm Vận động 30 phút' }).press('2');
   expect(await over()).toBe(false);
   await page.keyboard.press('Escape');
-  await page.getByRole('button', { name: 'Xem tổng kết' }).click();
+  await page.goto('./?view=journey');
   expect(await over()).toBe(false);
-  await page.keyboard.press('Escape');
+  await page.screenshot({ path: 'work/screenshots/tinh-gian/hanh-trinh-320-lon.png', fullPage: true });
   await page.goto('./?view=habits');
   await page.locator('.habit-box').first().click();
   expect(await over()).toBe(false);

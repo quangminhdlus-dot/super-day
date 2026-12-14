@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { localDate, shiftDate, weekDates, monthDates, stats, outstanding, blankData, applyMutation } from '../src/lib/domain.js';
+import { localDate, shiftDate, weekDates, monthDates, stats, outstanding, blankData, applyMutation, normalizeData, repeatedUndone, lifestyleScore, periodSummary, lifestyleSeries } from '../src/lib/domain.js';
 import { notificationContent, notificationUrl } from '../supabase/functions/_shared/notifications.js';
 
 test('A new day follows account timezone, including year and DST boundaries', () => {
@@ -250,4 +250,35 @@ test('Lát A: tổng kết tuần tìm lý do lặp lại, đi xuống, đi cùn
   assert.match(tip.title, /“Quên” lặp lại 3 lần/);
   assert.match(tip.text, /thứ Ba, thứ Năm, thứ Bảy/);
   assert.ok(weekSummary(one, sunday).tips.some(t => t.kind === 'blank'));
+});
+
+test('Hành trình: Còn dang dở chỉ gom việc ghi lại từ hai ngày trước hôm nay mà chưa lần nào xong', () => {
+  const tasks = [
+    { id: 'a1', title: 'Gọi khách hàng A', date: '2026-12-10', slot: 1 },
+    { id: 'a2', title: 'gọi  khách hàng a.', date: '2026-12-11', slot: 2, reason: 'Ngại' },
+    { id: 'a3', title: 'Gọi khách hàng A', date: '2026-12-14', slot: 1 },
+    { id: 'b1', title: 'Viết báo cáo', date: '2026-12-10', slot: 1, completed: true },
+    { id: 'b2', title: 'Viết báo cáo', date: '2026-12-11', slot: 1 },
+    { id: 'c1', title: 'Chỉ hôm nay', date: '2026-12-14', slot: 3 },
+    { id: 'c2', title: 'Chỉ hôm nay', date: '2026-12-13', slot: 3 },
+  ];
+  const out = repeatedUndone(tasks, '2026-12-14');
+  assert.deepEqual(out.map(r => [r.count, r.first, r.last, r.reason]), [[2, '2026-12-10', '2026-12-11', 'Ngại']]);
+  assert.equal(out[0].latest.id, 'a3');
+  assert.equal(repeatedUndone(tasks, '2026-12-14', '2026-12-01', '2026-12-09').length, 0);
+});
+
+test('Hành trình: điểm lối sống theo tuần và tháng, đường cong 12 điểm', () => {
+  const data = normalizeData({ ...blankData(), habits: [{ id: 'h', name: 'Đi bộ', zone: 'slot', difficulty: 2, days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: '2026-10-01' }],
+    habitLogs: [{ habit_id: 'h', date: '2026-12-07', score: 6 }, { habit_id: 'h', date: '2026-12-08', score: 8 }, { habit_id: 'h', date: '2026-12-01', score: 4 }, { habit_id: 'h', date: '2026-11-20', score: 2 }] });
+  assert.equal(lifestyleScore(data, '2026-12-07', '2026-12-13'), 7);
+  const week = periodSummary(data, '2026-12-07', '2026-12-13', 'week');
+  assert.deepEqual([week.lifestyle, week.previous, week.delta, week.scored], [7, 4, 3, 2]);
+  const month = periodSummary(data, '2026-12-01', '2026-12-31', 'month');
+  assert.deepEqual([month.lifestyle, month.previous], [6, 2]);
+  const series = lifestyleSeries(data, '2026-12-13', 'week', 12);
+  assert.equal(series.length, 12);
+  assert.deepEqual(series.slice(-2).map(p => [p.from, p.value]), [['2026-11-30', 4], ['2026-12-07', 7]]);
+  const months = lifestyleSeries(data, '2026-12-13', 'month', 3);
+  assert.deepEqual(months.map(p => [p.from, p.to, p.value]), [['2026-10-01', '2026-10-31', null], ['2026-11-01', '2026-11-30', 2], ['2026-12-01', '2026-12-31', 6]]);
 });
