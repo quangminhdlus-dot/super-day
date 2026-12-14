@@ -116,7 +116,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
   function scoreBar(h, log, date) {
     const v = logScore(log), id = e(h.id), name = e(h.name), low = v !== null && v < LOW_SCORE;
     const reason = log && v !== null && v < LOW_SCORE ? `<p class="score-reason">${hasReason(log) ? `${e([...(log.reason_tags || []), String(log.note || '').split(PLAN_MARK)[0].trim()].filter(Boolean).join(' · '))}` : ''} <button type="button" class="icon-button score-reason-edit" data-habit-action="score-open" data-id="${id}" data-date="${date}" aria-label="${hasReason(log) ? 'Sửa lý do' : 'Ghi lý do'} ${name}" title="${hasReason(log) ? 'Sửa lý do' : 'Ghi lý do'}">${icon('pencil')}</button></p>` : '';
-    return `<div class="score-row"><div class="score-bar ${v === null ? 'empty' : ''} ${low ? 'low' : ''}" role="slider" tabindex="0" aria-label="Điểm ${name}" aria-valuemin="1" aria-valuemax="10" ${v === null ? '' : `aria-valuenow="${v}"`} aria-valuetext="${v === null ? 'Chưa chấm' : v + ' điểm'}" data-score-id="${id}" data-date="${date}" style="--p:${v === null ? 0 : pct(v)}%">
+    return `<div class="score-row"><div class="score-bar ${v === null ? 'empty' : ''} ${low ? 'low' : ''}" role="slider" tabindex="0" aria-label="Điểm ${name}" aria-valuemin="1" aria-valuemax="10" ${v === null ? '' : `aria-valuenow="${v}"`} aria-valuetext="${v === null ? 'Chưa chấm' : v + ' điểm'}" data-score-id="${id}" data-date="${date}" data-saved="${v ?? ''}" style="--p:${v === null ? 0 : pct(v)}%">
         <span class="score-rail"><span class="score-low-zone"></span><span class="score-fill"></span><span class="score-knob"></span></span><span class="score-ticks" aria-hidden="true">${'<i></i>'.repeat(10)}</span></div>
       <button type="button" class="score-value ${v === null ? 'none' : low ? 'low' : ''}" data-habit-action="score-open" data-id="${id}" data-date="${date}" aria-label="${v === null ? 'Chấm điểm' : 'Ghi chú hoặc bỏ điểm'} ${name}">${v === null ? '–' : v}</button></div>${reason}`;
   }
@@ -144,7 +144,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
       : !tday.due ? `<div class="rhythm-empty"><p>${backfill ? 'Hôm qua nghỉ.' : 'Hôm nay nghỉ.'}</p></div>` : '';
     const lifeEmpty = !life.length ? `<div class="rhythm-empty"><p>${nLife ? 'Hôm nay nghỉ.' : 'Chưa có.'}</p></div>` : '';
     const tabBtn = (key, label, n) => `<button type="button" role="tab" id="habit-tab-${key}" class="habit-tab ${tab === key ? 'on' : ''}" aria-selected="${tab === key}" aria-controls="habit-panel-${key}" data-habit-action="tab" data-tab="${key}">${label} <span>${n}</span></button>`;
-    const score = pts.due ? `<span class="habit-points" aria-label="Điểm ${pts.avg === null ? 'chưa có' : fmt(pts.avg) + ' trên 10'}, ${pts.scored} trên ${pts.due} đã chấm"><b>${pts.avg === null ? '–' : fmt(pts.avg)}</b>/10 · ${pts.scored}/${pts.due}</span>` : '';
+    const score = pts.due ? `<span class="habit-points" data-pop="habit-points" aria-label="Điểm ${pts.avg === null ? 'chưa có' : fmt(pts.avg) + ' trên 10'}, ${pts.scored} trên ${pts.due} đã chấm"><b>${pts.avg === null ? '–' : fmt(pts.avg)}</b>/10 · ${pts.scored}/${pts.due}</span>` : '';
     const banner = backfill ? `<div class="backfill-banner" role="status"><span>${e(dateLabel(tdate, { weekday: 'long' }))}</span><button type="button" class="text-button" data-habit-action="backfill" data-on="0">Về hôm nay</button></div>` : '';
     const backfillLink = !backfill && nTraining ? `<button type="button" class="text-button" data-habit-action="backfill" data-on="1" aria-label="Chấm bù hôm qua">${icon('undo')} Hôm qua</button>` : '';
     return `<section class="rhythm-today habit-panels ${backfill ? 'is-backfill' : ''}" data-tab="${tab}" aria-label="Thói quen hôm nay">
@@ -193,16 +193,22 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
   function paint(bar, v) {
     bar.classList.remove('empty'); bar.classList.toggle('low', v < LOW_SCORE); bar.style.setProperty('--p', pct(v) + '%');
     bar.setAttribute('aria-valuenow', v); bar.setAttribute('aria-valuetext', v + ' điểm');
-    const box = bar.parentElement.querySelector('.score-value'); if (box) { box.textContent = v; box.classList.remove('none'); box.classList.toggle('low', v < LOW_SCORE); }
+    const box = bar.parentElement.querySelector('.score-value');
+    if (box) {
+      const changed = box.textContent !== String(v);
+      box.textContent = v; box.classList.remove('none'); box.classList.toggle('low', v < LOW_SCORE);
+      // Mỗi nấc điểm đổi thì ô số nảy rất nhẹ, như tiếng "tách" của núm vặn.
+      if (changed) { box.classList.remove('tick'); void box.offsetWidth; box.classList.add('tick'); }
+    }
   }
   function pointerDown(event) {
     const bar = event.target.closest?.('.score-bar'); if (!bar || event.button > 0) return false;
     event.preventDefault(); bar.focus({ preventScroll: true });
     try { bar.setPointerCapture(event.pointerId); } catch { /* Old Safari: move events still reach the document. */ }
     let v = valueAt(bar, event.clientX); paint(bar, v); bar.classList.add('dragging');
-    const move = ev => { v = valueAt(bar, ev.clientX); paint(bar, v); };
+    const move = ev => { bar.classList.add('moving'); v = valueAt(bar, ev.clientX); paint(bar, v); };
     const up = ev => {
-      bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); bar.classList.remove('dragging');
+      bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); bar.classList.remove('dragging', 'moving');
       if (ev.type === 'pointercancel') return rerender();
       // Nuốt cú click ngay sau khi thả tay, để tấm lý do vừa mở không bị đóng bởi chính cú chạm này.
       const swallow = e2 => { e2.stopPropagation(); e2.preventDefault(); };
@@ -466,6 +472,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     if (action === 'tab') {
       tab = el.dataset.tab === 'life' ? 'life' : 'training';
       const section = el.closest('.habit-panels'); if (!section) return;
+      if (section.dataset.tab !== tab) { section.classList.remove('tab-moved'); void section.offsetWidth; section.classList.add('tab-moved'); }
       section.dataset.tab = tab;
       section.querySelectorAll('.habit-tab').forEach(btn => { const on = btn.dataset.tab === tab; btn.classList.toggle('on', on); btn.setAttribute('aria-selected', String(on)); });
       return;
