@@ -111,14 +111,15 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
   }
 
   // Màn Hôm nay: hai ô Thói quen rèn luyện và Nhịp sống (trên máy tính nằm cạnh nhau), chia theo buổi.
-  // Thanh điểm: role slider, chạm hoặc kéo để chấm, phím mũi tên cũng chấm được. Chưa chấm thì hiện mười vạch xám.
+  // Thanh điểm (chống chạm nhầm 15/12/2026): trên màn cảm ứng chỉ kéo được từ núm tròn, lướt dọc luôn là cuộn trang;
+  // chạm vào ô số để chọn điểm bằng một chạm; chuột chạm đâu trên thanh cũng được; phím mũi tên và phím số vẫn chấm.
   const pct = v => ((v - 1) / 9 * 100).toFixed(1);
   function scoreBar(h, log, date) {
     const v = logScore(log), id = e(h.id), name = e(h.name), low = v !== null && v < LOW_SCORE;
     const reason = log && v !== null && v < LOW_SCORE ? `<p class="score-reason">${hasReason(log) ? `${e([...(log.reason_tags || []), String(log.note || '').split(PLAN_MARK)[0].trim()].filter(Boolean).join(' · '))}` : ''} <button type="button" class="icon-button score-reason-edit" data-habit-action="score-open" data-id="${id}" data-date="${date}" aria-label="${hasReason(log) ? 'Sửa lý do' : 'Ghi lý do'} ${name}" title="${hasReason(log) ? 'Sửa lý do' : 'Ghi lý do'}">${icon('pencil')}</button></p>` : '';
-    return `<div class="score-row"><div class="score-bar ${v === null ? 'empty' : ''} ${low ? 'low' : ''}" role="slider" tabindex="0" aria-label="Điểm ${name}" aria-valuemin="1" aria-valuemax="10" ${v === null ? '' : `aria-valuenow="${v}"`} aria-valuetext="${v === null ? 'Chưa chấm' : v + ' điểm'}" data-score-id="${id}" data-date="${date}" data-saved="${v ?? ''}" style="--p:${v === null ? 0 : pct(v)}%">
-        <span class="score-rail"><span class="score-low-zone"></span><span class="score-fill"></span><span class="score-knob"></span></span><span class="score-ticks" aria-hidden="true">${'<i></i>'.repeat(10)}</span></div>
-      <button type="button" class="score-value ${v === null ? 'none' : low ? 'low' : ''}" data-habit-action="score-open" data-id="${id}" data-date="${date}" aria-label="${v === null ? 'Chấm điểm' : 'Ghi chú hoặc bỏ điểm'} ${name}">${v === null ? '–' : v}</button></div>${reason}`;
+    return `<div class="score-row"><div class="score-bar ${v === null ? 'empty' : ''} ${low ? 'low' : ''}" role="slider" tabindex="0" aria-label="Điểm ${name}" aria-valuemin="1" aria-valuemax="10" ${v === null ? '' : `aria-valuenow="${v}"`} aria-valuetext="${v === null ? 'Chưa chấm' : v + ' điểm'}" data-score-id="${id}" data-date="${date}" data-saved="${v ?? ''}" style="--p:${v === null ? pct(5) : pct(v)}%">
+        <span class="score-rail"><span class="score-low-zone"></span><span class="score-fill"></span><span class="score-ticks" aria-hidden="true">${'<i></i>'.repeat(10)}</span><span class="score-knob"></span></span></div>
+      <button type="button" class="score-value ${v === null ? 'none' : low ? 'low' : ''}" data-habit-action="score-open" data-id="${id}" data-date="${date}" aria-label="${v === null ? 'Chấm điểm' : 'Đổi điểm, ghi chú hoặc bỏ điểm'} ${name}">${v === null ? '–' : v}</button></div>${reason}`;
   }
   const milestoneLine = (h, date) => !backfill && milestoneDue(h, date) ? `<button type="button" class="milestone-call" data-habit-action="milestone" data-id="${e(h.id)}">${icon('sprout')} Đã đến mốc ${targetDays(h)} ngày. Xem lại thói quen này</button>` : '';
   function todayRow({ habit: h, type }, date) {
@@ -157,20 +158,35 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
         <div class="habit-panel-top"><h3>Nhịp sống</h3></div>
         ${lifeEmpty}${groups(life, date)}</div></section>`;
   }
-  // Tấm ghi điểm: dưới 5 hỏi "Điều gì cản trở hôm nay?" và bắt buộc một lý do; từ 5 chỉ là ghi chú không bắt buộc.
+  // Tấm ghi điểm: hàng số 1 đến 10 để chấm bằng một chạm (thay cho kéo, theo WCAG 2.5.7);
+  // dưới 5 hỏi "Điều gì cản trở hôm nay?" và bắt buộc một lý do; từ 5 chỉ là ghi chú không bắt buộc.
   function openScore(h, date, value) {
     const log = habitLog(data(), h.id, date), v = value ?? logScore(log);
-    if (v === null) return;
-    const low = v < LOW_SCORE, tags = log && logScore(log) === v || log && value === undefined ? (log.reason_tags || []) : (log?.reason_tags || []);
+    const low = v !== null && v < LOW_SCORE, tags = log?.reason_tags || [];
     const [note, plan = ''] = String(log?.note || '').split(PLAN_MARK);
-    openDialog(low ? 'Điều gì cản trở hôm nay?' : 'Ghi chú cho điểm hôm nay', `<form id="habit-score-form" class="score-form" data-id="${e(h.id)}" data-date="${date}" data-score="${v}" novalidate>
-      <p class="dialog-copy"><strong>${e(h.name)}</strong>: ${v} điểm${date !== today() ? ', hôm qua' : ''}.</p>
-      ${low ? `<fieldset class="reason-chips"><legend class="sr-only">Lý do</legend>${REASONS.map(r => `<label><input type="checkbox" name="reason" value="${e(r)}" ${tags.includes(r) ? 'checked' : ''}><span>${e(r)}</span></label>`).join('')}</fieldset>` : ''}
+    const picker = `<div class="score-picker" role="radiogroup" aria-label="Điểm ${e(h.name)}">${Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<button type="button" role="radio" class="score-pick ${n < LOW_SCORE ? 'low' : ''} ${n === v ? 'on' : ''}" aria-checked="${n === v}" data-habit-action="score-pick" data-id="${e(h.id)}" data-date="${date}" data-score="${n}">${n}</button>`).join('')}</div>`;
+    const title = v === null ? 'Chấm điểm' : low ? 'Điều gì cản trở hôm nay?' : 'Ghi chú cho điểm hôm nay';
+    openDialog(title, `<form id="habit-score-form" class="score-form" data-id="${e(h.id)}" data-date="${date}" data-score="${v ?? ''}" novalidate>
+      <p class="dialog-copy"><strong>${e(h.name)}</strong>${v === null ? '' : `: ${v} điểm`}${date !== today() ? ', hôm qua' : ''}.</p>
+      ${picker}
+      ${v === null ? '' : `${low ? `<fieldset class="reason-chips"><legend class="sr-only">Lý do</legend>${REASONS.map(r => `<label><input type="checkbox" name="reason" value="${e(r)}" ${tags.includes(r) ? 'checked' : ''}><span>${e(r)}</span></label>`).join('')}</fieldset>` : ''}
       <label for="score-note">${low ? 'Viết thêm' : 'Ghi chú'}</label><textarea id="score-note" name="note" rows="2" maxlength="300" placeholder="${low ? 'Ví dụ: họp đến 19 giờ, chỉ đi bộ 10 phút' : 'Điều gì giúp hôm nay tốt?'}">${e(note.trim())}</textarea>
       ${low ? `<label for="score-plan">Lần sau mình sẽ…</label><input id="score-plan" name="plan" maxlength="150" value="${e(plan.trim())}" placeholder="Ví dụ: đi bộ 10 phút ngay sau bữa trưa">` : ''}
       <p class="habit-form-status" role="alert"></p>
-      <div class="button-row"><button class="primary-button" type="submit">Lưu điểm ${v}</button>${log ? `<button type="button" class="text-button" data-habit-action="score-clear" data-id="${e(h.id)}" data-date="${date}">Bỏ chấm</button>` : ''}</div></form>`);
+      <div class="button-row"><button class="primary-button" type="submit">Lưu điểm ${v}</button>${log ? `<button type="button" class="text-button" data-habit-action="score-clear" data-id="${e(h.id)}" data-date="${date}">Bỏ chấm</button>` : ''}</div>`}</form>`);
     if (low) dialog.querySelector('.reason-chips input')?.focus();
+    else dialog.querySelector('.score-pick.on, .score-pick:nth-child(5)')?.focus();
+  }
+  // Chọn một số trong tấm ghi điểm: từ 5 lưu ngay (giữ ghi chú đang gõ), dưới 5 mở phần lý do ngay trong tấm.
+  function pickScore(h, date, n) {
+    const form = dialog.querySelector('#habit-score-form');
+    if (n < LOW_SCORE) return openScore(h, date, n);
+    const typed = form?.querySelector('#score-note');
+    const log = habitLog(data(), h.id, date);
+    const note = typed ? typed.value.trim() : String(log?.note || '').split(PLAN_MARK)[0].trim();
+    dialog.close();
+    if (log?.score === n && note === String(log?.note || '').split(PLAN_MARK)[0].trim()) return;
+    queue('habit-log', { habit_id: h.id, date, score: n, reason_tags: [], note });
   }
   function submitScore(form) {
     if (!dialog.open || !dialog.contains(form)) return;
@@ -201,21 +217,56 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
       if (changed) { box.classList.remove('tick'); void box.offsetWidth; box.classList.add('tick'); }
     }
   }
+  // Chống chạm nhầm khi cuộn (15/12/2026). Thanh để touch-action: pan-y nên lướt dọc luôn là cuộn trang,
+  // và trình duyệt tự gửi pointercancel khi cuộn bắt đầu. Trên màn cảm ứng chỉ núm tròn (vùng chạm 44 px) mới kéo được,
+  // và chỉ bắt đầu kéo khi ngón tay đi ngang rõ ràng, hoặc giữ yên trên núm một nhịp ngắn. Chạm chỗ khác trên thanh: không làm gì.
+  const DRAG_SLOP = 8, HOLD_MS = 280;
+  let activeDrag = null;
+  function onKnob(bar, event) {
+    const knob = bar.querySelector('.score-knob').getBoundingClientRect();
+    const cx = knob.left + knob.width / 2, cy = knob.top + knob.height / 2;
+    return Math.abs(event.clientX - cx) <= 24 && Math.abs(event.clientY - cy) <= 24;
+  }
+  // Khi đang kéo thật thì chặn cuộn trang nếu ngón tay trôi lên xuống (iPhone cần touchmove không thụ động).
+  if (typeof document !== 'undefined') document.addEventListener('touchmove', event => { if (activeDrag?.live) event.preventDefault(); }, { passive: false });
   function pointerDown(event) {
-    const bar = event.target.closest?.('.score-bar'); if (!bar || event.button > 0) return false;
-    event.preventDefault(); bar.focus({ preventScroll: true });
-    try { bar.setPointerCapture(event.pointerId); } catch { /* Old Safari: move events still reach the document. */ }
-    let v = valueAt(bar, event.clientX); paint(bar, v); bar.classList.add('dragging');
-    const move = ev => { bar.classList.add('moving'); v = valueAt(bar, ev.clientX); paint(bar, v); };
-    const up = ev => {
-      bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); bar.removeEventListener('pointercancel', up); bar.classList.remove('dragging', 'moving');
-      if (ev.type === 'pointercancel') return rerender();
+    const bar = event.target.closest?.('.score-bar'); if (!bar || event.button > 0 || !event.isPrimary) return false;
+    const mouse = event.pointerType === 'mouse';
+    if (!mouse && !onKnob(bar, event)) return false;
+    if (mouse) event.preventDefault();
+    const start = { x: event.clientX, y: event.clientY }, saved = bar.dataset.saved === '' ? null : Number(bar.dataset.saved);
+    let v = saved, live = false, timer = 0;
+    const drag = { bar, live: false }; activeDrag = drag;
+    const goLive = () => {
+      if (live) return; live = drag.live = true; clearTimeout(timer);
+      try { bar.setPointerCapture(event.pointerId); } catch { /* Old Safari: move events still reach the document. */ }
+      bar.focus({ preventScroll: true }); bar.classList.add('dragging');
+    };
+    bar.classList.add('pressing');
+    if (mouse) { goLive(); v = valueAt(bar, event.clientX); paint(bar, v); }
+    else timer = setTimeout(goLive, HOLD_MS); // Giữ yên trên núm một nhịp: núm to lên báo đã nhận, rồi kéo đi đâu cũng được.
+    const move = ev => {
+      if (ev.pointerId !== event.pointerId) return;
+      if (!live) {
+        const dx = Math.abs(ev.clientX - start.x), dy = Math.abs(ev.clientY - start.y);
+        if (dy > DRAG_SLOP && dy >= dx) return end(ev, true); // Đi dọc trước: đó là cuộn trang, bỏ qua.
+        if (dx < DRAG_SLOP || dx < dy * 1.2) return;
+        goLive();
+      }
+      bar.classList.add('moving'); v = valueAt(bar, ev.clientX); paint(bar, v);
+    };
+    const end = (ev, cancel = ev.type === 'pointercancel') => {
+      clearTimeout(timer);
+      window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', end); window.removeEventListener('pointercancel', end);
+      bar.classList.remove('pressing', 'dragging', 'moving');
+      if (activeDrag === drag) activeDrag = null;
+      if (cancel || !live || v === null || v === saved) { if (live && v !== saved) rerender(); return; }
       // Nuốt cú click ngay sau khi thả tay, để tấm lý do vừa mở không bị đóng bởi chính cú chạm này.
       const swallow = e2 => { e2.stopPropagation(); e2.preventDefault(); };
       document.addEventListener('click', swallow, { capture: true, once: true });
       setTimeout(() => { document.removeEventListener('click', swallow, { capture: true }); commitScore(habit(bar.dataset.scoreId), bar.dataset.date, v); }, 0);
     };
-    bar.addEventListener('pointermove', move); bar.addEventListener('pointerup', up); bar.addEventListener('pointercancel', up);
+    window.addEventListener('pointermove', move); window.addEventListener('pointerup', end); window.addEventListener('pointercancel', end);
     return true;
   }
   function keyDown(event) {
@@ -499,7 +550,8 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
       if (old?.kept === want && old.date === date) return;
       return queue('habit-review', { habit_id: h.id, date, kind: 'weekly', kept: want });
     }
-    if (action === 'score-open') { const log = habitLog(data(), h.id, el.dataset.date); return log ? openScore(h, el.dataset.date) : document.querySelector(`.score-bar[data-score-id="${CSS.escape(h.id)}"]`)?.focus(); }
+    if (action === 'score-open') return openScore(h, el.dataset.date);
+    if (action === 'score-pick') return pickScore(h, el.dataset.date, Number(el.dataset.score));
     if (action === 'score-clear') { dialog.close(); return queue('habit-log', { habit_id: h.id, date: el.dataset.date, status: null }); }
     if (action === 'select') { if (selected.has(h.id)) selected.delete(h.id); else selected.add(h.id); rerender(); return requestAnimationFrame(() => document.querySelector(`[data-habit-id="${CSS.escape(h.id)}"] .habit-box`)?.focus()); }
     if (action === 'graduate') { dialog.close(); return graduate(h); }

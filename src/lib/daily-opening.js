@@ -1,6 +1,6 @@
 import { dailyPlace, DAILY_PLACES } from './daily-places.js';
 import { shatterPhoto } from './opening-shatter.js';
-import { installOpeningStory, loadOpeningStory } from './opening-story.js';
+import { fillStory, loadOpeningStory } from './opening-story.js';
 
 const PREFIX = 'super-day:opening:v1:';
 const STORY_REQUEST_TIMEOUT = 12000;
@@ -41,6 +41,7 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     const key = PREFIX + account + ':' + date;
     const isStory = account.startsWith('account:');
     if ((!manual && hasSeen(key)) || (manual && !isStory)) return;
+    if (isStory) { showStory({ key, account, date, manual }); return; }
 
     const dialog = document.createElement('dialog');
     dialog.className = 'daily-opening';
@@ -62,16 +63,8 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     const canvas = dialog.querySelector('canvas');
     const image = dialog.querySelector('img');
     let position = [0.5, 0.5];
-    let reader;
 
-    function openDialog() {
-      if (current !== opening) return;
-      if (!matches(opening) || (!manual && hasSeen(key)) || document.hidden) { close(opening); return; }
-      document.body.append(dialog);
-      dialog.showModal();
-      background.inert = true;
-      document.documentElement.classList.add('has-daily-opening');
-    }
+    function openDialog() { present(opening); }
 
     function paintPlace(place) {
       dialog.dataset.place = place.id;
@@ -115,52 +108,73 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
     button.addEventListener('click', dismiss);
     dialog.addEventListener('cancel', event => {
       event.preventDefault();
-      if (opening.started) return;
-      if (manual || !reader?.back()) {
-        if (isStory) dismiss();
-        else close(opening);
-      }
+      if (!opening.started) close(opening);
     });
 
-    if (!isStory) {
-      const place = dailyPlace(date);
-      if (!place) { close(opening); return; }
-      paintPlace(place);
-      position = place.position;
-      image.style.objectPosition = position.map(part => part * 100 + '%').join(' ');
-      opening.timer = setTimeout(() => close(opening), 1600);
-      image.src = new URL(place.image, document.baseURI);
-      image.decode().then(() => {
-        clearTimeout(opening.timer);
-        image.hidden = false;
-        openDialog();
-      }).catch(() => close(opening));
-      return;
-    }
+    const place = dailyPlace(date);
+    if (!place) { close(opening); return; }
+    paintPlace(place);
+    position = place.position;
+    image.style.objectPosition = position.map(part => part * 100 + '%').join(' ');
+    opening.timer = setTimeout(() => close(opening), 1600);
+    image.src = new URL(place.image, document.baseURI);
+    image.decode().then(() => {
+      clearTimeout(opening.timer);
+      image.hidden = false;
+      openDialog();
+    }).catch(() => close(opening));
+  }
 
-    dialog.classList.add('daily-story-cover');
-    paintPlace({ id: '', name: 'Câu chuyện hôm nay', country: '', address: '', keywords: [] });
-    const status = document.createElement('p');
-    status.className = 'opening-story-status';
-    status.setAttribute('role', 'status');
-    copy.append(status);
-    const retry = document.createElement('button');
-    retry.type = 'button';
-    retry.className = 'opening-story-trigger';
-    retry.textContent = 'Thử lại';
-    retry.hidden = true;
-    // Mở app là thấy câu chuyện ngay (anh chốt 14/12/2026 6:43): một nút Đọc tiếp, chạm chỗ khác là vào Hôm nay.
-    const lead = document.createElement('p');
-    lead.className = 'opening-story-lead';
-    lead.hidden = true;
-    copy.append(lead, retry);
-    openDialog();
+  function present(opening) {
+    if (current !== opening) return false;
+    if (!matches(opening) || (!opening.manual && hasSeen(opening.key)) || document.hidden) { close(opening); return false; }
+    document.body.append(opening.dialog);
+    opening.dialog.showModal();
+    background.inert = true;
+    document.documentElement.classList.add('has-daily-opening');
+    return true;
+  }
+
+  // Câu chuyện hôm nay (15/12/2026): một trang đọc tràn viền, ảnh ở trên, toàn bộ chữ ở dưới, cuộn để đọc tiếp.
+  // Không còn bìa cắt một khúc và nút Đọc tiếp. Nút đóng nổi ở góc trên, nút Vào Hôm nay ở cuối bài.
+  function showStory({ key, account, date, manual }) {
+    const dialog = document.createElement('dialog');
+    dialog.className = 'daily-opening daily-story';
+    dialog.setAttribute('aria-labelledby', 'opening-story-title');
+    dialog.dataset.date = date;
+    dialog.innerHTML = `<div class="story-sheet"><div class="story-hero"><div class="story-hero-blank"></div></div>
+      <article class="story-article"><p class="story-kicker" hidden></p><h1 id="opening-story-title" tabindex="-1">Câu chuyện hôm nay</h1>
+      <p class="story-subtitle" hidden></p><p class="opening-story-status" role="status"></p>
+      <button type="button" class="story-retry" hidden>Thử lại</button><div class="opening-story-body"></div>
+      <footer class="story-sources"></footer><button type="button" class="story-done" hidden>Vào Hôm nay</button></article></div>
+      <button type="button" class="story-close" aria-label="Về Hôm nay" title="Về Hôm nay"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>`;
+    const opening = { dialog, key, account, date, manual, started: false };
+    current = opening;
+    const status = dialog.querySelector('.opening-story-status');
+    const retry = dialog.querySelector('.story-retry');
+    const heading = dialog.querySelector('h1');
+
+    function dismiss() {
+      if (opening.started || current !== opening) return;
+      opening.started = true;
+      opening.request?.abort();
+      seen.add(key);
+      try { localStorage.setItem(key, '1'); } catch { /* In-memory fallback. */ }
+      close(opening);
+      if (!manual) enterToday();
+    }
+    dialog.querySelector('.story-close').addEventListener('click', dismiss);
+    dialog.querySelector('.story-done').addEventListener('click', dismiss);
+    dialog.addEventListener('cancel', event => { event.preventDefault(); dismiss(); });
+    if (!present(opening)) return;
+    heading.focus({ preventScroll: true });
 
     async function load() {
-      if (current !== opening || opening.started || reader || retry.disabled) return;
+      if (current !== opening || opening.started || dialog.dataset.story || retry.disabled) return;
       const request = new AbortController();
       opening.request = request;
       retry.disabled = true;
+      retry.hidden = true;
       status.hidden = false;
       status.textContent = '…';
       const timeout = setTimeout(() => request.abort(), STORY_REQUEST_TIMEOUT);
@@ -169,42 +183,18 @@ export function createDailyOpening({ background, getContext, enterToday, onClose
         if (current !== opening || opening.started) return;
         if (!story) throw new Error('No story available');
         const knownPlace = DAILY_PLACES.find(place => place.image === story.image_url);
-        position = knownPlace?.position ?? [0.5, 0.5];
-        paintPlace({
-          id: story.id, name: knownPlace?.name || story.title,
-          country: knownPlace?.country || story.location_or_lifespan || '', address: '', keywords: [],
-        });
         dialog.dataset.story = story.id;
         status.hidden = true;
-        retry.hidden = true;
-        const first = story.story_markdown.split(/\n\s*\n/).map(part => part.replace(/\n/g, ' ').trim()).find(Boolean) || '';
-        lead.textContent = first;
-        lead.hidden = !first;
-        reader = installOpeningStory(dialog, story, () => dismiss());
-        if (manual) reader.open();
-        else if (document.activeElement === retry) reader.trigger.focus();
-
-        if (story.photo) {
-          image.style.objectPosition = position.map(part => part * 100 + '%').join(' ');
-          image.src = story.photo;
-          image.decode().then(() => {
-            if (current !== opening || opening.started) return;
-            image.hidden = false;
-            dialog.classList.add('has-story-photo');
-          }).catch(() => {});
-        }
+        fillStory(dialog, story, { name: knownPlace?.name, country: knownPlace?.country, position: knownPlace?.position });
       } catch {
         if (current !== opening || opening.started) return;
-        status.textContent = navigator.onLine
-          ? 'Chưa tải được câu chuyện.'
-          : 'Đang ngoại tuyến.';
+        status.textContent = navigator.onLine ? 'Chưa tải được câu chuyện.' : 'Đang ngoại tuyến.';
         retry.hidden = false;
       } finally {
         clearTimeout(timeout);
         retry.disabled = false;
       }
     }
-
     retry.addEventListener('click', load);
     void load();
   }

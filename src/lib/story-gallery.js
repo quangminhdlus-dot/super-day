@@ -22,10 +22,10 @@ function addCredit(caption, label, href) {
   caption.append(link);
 }
 
-export function createStoryGallery(story) {
+export function createStoryGallery(story, position) {
   const cover = story.photo && {
     image: story.photo, source: story.image_source, artist: story.image_credit,
-    license: story.image_license, alt: story.title,
+    license: story.image_license, alt: story.title, position,
   };
   const sameSource = sourceKey(cover?.source || '');
   const extras = (storyGalleryImages[story.id] || []).filter(photo => sourceKey(photo.source) !== sameSource);
@@ -38,9 +38,10 @@ export function createStoryGallery(story) {
     <div class="story-gallery-controls" hidden>
       <button type="button" aria-label="Ảnh trước">‹</button>
       <button type="button" aria-label="Ảnh sau">›</button>
-    </div>`;
+    </div><div class="story-gallery-dots" aria-hidden="true"></div>`;
   const track = gallery.firstElementChild;
-  const controls = gallery.lastElementChild;
+  const controls = track.nextElementSibling;
+  const dots = gallery.lastElementChild;
   const [prev, next] = controls.children;
 
   function index() {
@@ -57,6 +58,9 @@ export function createStoryGallery(story) {
     });
     gallery.hidden = total === 0;
     controls.hidden = total < 2;
+    dots.hidden = total < 2;
+    if (dots.children.length !== total) dots.replaceChildren(...Array.from({ length: total }, () => document.createElement('i')));
+    Array.from(dots.children).forEach((dot, i) => dot.classList.toggle('on', i === current));
     prev.disabled = current === 0;
     next.disabled = current >= total - 1;
   }
@@ -72,8 +76,9 @@ export function createStoryGallery(story) {
     const image = document.createElement('img');
     image.className = 'opening-story-illustration';
     image.alt = photo.caption || photo.alt;
-    image.loading = 'lazy';
+    image.loading = track.children.length ? 'lazy' : 'eager';
     image.decoding = 'async';
+    if (photo.position) image.style.objectPosition = photo.position.map(part => part * 100 + '%').join(' ');
     const caption = document.createElement('figcaption');
     addCredit(caption, photo.caption);
     addCredit(caption, photo.artist || (photo.source ? 'Nguồn ảnh' : ''), photo.source);

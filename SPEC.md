@@ -61,6 +61,8 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 | **Còn dang dở ở Hành trình** chỉ liệt kê việc ghi đi ghi lại từ hai ngày (trước hôm nay) mà chưa lần nào xong, gom theo tên, kèm số lần và lý do; bỏ mục "Một chút chú ý" vì trùng | Anh nêu 14/12/2026 6:43 | 14/12/2026 6:43 |
 | **Màn mở đầu**: mở app là thấy câu chuyện ngay (ảnh, tên, đoạn đầu), chỉ một nút Đọc tiếp; chạm chỗ khác vào thẳng Hôm nay; trong bài đọc, nút ‹ Về Hôm nay. Hôm nay luôn có nút Câu chuyện hôm nay | Anh nêu 14/12/2026 6:43 | 14/12/2026 6:43 |
 | **Trải nghiệm chạm và chuyển động**: không đổi chức năng nào; thêm hiệu ứng đúng chỗ vừa đổi (ô việc vừa xong nảy và vẽ dấu tích, thanh tiến độ chạy tới, thanh điểm lướt tới chỗ chạm, núm to lên khi kéo, ô số nảy theo từng nấc, con số đếm nảy), nút bấm lún nhẹ, hai thẻ Thói quen rèn luyện và Nhịp sống có nền trượt, hộp thoại hiện mềm, chuyển màn mờ chéo với vệt chọn trượt, vuốt nhanh mà ngắn vẫn mở thẻ, thanh trên cùng mờ khi cuộn, xong cả ba việc thì nút Khép lại ngày chuyển màu chính, sắc nền đầu trang đổi theo bảy buổi trong ngày theo giờ của tài khoản. Máy bật Giảm chuyển động thì bỏ mọi chuyển dịch | Anh giao 14/12/2026 7:27 (nâng cấp trải nghiệm, tự đề xuất, tự phản biện ba vòng rồi làm luôn) | 14/12/2026 7:27 |
+| **Chống chạm nhầm thanh điểm**: trên màn cảm ứng chỉ kéo được từ núm tròn (vùng chạm 44 điểm ảnh), và chỉ khi ngón tay đi ngang rõ ràng hoặc giữ yên trên núm khoảng 0,28 giây (núm to lên báo đã nhận). Lướt dọc, kể cả bắt đầu ngay trên thanh hay trên núm, luôn là cuộn trang; chạm vào thanh ngoài núm không làm gì. Chạm ô số mở hàng số 1 đến 10 để chấm bằng một chạm (thay cho kéo, theo WCAG 2.5.7); dưới 5 thì phần lý do hiện ngay trong tấm. Chuột trên máy tính bấm chỗ nào trên thanh cũng chấm; phím mũi tên và phím số giữ nguyên. Thanh mảnh hơn: rãnh 4 điểm ảnh, núm 18 điểm ảnh, ô số chỉ còn con số gọn, chưa chấm thì núm nét đứt ở giữa thanh | Anh nêu 15/12/2026 6:38 (giờ Việt Nam), giao tự nghiên cứu và làm luôn | 15/12/2026 |
+| **Câu chuyện hôm nay là trang đọc tràn viền**: mở ra là thấy ảnh tràn hết bề ngang ở trên (vuốt ngang để xem các ảnh khác, có chấm vị trí), bên dưới là nơi chốn, tên, tiêu đề phụ và toàn bộ bài, cuộn xuống để đọc tiếp; bỏ bìa cắt một khúc và nút Đọc tiếp. Nút đóng tròn nổi ở góc trên (tránh tai thỏ), cuối bài có nguồn và nút Vào Hôm nay. Thay cho dòng "Màn mở đầu" ở trên | Anh nêu 15/12/2026 6:38 | 15/12/2026 |
 
 ## Hướng đã loại và vì sao
 
@@ -74,6 +76,10 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 - Rung khi chạm trên iPhone (14/12/2026): web không có lệnh rung trên iPhone; mẹo dùng công tắc ẩn đã bị Apple chặn từ iOS 26.5, máy tính Windows không rung. Không làm.
 - Vuốt trái phải để đổi giữa Thói quen rèn luyện và Nhịp sống, hoặc giữa hôm nay và hôm qua (14/12/2026): đụng với kéo thanh điểm và vuốt thẻ Nhịp sống, dễ chạm nhầm. Thay bằng nền trượt khi chạm thẻ.
 - Âm thanh khi tích (14/12/2026): iPhone thường để im lặng, nghe nhiều lần trong ngày dễ phiền.
+- Thanh điểm chỉ kéo được sau khi giữ lâu, chạm ở đâu cũng được (15/12/2026): mỗi ngày chấm nhiều thói quen nên lần nào cũng phải chờ là chậm; giữ lâu trên iPhone dễ bật kính lúp chọn chữ; thao tác ẩn khó đoán. Giữ lại một phần: giữ yên trên núm là một cách bắt đầu kéo.
+- Thanh điểm chỉ chấm khi chạm nhẹ (bỏ kéo) (15/12/2026): trình duyệt tự bỏ cú chạm khi đang cuộn, nhưng một cú chạm lỡ tay lúc đọc vẫn đổi điểm, đúng điều anh không muốn.
+- Mười nút số nằm ngang thay cho thanh (15/12/2026): mười nút đủ vùng chạm 44 điểm ảnh cần khoảng 440 điểm ảnh, không vừa màn 320 và không mảnh như anh muốn; hàng số chỉ dùng trong tấm chấm điểm.
+- Hỏi lại hoặc hiện nút Hoàn tác sau mỗi lần đổi điểm (15/12/2026): thêm một bước cho mọi lần chấm đúng, trong khi gốc rễ là thanh nhận nhầm cú lướt.
 
 ## Câu chuyện người dùng theo ưu tiên
 

@@ -156,23 +156,25 @@ test('the Vietnam daily story can retry, be reopened and be read on a second dev
   await signIn();
   await expect(intro).toHaveAttribute('data-date', '2026-11-27');
   await expect(intro.getByRole('status')).toHaveText('…');
-  await expect(intro.locator('.opening-photo')).toBeHidden();
+  await expect(intro.locator('.story-hero-blank')).toBeVisible();
   releaseStory();
   await expect(intro.getByRole('status')).toContainText('Chưa tải được câu chuyện');
   await intro.getByRole('button', { name: 'Thử lại' }).tap();
   await expect(intro).toHaveAttribute('data-story', 'DL-06');
-  await expect(intro.locator('.opening-photo')).toHaveAttribute('src', /machu-picchu\.webp$/);
   await page.reload();
   await expect(intro).toHaveAttribute('data-story', 'DL-06');
-  // Mở app là thấy câu chuyện (anh chốt 14/12/2026 6:43): đoạn đầu hiện ngay, chỉ một nút Đọc tiếp.
-  await expect(intro.locator('.opening-story-lead')).toHaveText('Đoạn thứ nhất.');
-  await expect(intro.locator('.opening-copy button:visible')).toHaveText(['Đọc tiếp']);
-  await page.screenshot({ path: 'work/screenshots/tinh-gian/mo-dau-390.png' });
-  const readStory = intro.getByRole('button', { name: 'Đọc tiếp' });
-  await readStory.tap();
-  await expect(intro.getByRole('heading', { name: story.subtitle })).toBeFocused();
+  // Trang đọc tràn viền (15/12/2026): mở ra là thấy ảnh ở trên và toàn bộ bài ở dưới, không còn nút Đọc tiếp.
+  await expect(intro.getByRole('heading', { level: 1 })).toHaveText(story.title);
+  await expect(intro.getByRole('heading', { level: 1 })).toBeFocused();
+  await expect(intro.locator('.story-subtitle')).toHaveText(story.subtitle);
+  await expect(intro.getByRole('button', { name: 'Đọc tiếp' })).toHaveCount(0);
   await expect(intro.locator('.opening-story-body p')).toHaveText(['Đoạn thứ nhất.', 'Đoạn thứ hai.', 'Dư âm câu chuyện.']);
-  await expect(intro.getByRole('link', { name: 'Giấy phép ảnh' })).toHaveAttribute('href', story.image_license);
+  await expect(intro.locator('.opening-story-illustration').first()).toHaveAttribute('src', /machu-picchu\.webp$/);
+  const hero = await intro.locator('.story-gallery-track').boundingBox();
+  expect(hero.x).toBe(0);
+  expect(hero.y).toBe(0);
+  expect(hero.width).toBe(440);
+  await expect(intro.getByRole('link', { name: 'Giấy phép ảnh' }).first()).toHaveAttribute('href', story.image_license);
   const gallery = intro.getByRole('region', { name: 'Ảnh câu chuyện' });
   await expect(gallery.getByRole('img', { name: 'Machu Picchu' })).toBeVisible();
   await expect(gallery.getByText(/^Ảnh \d+\s*\/\s*\d+$/)).toHaveCount(0);
@@ -198,12 +200,12 @@ test('the Vietnam daily story can retry, be reopened and be read on a second dev
   await intro.getByRole('button', { name: 'Về Hôm nay' }).tap();
   await expect(intro).toHaveCount(0);
   await page.getByRole('button', { name: 'Câu chuyện hôm nay' }).tap();
-  await expect(intro.getByRole('heading', { name: story.subtitle })).toBeVisible();
-  await intro.getByRole('button', { name: 'Về Hôm nay' }).tap();
+  await expect(intro.locator('.story-subtitle')).toHaveText(story.subtitle);
+  await intro.getByRole('button', { name: 'Vào Hôm nay' }).tap();
   await expect(intro).toHaveCount(0);
   await page.context().setOffline(true);
   await page.getByRole('button', { name: 'Câu chuyện hôm nay' }).tap();
-  await expect(intro.getByRole('heading', { name: story.subtitle })).toBeVisible();
+  await expect(intro.locator('.story-subtitle')).toHaveText(story.subtitle);
   await intro.getByRole('button', { name: 'Về Hôm nay' }).tap();
   await page.context().setOffline(false);
   await page.reload();
@@ -231,8 +233,7 @@ test('the Vietnam daily story can retry, be reopened and be read on a second dev
     await other.goto(new URL('./', page.url()).href);
     const otherIntro = other.locator('.daily-opening[open]');
     await expect(otherIntro).toHaveAttribute('data-story', 'DL-06');
-    await otherIntro.getByRole('button', { name: 'Đọc tiếp' }).click();
-    await expect(otherIntro.getByRole('heading', { name: story.subtitle })).toBeVisible();
+    await expect(otherIntro.locator('.story-subtitle')).toHaveText(story.subtitle);
     await expect(otherIntro.getByRole('img', { name: 'Khu nhà đá bên trong Machu Picchu' })).toBeVisible();
     await expect(otherIntro.getByRole('link', { name: 'Nguồn câu chuyện' })).toHaveAttribute('href', story.sources[0]);
   } finally { await desktop.close(); }
