@@ -2,6 +2,13 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 17/12/2026: Đường cong Lối sống chạy theo ngày (mục Tuần) và theo tuần (mục Tháng)
+
+- Gốc rễ: `lifestyleSeries(data, end, unit, 12)` dùng chính `unit` của thanh chọn khoảng làm bước của mỗi điểm và lùi 12 bước từ hôm nay, nên mục Tuần vẽ 12 tuần, mục Tháng vẽ 12 tháng, và đường cong không đi theo khoảng đang xem.
+- Sửa ở gốc: `lifestyleSeries(data, from, to, unit)` nay nhận đúng khoảng đang xem. `week` cho 7 điểm ngày; `month` cho các tuần thứ Hai đến Chủ nhật cắt theo ranh tháng (4 đến 6 điểm). Nhãn trục: T2 đến CN, hoặc ngày đầu tuần như 7/12. `aria-label` ghi "theo ngày" hoặc "theo tuần".
+- Đã rà: Hành trình chỉ có hai khoảng Tuần và Tháng (không có Quý, Năm). Vòng tỉ lệ, lịch Nhịp thực hiện, điểm từng thói quen đều tính trên đúng khoảng đang xem, không có lỗi cùng gốc.
+- Không đổi cơ sở dữ liệu. Kiểm thử: `tests/domain.test.mjs`, `tests/ui/bieu-do-ngay-tuan.spec.mjs` (390, 320, 1440). Ảnh: thư mục dự án `super-day/bieu-do-ngay-tuan/`.
+
 ## 15/12/2026: Chống chạm nhầm thanh điểm, Câu chuyện hôm nay tràn viền
 
 - Gốc rễ chạm nhầm: `.score-bar` cũ đặt `touch-action: none` trên cả dải cao 44 điểm ảnh rộng hết thẻ, và `pointerDown` chấm ngay khi ngón tay chạm xuống. Vì vậy mọi cú lướt dọc bắt đầu trên thanh vừa không cuộn được trang vừa đổi điểm.

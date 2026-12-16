@@ -276,9 +276,12 @@ test('Hành trình: điểm lối sống theo tuần và tháng, đường cong 
   assert.deepEqual([week.lifestyle, week.previous, week.delta, week.scored], [7, 4, 3, 2]);
   const month = periodSummary(data, '2026-12-01', '2026-12-31', 'month');
   assert.deepEqual([month.lifestyle, month.previous], [6, 2]);
-  const series = lifestyleSeries(data, '2026-12-13', 'week', 12);
-  assert.equal(series.length, 12);
-  assert.deepEqual(series.slice(-2).map(p => [p.from, p.value]), [['2026-11-30', 4], ['2026-12-07', 7]]);
-  const months = lifestyleSeries(data, '2026-12-13', 'month', 3);
-  assert.deepEqual(months.map(p => [p.from, p.to, p.value]), [['2026-10-01', '2026-10-31', null], ['2026-11-01', '2026-11-30', 2], ['2026-12-01', '2026-12-31', 6]]);
+  // Anh chốt 17/12/2026: theo tuần mỗi điểm là một ngày, theo tháng mỗi điểm là một tuần (cắt theo ranh tháng).
+  const days = lifestyleSeries(data, '2026-12-07', '2026-12-13', 'week');
+  assert.deepEqual(days.map(p => [p.from, p.to, p.value]), [['2026-12-07', '2026-12-07', 6], ['2026-12-08', '2026-12-08', 8], ['2026-12-09', '2026-12-09', null], ['2026-12-10', '2026-12-10', null], ['2026-12-11', '2026-12-11', null], ['2026-12-12', '2026-12-12', null], ['2026-12-13', '2026-12-13', null]]);
+  const weeks = lifestyleSeries(data, '2026-12-01', '2026-12-31', 'month');
+  assert.deepEqual(weeks.map(p => [p.from, p.to, p.value]), [['2026-12-01', '2026-12-06', 4], ['2026-12-07', '2026-12-13', 7], ['2026-12-14', '2026-12-20', null], ['2026-12-21', '2026-12-27', null], ['2026-12-28', '2026-12-31', null]]);
+  const nov = lifestyleSeries(data, '2026-11-01', '2026-11-30', 'month');
+  assert.deepEqual([nov[0].from, nov[0].to, nov.at(-1).from, nov.at(-1).to, nov.length], ['2026-11-01', '2026-11-01', '2026-11-30', '2026-11-30', 6]);
+  assert.equal(nov.find(p => p.from <= '2026-11-20' && p.to >= '2026-11-20').value, 2);
 });
