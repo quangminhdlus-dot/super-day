@@ -274,14 +274,17 @@ export function periodSummary(data, from, to, unit = 'week') {
   }).filter(r => r.avg !== null || isTraining(r.habit)).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
   return { from, to, lifestyle, previous, delta: lifestyle !== null && previous !== null ? Math.round((lifestyle - previous) * 10) / 10 : null, scored, due, rows };
 }
-// Đường cong lối sống: n điểm theo tuần (thứ Hai đến Chủ nhật) hoặc theo tháng, kết thúc ở khoảng chứa ngày end.
-export function lifestyleSeries(data, end, unit = 'week', n = 12) {
+// Đường cong lối sống (anh chốt 17/12/2026): mỗi điểm nhỏ hơn mục đang xem một bậc. Theo tuần thì mỗi điểm là một ngày
+// (7 điểm, thứ Hai đến Chủ nhật); theo tháng thì mỗi điểm là một tuần thứ Hai đến Chủ nhật, cắt theo ranh tháng để
+// các điểm cộng lại đúng bằng điểm của tháng. Ngày chưa tới hoặc chưa chấm là null (đường cong ngắt ở đó).
+export function lifestyleSeries(data, from, to, unit = 'week') {
   const out = [];
-  for (let i = n - 1; i >= 0; i -= 1) {
-    const from = unit === 'month' ? shiftMonth(end, -i) : shiftDate(weekDates(end)[0], -7 * i);
-    const to = unit === 'month' ? monthEnd(from) : shiftDate(from, 6);
-    out.push({ from, to, value: lifestyleScore(data, from, to) });
-  }
+  if (unit === 'month') {
+    for (let start = weekDates(from)[0]; start <= to; start = shiftDate(start, 7)) {
+      const a = start < from ? from : start, end = shiftDate(start, 6), b = end > to ? to : end;
+      out.push({ from: a, to: b, value: lifestyleScore(data, a, b) });
+    }
+  } else for (let d = from; d <= to; d = shiftDate(d, 1)) out.push({ from: d, to: d, value: lifestyleScore(data, d, d) });
   return out;
 }
 // "Còn dang dở" ở Hành trình: việc ghi đi ghi lại từ hai ngày trước hôm nay mà chưa lần nào xong.
