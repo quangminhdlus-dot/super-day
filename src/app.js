@@ -16,6 +16,7 @@ import { createDailyOpening } from './lib/daily-opening.js';
 import { createWorkspace } from './lib/workspace.js';
 import { createCalendarReminders } from './lib/calendar-reminders.js';
 import { createMotion, dayPart, hourIn } from './lib/motion.js';
+import { createSound } from './lib/sound.js';
 
 installViewportGuard(document);
 
@@ -84,7 +85,17 @@ const workspace = createWorkspace({
 });
 installRoadmapDrag(document, workspace.movePhase);
 installSwipeActions(document);
-const motion = createMotion(window);
+const sound = createSound(window);
+const motion = createMotion(window, { sound });
+// Âm thanh khi thao tác (17/12/2026): đổi thẻ, vuốt thẻ, mời xem lại mốc, từng nấc khi kéo thanh điểm.
+document.addEventListener('click', event => {
+  const at = selector => event.target?.closest?.(selector);
+  if (at('.swipe-action')) sound.play('swipe');
+  else if (at('[data-habit-action="milestone"]')) sound.play('milestone');
+  else if (at('[data-habit-action="tab"], .segmented button')) sound.play('tab');
+}, { capture: true });
+document.addEventListener('score-tick', event => sound.play('tick', event.detail));
+let motionDir = 0; // Hướng của lần vẽ lại kế tiếp: 1 là tiến (màn bên phải, khoảng sau), -1 là lùi.
 const habits = createHabitsView({ data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), icon, e, openDialog, dialog, toast, rerender: () => render() });
 const opening = createDailyOpening({
   background: app,
@@ -136,6 +147,7 @@ function celebrateClosedDayOnce(date) {
   celebratedDays.add(key);
   try { localStorage.setItem(key, '1'); } catch { /* Continue in memory. */ }
   celebrate('day', window.innerWidth * .5, window.innerHeight * .49);
+  sound.play('closeDay');
 }
 
 function celebrate(kind, x, y) {
@@ -214,11 +226,14 @@ function mainScroller() {
 function navigate(view, panel = 'overview') {
   if (!Object.hasOwn(viewLabels, view)) return;
   if (view === 'settings' && state.view !== 'settings') settingsBack = { view: state.view, panel: state.journeyMode };
+  const from = state.view;
   state.view = view;
   state.journeyMode = panel;
   state.selectedDate = null;
   updateLocation();
-  motion.transition(() => { render(); scrollToTop(); });
+  motionDir = motion.direction(from, view);
+  if (from !== view) sound.play('nav');
+  motion.transition(() => { render(); scrollToTop(); }, from, view);
   syncWorkspaceView();
 }
 function syncWorkspaceView() {
@@ -388,7 +403,7 @@ function settingsPage() {
   const reminders = ['morning', 'noon', 'evening'].map(kind => state.data.reminders.find(reminder => reminder.kind === kind)).filter(Boolean);
   const pushLabel = state.demo ? 'Đăng nhập để nhận nhắc nhở' : state.pushStatus || 'Đang chuẩn bị kết nối…';
   return `<div class="page-heading simple settings-heading"><div><h1>Cài đặt</h1></div></div><div class="settings-layout"><div class="main-column"><section class="panel settings-section account-section"><div class="section-title-icon"><span class="profile-emblem">${icon('person')}</span><h2 class="sr-only">Tài khoản</h2></div><div class="profile-fields"><div class="setting-row profile-email"><span>Email</span><strong>${state.demo ? 'Chưa đăng nhập' : e(state.user.email)}</strong></div><label class="setting-row profile-name" for="display-name"><span>Tên</span><input id="display-name" data-profile="display_name" maxlength="80" value="${e(state.data.profile.display_name)}" placeholder="Bạn muốn được gọi là gì?"></label></div><details class="account-options" ${document.querySelector('.account-options[open]') ? 'open' : ''}><summary>Tuỳ chọn tài khoản</summary><label class="setting-row" for="timezone"><span>Múi giờ</span><select id="timezone" data-profile="timezone">${[...new Set([DEFAULT_ZONE, state.data.profile.timezone, 'Asia/Bangkok', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'])].map(z => `<option ${z === state.data.profile.timezone ? 'selected' : ''} value="${z}">${z === DEFAULT_ZONE ? 'Việt Nam (GMT+7)' : z.replaceAll('_', ' ')}</option>`).join('')}</select></label></details>${state.demo ? '<button class="primary-button" data-action="login">Đăng nhập bằng email '+icon('arrow')+'</button>' : '<div class="password-settings"><button class="secondary-button" data-action="change-password">Thiết lập hoặc thay đổi mật khẩu</button></div>'}</section>
-    <section class="panel settings-section appearance-section"><div class="section-title-icon">${icon('type')}<h2>Cỡ chữ</h2></div><div class="font-options" role="group" aria-label="Cỡ chữ">${FONT_OPTIONS.map(option => `<button id="font-size-${option.value}" class="font-option ${state.appearance.fontSize === option.value ? 'selected' : ''}" data-font-size="${option.value}" aria-pressed="${state.appearance.fontSize === option.value}"><span>${option.label}</span></button>`).join('')}</div></section>
+    <section class="panel settings-section appearance-section"><div class="section-title-icon">${icon('type')}<h2>Cỡ chữ</h2></div><div class="font-options" role="group" aria-label="Cỡ chữ">${FONT_OPTIONS.map(option => `<button id="font-size-${option.value}" class="font-option ${state.appearance.fontSize === option.value ? 'selected' : ''}" data-font-size="${option.value}" aria-pressed="${state.appearance.fontSize === option.value}"><span>${option.label}</span></button>`).join('')}</div><div class="setting-row sound-row"><span id="sound-label">Âm thanh</span><button class="toggle ${sound.enabled ? 'on' : ''}" role="switch" aria-checked="${sound.enabled}" aria-labelledby="sound-label" data-action="toggle-sound"><span></span></button></div></section>
     ${lifestyleSettings()}<section class="panel settings-section"><div class="section-title-icon">${icon('bell')}<h2>Thông báo hằng ngày</h2></div>${reminders.map(r => `<div class="reminder-row"><span class="reminder-icon">${icon({ morning: 'sun', noon: 'leaf', evening: 'moon' }[r.kind])}</span><div><strong>${{ morning: 'Mục tiêu ngày mới', noon: 'Kiểm tra tiến độ', evening: 'Nhìn lại hôm nay' }[r.kind]}</strong></div><label class="sr-only" for="time-${r.kind}">Giờ ${r.kind === 'morning' ? 'sáng' : r.kind === 'noon' ? 'trưa' : 'tối'}</label><div class="reminder-time-control"><input type="time" id="time-${r.kind}" data-reminder-time="${r.kind}" value="${e(r.time.slice(0, 5))}" step="60" required><button id="time-done-${r.kind}" class="text-button time-done" data-reminder-done="${r.kind}" aria-label="Xong giờ ${r.kind === 'morning' ? 'Mục tiêu ngày mới' : r.kind === 'noon' ? 'Kiểm tra tiến độ' : 'Nhìn lại hôm nay'}" hidden>Xong</button></div><button class="toggle ${r.enabled ? 'on' : ''}" role="switch" aria-checked="${r.enabled}" aria-label="Bật tắt ${r.kind === 'morning' ? 'nhắc sáng' : r.kind === 'noon' ? 'nhắc trưa' : 'nhắc tối'}" data-reminder-toggle="${r.kind}"><span></span></button></div>`).join('')}<div class="notification-state"><span class="status-dot ${state.pushInfo?.ready ? '' : 'warning'}"></span>${e(pushLabel)}</div><div class="button-row"><button class="primary-button" data-action="enable-push" ${state.pushBusy || state.pushSending || (!state.demo && !config.oneSignalAppId) ? 'disabled' : ''}>${icon('bell')} ${state.pushBusy ? 'Đang đăng ký…' : !state.demo && !state.push ? 'Kết nối lại thông báo' : 'Cho phép thông báo'}</button><button class="secondary-button" data-action="test-push" ${state.demo || !state.pushInfo?.ready || state.pushBusy || state.pushSending ? 'disabled' : ''}>${state.pushSending ? 'Đang gửi…' : 'Gửi thông báo thử'}</button></div>${state.demo ? '' : pushDiagnostics()}</section>
     <section class="panel settings-section"><div class="section-title-icon">${icon('download')}<h2>Dữ liệu cá nhân</h2></div><div class="button-row"><button class="secondary-button" data-action="export">${icon('download')} Xuất dữ liệu cá nhân</button>${!state.demo ? '<button class="text-button logout-button" data-action="logout">'+icon('logout')+' Đăng xuất</button>' : '<button class="text-button" data-action="reset-demo">Đặt lại bản trải nghiệm</button>'}</div></section><section class="panel settings-section"><div class="section-title-icon">${icon('leaf')}<h2>Giới thiệu &amp; hỗ trợ</h2></div><a class="text-button" href="https://github.com/quangminhdlus-dot/super-day/issues" target="_blank" rel="noopener">Gửi góp ý ${icon('arrow')}</a></section></div>
     </div>`;
@@ -462,7 +477,8 @@ function render() {
   if (document.documentElement) document.documentElement.dataset.daypart = dayPart(hourIn(state.data.profile.timezone || DEFAULT_ZONE));
   motion.before(app, state.view);
   app.innerHTML = shell(content);
-  motion.after(app, state.view);
+  motion.after(app, state.view, { dir: motionDir });
+  motionDir = 0;
   syncScrolled();
   if (!pageEntered && !state.loading && !state.booting) { pageEntered = true; enterPage(); }
   calendarReminders.paint();
@@ -474,9 +490,7 @@ function render() {
 // Lần đầu mở ứng dụng (hoặc vừa đọc xong câu chuyện): các khối Hôm nay hiện lần lượt, chỉ một lần.
 let pageEntered = false;
 function enterPage() {
-  const page = app.querySelector('.page'); if (!page) return;
-  page.classList.add('is-entering');
-  setTimeout(() => page.classList.remove('is-entering'), 700);
+  motion.enter(app);
 }
 // Cuộn xuống thì thanh trên cùng có viền mảnh và nền mờ (trên điện thoại phần cuộn là thẻ main).
 function syncScrolled() {
@@ -485,6 +499,7 @@ function syncScrolled() {
 }
 document.addEventListener('scroll', event => { if (event.target === document || event.target?.matches?.('main')) syncScrolled(); }, { capture: true, passive: true });
 function openDialog(title, content, { ideaEditor = false, phaseEditor = false } = {}) {
+  sound.play('open');
   dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-dialog-close aria-label="Đóng" ${ideaEditor || phaseEditor ? 'autofocus' : ''}>${icon('close')}</button></div>${content}`;
   dialog.classList.toggle('idea-editor-dialog', ideaEditor);
   dialog.classList.toggle('phase-editor-dialog', phaseEditor);
@@ -553,6 +568,7 @@ async function handleAction(action) {
   if (action === 'settings-back') return navigate(settingsBack.view, settingsBack.panel);
   if (action === 'close-detail') { state.selectedDate = null; render(); }
   if (action === 'export') exportData();
+  if (action === 'toggle-sound') { sound.setEnabled(!sound.enabled); render(); }
   if (action === 'reset-demo') { state.data = demoData(); saveLocal(); render(); toast('Đã đặt lại dữ liệu trải nghiệm.'); }
   if (action === 'retry') { state.syncError = ''; await flush(); await refresh(); render(); }
   if (action === 'resolve') openDialog('Chọn cách giữ thay đổi', '<p class="dialog-copy">Bản nháp trên thiết bị có thể khác dữ liệu đã lưu. Bạn có thể xuất dữ liệu trước khi chọn.</p><div class="dialog-actions"><button class="primary-button" data-action="force-drafts">Dùng thay đổi của tôi</button><button class="secondary-button" data-action="discard-drafts">Bỏ bản nháp, tải lại dữ liệu đã lưu</button><button class="text-button" data-action="export">Xuất dữ liệu trước</button></div>');
@@ -860,7 +876,7 @@ document.addEventListener('click', async event => {
   if (el.dataset.maxHard) return chooseMaxHard(+el.dataset.maxHard);
   if (el.dataset.openDay) openDay(el.dataset.openDay);
   if (el.dataset.range) { state.range = el.dataset.range; state.selectedDate = null; render(); }
-  if (el.dataset.period) { state.anchor = shiftDate(state.anchor, state.range === 'week' ? +el.dataset.period * 7 : +el.dataset.period * (el.dataset.period === '1' ? monthDates(state.anchor).length - (+state.anchor.slice(8) - 1) : +state.anchor.slice(8))); state.selectedDate = null; render(); }
+  if (el.dataset.period) { motionDir = Math.sign(+el.dataset.period); state.anchor = shiftDate(state.anchor, state.range === 'week' ? +el.dataset.period * 7 : +el.dataset.period * (el.dataset.period === '1' ? monthDates(state.anchor).length - (+state.anchor.slice(8) - 1) : +state.anchor.slice(8))); state.selectedDate = null; render(); }
   if (el.dataset.clearTaskTime) {
     const date = el.dataset.editDate, slot = +el.dataset.clearTaskTime, t = state.data.tasks.find(t => t.date === date && t.slot === slot);
     if (t?.remind_time) queue('task', { date, slot, id: t.id, patch: { remind_time: null }, expected: { remind_time: t.remind_time } });

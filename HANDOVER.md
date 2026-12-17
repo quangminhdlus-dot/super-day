@@ -2,6 +2,19 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 17/12/2026 11:03: Âm thanh khi thao tác
+
+- `src/lib/sound.js`: Web Audio tổng hợp (`pluck` kiểu kalimba, `knock` gõ gỗ), thang ngũ cung, máy nén nhẹ; mở khóa ở lần chạm đầu; `navigator.audioSession.type = 'ambient'` để tôn trọng gạt im lặng; `navigator.vibrate` nếu có. Khóa localStorage `super-day:sound:v1` (`off` là tắt). Nối vào `motion.after` (tích, bỏ tích, xong ba việc, lưu điểm), `navigate`, `openDialog`, khép ngày, bộ nghe click (đổi thẻ, vuốt, Đến mốc) và sự kiện `score-tick` từ `habits-view` `paint`.
+- Kiểm: `tests/ui/am-thanh.spec.mjs` đếm nốt phát qua `OscillatorNode.start`. Bản nghe thử các tiếng: `super-day/hieu-ung-nang-cap/am-thanh-mau.mp3` (dựng bằng OfflineAudioContext, `work/render-sound.mjs` không lưu trong kho). Chưa nghe trên iPhone thật.
+
+## 17/12/2026: Nâng hiệu ứng và độ mượt
+
+- `src/lib/motion.js`: thêm lò xo (`linear()`, có dự phòng cubic-bezier), `burst` (tia sáng, lớp `.spark-layer` tự gỡ), `grow` (thanh dài ra bằng scaleX thay cho width), `roll` (con số trồi lên), `countUp`, `enter` (vào màn: hiện theo tầng, vòng tỉ lệ quét, đường cong vẽ khi cuộn tới qua IntersectionObserver), chuyển màn có hướng (`html[data-vt-dir]`). `motion.direction(from, to)` theo thứ tự thanh điều hướng.
+- Gốc rễ lỗi cũ đã sửa: `before()` lấy màn từ `state.view` vốn đã đổi sang màn mới trước khi vẽ, nên phép so "đổi màn" trước đây không bao giờ đúng. Nay lấy màn đang hiện từ lớp `.page-<màn>`.
+- `habits-view.js` `curve()`: thêm `polygon.curve-area` và `pathLength="1"` cho đường cong. `app.js`: `motionDir` cho hướng của lần vẽ kế tiếp (‹ › ở Hành trình, điều hướng).
+- CSS: mục "Nâng hiệu ứng và độ mượt (17/12/2026)" cuối `styles.css`. Vòng tỉ lệ dùng `@property --rate` (vẽ lại một phần tử nhỏ, không tính lại bố cục).
+- Kiểm thử: `tests/ui/hieu-ung-nang-cap.spec.mjs`; bài giả `createMotion` trong `tests/auth.test.mjs` thêm `enter`, `direction`. Ảnh và video: `super-day/hieu-ung-nang-cap/`. Muốn quay chuyển màn trong Playwright phải giả `navigator.webdriver = false`; quay video bằng CDP `Page.startScreencast` rồi ffmpeg (Playwright recordVideo cần ffmpeg-1013 không có sẵn). Chưa kiểm trên iPhone thật.
+
 ## 17/12/2026 8:13: Đường cong giãn từ ngày chấm đầu tiên, phông tiêu đề Gelasio
 
 - `lifestyleSeries` cắt phần trống trước lần chấm đầu tiên của tài khoản (tối thiểu `CURVE_MIN` 2 điểm); `curve()` ghi nhãn từng điểm khi có từ 8 điểm trở xuống.
