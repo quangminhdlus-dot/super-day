@@ -143,9 +143,16 @@ export function installRoadmapDrag(document, move) {
     const target = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
     if (target) move(row.dataset.roadmapPhase, target.dataset.roadmapPhase);
   });
-  function blankCard(target) {
+  // Gốc rễ lỗi 17/12/2026: trước đây chỉ khoảng trống của thẻ mới kéo được, còn tên giai đoạn (một nút) thì không.
+  // Tên dài xuống hai, ba dòng phủ gần hết thẻ, nên giữ vào đâu cũng trúng chữ và iPhone chọn chữ thay vì kéo.
+  // Nay giữ vào bất kỳ chỗ nào của dòng (số thứ tự, khoảng trống hay tên) đều nhấc thẻ; chạm nhẹ vào tên vẫn mở chi tiết.
+  function grabCard(target) {
+    const row = target.closest?.(rowSelector);
+    if (!row) return null;
+    if (target.closest('.roadmap-number')) return row.querySelector('.roadmap-card');
     const card = target.closest('.roadmap-card');
-    return card && !target.closest('button, a, input, select, textarea, summary, label, [contenteditable], [tabindex]') ? card : null;
+    const control = card && target.closest('button, a, input, select, textarea, summary, label, [contenteditable], [tabindex]');
+    return card && (!control || control.classList.contains('roadmap-title-button')) ? card : null;
   }
 
   function start(handle, x, y, input) {
@@ -168,21 +175,24 @@ export function installRoadmapDrag(document, move) {
   }
 
   document.addEventListener('contextmenu', event => {
-    if (blankCard(event.target)) event.preventDefault();
+    if (grabCard(event.target)) event.preventDefault();
   });
 
   document.addEventListener('pointerdown', event => {
     if (event.pointerType === 'touch' || drag || !event.isPrimary || event.button !== 0) return;
-    const card = blankCard(event.target);
+    const card = grabCard(event.target);
     if (!card) return;
-    card.setPointerCapture(event.pointerId);
+    // Bắt con trỏ chỉ khi đã kéo thật, để cú bấm chuột vào tên vẫn là một cú bấm mở chi tiết.
     start(card, event.clientX, event.clientY, { pointer: event.pointerId });
   });
   document.addEventListener('pointermove', event => {
     if (event.pointerId !== drag?.pointer) return;
     if (!drag.row.isConnected) return finish(false);
     moveDrag(event.clientX, event.clientY);
-    if (!drag.lift && drag.moved) liftCard(drag);
+    if (!drag.lift && drag.moved) {
+      drag.handle.setPointerCapture(drag.pointer);
+      liftCard(drag);
+    }
   });
   document.addEventListener('pointerup', event => {
     if (event.pointerId === drag?.pointer) dropAt(event.clientX, event.clientY);
@@ -211,7 +221,7 @@ export function installRoadmapDrag(document, move) {
       if (drag?.touchId !== undefined) finish(false);
       return;
     }
-    const card = blankCard(event.target);
+    const card = grabCard(event.target);
     if (!card || drag) return;
     const touch = event.changedTouches[0];
     start(card, touch.clientX, touch.clientY, { touchId: touch.identifier });
@@ -226,8 +236,11 @@ export function installRoadmapDrag(document, move) {
 
   document.addEventListener('touchend', event => {
     const touch = [...event.changedTouches].find(touch => touch.identifier === drag?.touchId);
-    if (touch) dropAt(touch.clientX, touch.clientY);
-  });
+    if (!touch) return;
+    // Đã nhấc thẻ thì thả tay không được tính là chạm vào tên (không mở chi tiết).
+    if (drag.lift && event.cancelable) event.preventDefault();
+    dropAt(touch.clientX, touch.clientY);
+  }, { passive: false });
   document.addEventListener('touchcancel', event => {
     if ([...event.changedTouches].some(touch => touch.identifier === drag?.touchId)) finish(false);
   });

@@ -161,6 +161,63 @@ test('Keep the lifted phase under the finger while the mobile list scrolls', asy
   await expect(page.locator('.roadmap h2').last()).toHaveText(names[0]);
 });
 
+// Lỗi anh báo 17/12/2026: tên dài phủ kín thẻ, giữ vào đâu cũng trúng chữ nên năm dòng cuối không kéo được.
+test('Long titles at the end of the list lift from the title text or the number, and a tap still opens the phase', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Native touch dispatch uses Chromium CDP');
+  const long = [
+    'Xây dựng ứng dụng nhắc chăm sóc sức khỏe và hoạt động hằng ngày khi dùng máy tính',
+    'Nghiên cứu công cụ tìm và kiểm tra thông tin trên Facebook',
+    'Học cách nâng cấp bản thân, trải nghiệm và hội nhập văn hóa thế giới',
+    'Tạo app kết nối máy ảnh nhanh chóng',
+    'Xây dựng kho kiến thức dễ truy cập từ kho học có sẵn',
+  ];
+  const names = [...Array.from({ length: 10 }, (_, i) => 'Giai đoạn ' + (i + 1)), ...long];
+  await openDemo(page, names);
+  const main = page.locator('main');
+  await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+  await main.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  // iPhone Safari only honours the prefixed property: without it a long press selects the title and shows "Copy".
+  const title = titleButton(page, long[2]);
+  await expect(title).toHaveCSS('-webkit-user-select', 'none');
+  const label = await title.boundingBox();
+  const card = await cardFor(page, long[2]).boundingBox();
+  expect(label.width).toBeGreaterThan(card.width - 40);
+
+  const pointer = await touchPointer(page, browserName);
+  const start = await center(title);
+  const { y } = await center(phase(page, long[0]));
+  await pointer.start(start);
+  await pointer.move({ x: start.x, y: start.y - 12 });
+  await pointer.move({ x: start.x, y: y - 10 });
+  await expect.poll(() => visualOrder(page)).toEqual([...names.slice(0, 10), long[2], long[0], long[1], long[3], long[4]]);
+  await pointer.end();
+  await expect(page.locator('.roadmap h2').nth(10)).toHaveText(long[2]);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // Holding without moving lifts the card; letting go does not count as a tap on the title.
+  await main.evaluate(node => { node.scrollTop = node.scrollHeight; });
+  await pointer.start(await center(titleButton(page, long[4])));
+  await pointer.end();
+  await expect(page.locator('.roadmap-lift')).toHaveCount(0);
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+
+  // The round number is a grab spot too.
+  const number = phase(page, long[4]).locator('.roadmap-number');
+  const from = await center(number);
+  const to = await center(phase(page, long[3]));
+  await pointer.start(from);
+  await pointer.move({ x: from.x, y: from.y - 12 });
+  await pointer.move({ x: from.x, y: to.y - 10 });
+  await pointer.end();
+  await expect(page.locator('.roadmap h2').nth(13)).toHaveText(long[4]);
+  await expect(page.locator('.roadmap-number').nth(13)).toHaveText('14');
+
+  await titleButton(page, long[1]).tap();
+  await expect(page.getByRole('dialog', { name: long[1], exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator('.roadmap h2').nth(10)).toHaveText(long[2]);
+});
+
 test.describe('Desktop roadmap', () => {
   test.use({ viewport: { width: 1280, height: 960 }, isMobile: false, hasTouch: false });
 
@@ -246,6 +303,21 @@ test.describe('Desktop roadmap', () => {
       await expect(page.locator('.roadmap-number')).toHaveText(['01', '02', '03', '04']);
       expect(await page.evaluate(key => localStorage.getItem(key), demoKey)).toBe(original);
     }
+  });
+
+  test('Drag a phase by its title with the mouse, while a click on the title still opens it', async ({ page }) => {
+    await openDemo(page);
+    await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+    const start = await center(titleButton(page, titles[3]));
+    const { y } = await center(phase(page, titles[0]));
+    await page.mouse.move(start.x, start.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x, y - 8, { steps: 6 });
+    await page.mouse.up();
+    await expect(page.locator('.roadmap h2')).toHaveText([titles[3], ...titles.slice(0, 3)]);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await titleButton(page, titles[1]).click();
+    await expect(page.getByRole('dialog', { name: titles[1], exact: true })).toBeVisible();
   });
 
   test('Keep the live order and omit motion when the system prefers reduced motion', async ({ page }) => {
