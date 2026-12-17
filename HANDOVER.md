@@ -2,6 +2,10 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 17/12/2026 13:00: Micro không mở được vì tiếng thao tác
+
+Trên iPhone, sau PR 44, bấm micro ở màn Ý tưởng (và mọi màn ghi âm dùng chung reflection-voice.js) hiện lỗi "AudioSession category is not compatible with audio capture". Gốc rễ: sound.js đặt navigator.audioSession.type = 'ambient' ở lần chạm đầu, kiểu này cấm thu âm. Sửa: src/lib/audio-session.js giữ phiên âm thanh chung; holdCapture() đặt 'auto' trước getUserMedia và chỉ nhả khi tắt micro (stopTracks); trong lúc đó sound.js không phát, không đổi phiên và tạm ngưng AudioContext. Kiểm thử: idea-voice.spec.mjs "UI sounds never block the mic" (giả lập Safari từ chối khi phiên là 'ambient'; bản cũ trượt, bản mới đạt). Chưa kiểm trên iPhone thật.
+
 ## 17/12/2026 11:03: Âm thanh khi thao tác
 
 - `src/lib/sound.js`: Web Audio tổng hợp (`pluck` kiểu kalimba, `knock` gõ gỗ), thang ngũ cung, máy nén nhẹ; mở khóa ở lần chạm đầu; `navigator.audioSession.type = 'ambient'` để tôn trọng gạt im lặng; `navigator.vibrate` nếu có. Khóa localStorage `super-day:sound:v1` (`off` là tắt). Nối vào `motion.after` (tích, bỏ tích, xong ba việc, lưu điểm), `navigate`, `openDialog`, khép ngày, bộ nghe click (đổi thẻ, vuốt, Đến mốc) và sự kiện `score-tick` từ `habits-view` `paint`.

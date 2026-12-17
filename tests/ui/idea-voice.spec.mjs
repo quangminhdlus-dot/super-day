@@ -314,3 +314,48 @@ test('A partially recorded clip survives reload, and an offline send resumes on 
   await expect(page.locator('.idea-card')).toHaveCount(1);
   expect(transcriptions).toBe(1);
 });
+
+// 17/12/2026: trên iPhone, tiếng thao tác đặt phiên âm thanh "ambient" làm Safari từ chối mở micro
+// ("AudioSession category is not compatible with audio capture") và hộp thoại lỗi hiện ra ở màn Ý tưởng.
+test('UI sounds never block the mic: recording takes the audio session and the app stays silent meanwhile', async ({ page }) => {
+  await enableRecorder(page);
+  await page.addInitScript(() => {
+    window.sessionTypes = [];
+    let type = 'auto';
+    Object.defineProperty(navigator, 'audioSession', { configurable: true, value: {
+      get type() { return type; },
+      set type(value) { type = value; window.sessionTypes.push(value); },
+    } });
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: {
+      getUserMedia: async () => {
+        if (navigator.audioSession.type === 'ambient') throw new DOMException('AudioSession category is not compatible with audio capture.', 'InvalidStateError');
+        return { getTracks: () => [{ stop() { window.recordingEvents.push('track-stop'); } }] };
+      },
+    } });
+    window.oscillatorStarts = 0;
+    const start = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...args) { window.oscillatorStarts++; return start.apply(this, args); };
+  });
+  await page.goto('./?view=ideas');
+  await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  // Một lần chạm trước đó để bộ âm thanh mở khóa và đặt phiên "ambient", đúng như trên máy thật.
+  await page.getByRole('button', { name: 'Tìm ý tưởng' }).click();
+  await expect.poll(() => page.evaluate(() => navigator.audioSession.type)).toBe('ambient');
+  await voiceButton(page).click();
+  const recorderUI = recorder(page);
+  await expect(recorderUI).toHaveAttribute('data-phase', 'recording');
+  await expect(recorderUI).not.toContainText('AudioSession');
+  expect(await page.evaluate(() => navigator.audioSession.type)).toBe('auto');
+  const before = await page.evaluate(() => window.oscillatorStarts);
+  await recorderUI.getByRole('button', { name: 'Tạm dừng' }).click();
+  await recorderUI.getByRole('button', { name: 'Tiếp tục' }).click();
+  await expect(recorderUI).toHaveAttribute('data-phase', 'recording');
+  expect(await page.evaluate(() => navigator.audioSession.type)).toBe('auto');
+  expect(await page.evaluate(() => window.oscillatorStarts)).toBe(before);
+  await recorderUI.getByRole('button', { name: 'Hủy bản ghi' }).or(recorderUI.locator('[data-rv=discard]')).first().click();
+  await expect(recorderUI).toHaveCount(0);
+  await expect.poll(() => page.evaluate(() => window.recordingEvents.includes('track-stop'))).toBe(true);
+  // Micro đã tắt: chạm tiếp thì tiếng thao tác trở lại kiểu "ambient".
+  await page.getByRole('link', { name: 'Hôm nay' }).or(page.getByRole('button', { name: 'Hôm nay' })).first().click();
+  await expect.poll(() => page.evaluate(() => navigator.audioSession.type)).toBe('ambient');
+});
