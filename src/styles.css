@@ -2234,3 +2234,120 @@ html[data-daypart="night"] .page::before { background: radial-gradient(ellipse a
 .story-close:focus-visible, .story-done:focus-visible { outline: 3px solid #a7b8aa; outline-offset: 2px; }
 .life-curve .curve-focus { fill: var(--accent); opacity: .07; }
 .life-curve.dense polyline { stroke-width: 1.8; }
+
+/* ===== Nâng hiệu ứng và độ mượt (17/12/2026) =====
+   Không đổi chức năng hay bố cục. Mọi chuyển động chạy bằng transform và opacity (trừ vòng tỉ lệ Hành trình,
+   một phần tử nhỏ chỉ vẽ lại màu), lò xo bằng linear(), và tắt hết khi máy bật Giảm chuyển động. */
+:root {
+  --spring: cubic-bezier(.23, 1, .32, 1);
+  --bounce: cubic-bezier(.34, 1.56, .64, 1);
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  :root {
+    --spring: linear(0, .069, .232, .435, .638, .815, .953, 1.047, 1.102, 1.125, 1.123, 1.106, 1.082, 1.056, 1.032, 1.012, .998, .989, .985, .984, .986, .988, .992, .995, .998, 1);
+    --bounce: linear(0, .068, .239, .465, .702, .917, 1.087, 1.203, 1.263, 1.274, 1.246, 1.194, 1.13, 1.065, 1.009, .966, .938, .926, .926, .936, .951, .969, .986, 1.001, 1.012, 1.018, 1.021, 1.02, 1.017, 1.012, 1.007, 1.003, 1);
+  }
+}
+
+/* Bấm: lún nhanh khi chạm, nhả ra thì bật lại bằng lò xo. */
+@media (prefers-reduced-motion: no-preference) {
+  button { transition: background .15s, border-color .15s, color .15s, transform .5s var(--spring), box-shadow .2s; }
+  button:active:not(:disabled) { transition-duration: .15s, .15s, .15s, .09s, .2s; }
+  .calendar-day:active:not(:disabled) { transform: scale(.93); }
+  .habit-tabs::before { transition: transform .55s var(--spring); }
+  .swipe-content { transition: transform .5s var(--spring); }
+  #dialog { transition: opacity .2s var(--ease-out), transform .5s var(--spring), overlay .2s allow-discrete, display .2s allow-discrete; }
+  .habit-panels.tab-moved[data-tab="life"] .panel-life { animation: panel-in-right .5s var(--spring); }
+  .habit-panels.tab-moved[data-tab="training"] .panel-training { animation: panel-in-left .5s var(--spring); }
+}
+
+/* Dấu tích: vòng tròn nảy bằng lò xo rõ hơn, gợn sóng lan ra, tia sáng nhỏ tỏa ra (do mã thêm). */
+.progress-track > span, .daily-progress .progress-track > span, .score-fill, .week-bar > i { transform-origin: left center; }
+@media (prefers-reduced-motion: no-preference) {
+  .task.just-done .task-check::before { animation: check-pop .55s var(--bounce); }
+  .task.just-done .task-check::after { animation: ring-out .6s var(--ease-out) both; }
+  .task.just-done { animation: task-lift .6s var(--spring); }
+  .priorities.just-completed .task::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 0 2px #d9c28f, 0 8px 26px #c6a55f47; pointer-events: none; animation: task-glow 1.2s var(--ease-out) both; }
+  .priorities.just-completed .task:nth-of-type(2)::after { animation-delay: 80ms; }
+  .priorities.just-completed .task:nth-of-type(3)::after { animation-delay: 160ms; }
+}
+.priorities .task { position: relative; }
+@keyframes task-lift { 0% { transform: scale(.985); } 100% { transform: none; } }
+@keyframes task-glow { 0% { opacity: 0; } 28% { opacity: 1; } 100% { opacity: 0; } }
+.spark-layer { position: fixed; z-index: 80; width: 0; height: 0; pointer-events: none; }
+.spark-layer i { position: absolute; left: 0; top: 0; border-radius: 50%; opacity: 0; will-change: transform, opacity; }
+@media (prefers-reduced-motion: reduce) { .spark-layer { display: none; } }
+
+/* Con số lật: cần khối nội tuyến để trồi lên được. */
+.life-score > b, .journey-ring strong { display: inline-block; font-variant-numeric: tabular-nums; }
+
+/* Nền sống động theo buổi: quầng sáng đầu trang trôi rất chậm (36 giây một vòng), chỉ dịch chuyển và đổi độ mờ. */
+.page::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  top: -8%;
+  right: -18%;
+  width: min(78vw, 560px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--aura, #efd9a8) 0%, transparent 68%);
+  opacity: .42;
+}
+html[data-daypart="dawn"] { --aura: #f4c9bc; }
+html[data-daypart="morning"] { --aura: #f0dca2; }
+html[data-daypart="noon"] { --aura: #f3e5b6; }
+html[data-daypart="afternoon"] { --aura: #efcf9c; }
+html[data-daypart="golden"] { --aura: #f1b884; }
+html[data-daypart="evening"] { --aura: #d7c6e6; }
+html[data-daypart="night"] { --aura: #c3cde0; }
+@keyframes aura-drift {
+  0% { transform: translate3d(0, 0, 0) scale(1); opacity: .38; }
+  50% { transform: translate3d(-9%, 6%, 0) scale(1.12); opacity: .55; }
+  100% { transform: translate3d(-3%, -4%, 0) scale(.96); opacity: .4; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page::after { animation: aura-drift 36s ease-in-out infinite alternate; will-change: transform, opacity; }
+}
+
+/* Chuyển màn có hướng: màn cũ lùi nhẹ và mờ đi, màn mới trượt vào bằng lò xo. Thanh điều hướng đứng yên. */
+@keyframes vt-out-left { to { opacity: 0; transform: translateX(-28px) scale(.985); } }
+@keyframes vt-out-right { to { opacity: 0; transform: translateX(28px) scale(.985); } }
+@keyframes vt-in-right { from { opacity: 0; transform: translateX(36px); } }
+@keyframes vt-in-left { from { opacity: 0; transform: translateX(-36px); } }
+html[data-vt-dir="forward"]::view-transition-old(root) { animation: vt-out-left .22s var(--ease-out) both; }
+html[data-vt-dir="forward"]::view-transition-new(root) { animation: vt-in-right .5s var(--spring) both; }
+html[data-vt-dir="back"]::view-transition-old(root) { animation: vt-out-right .22s var(--ease-out) both; }
+html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s var(--spring) both; }
+::view-transition-group(nav-active) { animation-duration: .5s; animation-timing-function: var(--spring); }
+
+/* Hành trình: vòng tỉ lệ quét từ 0, đường cong tự vẽ, vùng dưới đường cong hiện dần. */
+@property --rate { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+@keyframes ring-sweep { from { --rate: 0%; } }
+@media (prefers-reduced-motion: no-preference) {
+  .journey-ring.is-drawing { animation: ring-sweep .9s cubic-bezier(.3, .7, .2, 1) both; }
+}
+.life-curve polyline { stroke-dasharray: 1; stroke-dashoffset: 0; }
+.life-curve .curve-area { fill: var(--accent); opacity: 1; fill-opacity: .07; stroke: none; }
+.life-curve circle { transform-box: fill-box; transform-origin: center; }
+
+/* Mốc rèn luyện: một vệt sáng lướt qua lời mời xem lại, mầm cây đung đưa nhẹ. */
+.milestone-call { position: relative; overflow: hidden; }
+@keyframes milestone-sheen { 0%, 55% { transform: translateX(-120%) skewX(-18deg); } 100% { transform: translateX(320%) skewX(-18deg); } }
+@keyframes sprout-sway { 0%, 100% { transform: rotate(0); } 30% { transform: rotate(-9deg); } 60% { transform: rotate(6deg); } }
+@media (prefers-reduced-motion: no-preference) {
+  .milestone-call::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 34%; background: linear-gradient(90deg, transparent, #fff8e6d9, transparent); animation: milestone-sheen 4.2s 1s ease-in-out infinite; pointer-events: none; }
+  .milestone-call svg { transform-origin: 50% 90%; animation: sprout-sway 4.2s 1.3s ease-in-out infinite; }
+}
+
+/* Danh sách thói quen: chọn một dòng thì dòng nảy nhẹ. */
+@media (prefers-reduced-motion: no-preference) {
+  .habit-row.is-picked { animation: task-lift .5s var(--spring); }
+}
+/* Phần chờ vẽ khi cuộn tới (đường cong, thanh điểm): ẩn nét trước, hiện khi bắt đầu vẽ. */
+@media (prefers-reduced-motion: no-preference) {
+  .journey-life.await-draw .life-curve polyline { stroke-dashoffset: 1; }
+  .journey-life.await-draw .life-curve circle, .journey-life.await-draw .life-curve .curve-area { opacity: 0; }
+  .journey-life.await-draw .week-bar > i { transform: scaleX(0); }
+}

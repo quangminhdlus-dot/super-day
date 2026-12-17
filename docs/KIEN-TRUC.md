@@ -38,7 +38,7 @@ Từ 13/12/2026 14:00, ba việc ngang nhau: tỉ lệ ở Hành trình là số
 
 ## Chuyển động
 
-Ứng dụng vẽ lại cả trang sau mỗi thao tác, nên hiệu ứng không gắn vào phần tử cũ. `src/lib/motion.js` chụp trạng thái trước khi vẽ và so sau khi vẽ để chạy hiệu ứng đúng chỗ vừa đổi; chuyển màn dùng View Transitions (Safari 18 trở lên, Edge 111 trở lên), trình duyệt cũ chỉ đổi màn tức thì. Không lưu gì vào cơ sở dữ liệu. Sắc nền theo buổi đọc giờ theo múi giờ của tài khoản.
+Ứng dụng vẽ lại cả trang sau mỗi thao tác, nên hiệu ứng không gắn vào phần tử cũ. `src/lib/motion.js` chụp trạng thái trước khi vẽ và so sau khi vẽ để chạy hiệu ứng đúng chỗ vừa đổi; chuyển màn dùng View Transitions (Safari 18 trở lên, Edge 111 trở lên), trình duyệt cũ chỉ đổi màn tức thì. Không lưu gì vào cơ sở dữ liệu. Sắc nền theo buổi đọc giờ theo múi giờ của tài khoản. Từ 17/12/2026: lò xo bằng `linear()`, chuyển màn có hướng, hiện theo tầng khi vào màn, tia sáng khi tích việc hoặc chấm từ 8 điểm, Hành trình vẽ vòng tỉ lệ và đường cong khi cuộn tới, quầng sáng đầu trang trôi chậm. Chỉ chạy transform và opacity (trừ vòng tỉ lệ nhỏ), không thư viện, tắt hết khi Giảm chuyển động.
 
 ## Lưu và đồng bộ
 

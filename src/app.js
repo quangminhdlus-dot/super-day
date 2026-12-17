@@ -85,6 +85,7 @@ const workspace = createWorkspace({
 installRoadmapDrag(document, workspace.movePhase);
 installSwipeActions(document);
 const motion = createMotion(window);
+let motionDir = 0; // Hướng của lần vẽ lại kế tiếp: 1 là tiến (màn bên phải, khoảng sau), -1 là lùi.
 const habits = createHabitsView({ data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), icon, e, openDialog, dialog, toast, rerender: () => render() });
 const opening = createDailyOpening({
   background: app,
@@ -214,11 +215,13 @@ function mainScroller() {
 function navigate(view, panel = 'overview') {
   if (!Object.hasOwn(viewLabels, view)) return;
   if (view === 'settings' && state.view !== 'settings') settingsBack = { view: state.view, panel: state.journeyMode };
+  const from = state.view;
   state.view = view;
   state.journeyMode = panel;
   state.selectedDate = null;
   updateLocation();
-  motion.transition(() => { render(); scrollToTop(); });
+  motionDir = motion.direction(from, view);
+  motion.transition(() => { render(); scrollToTop(); }, from, view);
   syncWorkspaceView();
 }
 function syncWorkspaceView() {
@@ -462,7 +465,8 @@ function render() {
   if (document.documentElement) document.documentElement.dataset.daypart = dayPart(hourIn(state.data.profile.timezone || DEFAULT_ZONE));
   motion.before(app, state.view);
   app.innerHTML = shell(content);
-  motion.after(app, state.view);
+  motion.after(app, state.view, { dir: motionDir });
+  motionDir = 0;
   syncScrolled();
   if (!pageEntered && !state.loading && !state.booting) { pageEntered = true; enterPage(); }
   calendarReminders.paint();
@@ -474,9 +478,7 @@ function render() {
 // Lần đầu mở ứng dụng (hoặc vừa đọc xong câu chuyện): các khối Hôm nay hiện lần lượt, chỉ một lần.
 let pageEntered = false;
 function enterPage() {
-  const page = app.querySelector('.page'); if (!page) return;
-  page.classList.add('is-entering');
-  setTimeout(() => page.classList.remove('is-entering'), 700);
+  motion.enter(app);
 }
 // Cuộn xuống thì thanh trên cùng có viền mảnh và nền mờ (trên điện thoại phần cuộn là thẻ main).
 function syncScrolled() {
@@ -860,7 +862,7 @@ document.addEventListener('click', async event => {
   if (el.dataset.maxHard) return chooseMaxHard(+el.dataset.maxHard);
   if (el.dataset.openDay) openDay(el.dataset.openDay);
   if (el.dataset.range) { state.range = el.dataset.range; state.selectedDate = null; render(); }
-  if (el.dataset.period) { state.anchor = shiftDate(state.anchor, state.range === 'week' ? +el.dataset.period * 7 : +el.dataset.period * (el.dataset.period === '1' ? monthDates(state.anchor).length - (+state.anchor.slice(8) - 1) : +state.anchor.slice(8))); state.selectedDate = null; render(); }
+  if (el.dataset.period) { motionDir = Math.sign(+el.dataset.period); state.anchor = shiftDate(state.anchor, state.range === 'week' ? +el.dataset.period * 7 : +el.dataset.period * (el.dataset.period === '1' ? monthDates(state.anchor).length - (+state.anchor.slice(8) - 1) : +state.anchor.slice(8))); state.selectedDate = null; render(); }
   if (el.dataset.clearTaskTime) {
     const date = el.dataset.editDate, slot = +el.dataset.clearTaskTime, t = state.data.tasks.find(t => t.date === date && t.slot === slot);
     if (t?.remind_time) queue('task', { date, slot, id: t.id, patch: { remind_time: null }, expected: { remind_time: t.remind_time } });

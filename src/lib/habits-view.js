@@ -330,7 +330,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     const desc = pts.map(([p]) => `${dm(p.from)}: ${fmt(p.value)}`).join(', ') || 'chưa có điểm';
     return `<svg class="life-curve${dense ? ' dense' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Đường cong lối sống ${unit === 'month' ? `${points.length} tuần` : `${points.length} ngày`}: ${e(desc)}">
       <rect class="curve-low" x="${L}" y="${y(5).toFixed(1)}" width="${W - L - R}" height="${(y(1) - y(5)).toFixed(1)}"/>${focus}<g class="curve-grid">${grid}</g><g class="curve-ticks">${ticks}</g>
-      ${pts.length > 1 ? `<polyline points="${pts.map(([p, i]) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}"/>` : ''}
+      ${pts.length > 1 ? (() => { const line = pts.map(([p, i]) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' '), base = y(1).toFixed(1); return `<polygon class="curve-area" points="${x(pts[0][1]).toFixed(1)},${base} ${line} ${x(pts[pts.length - 1][1]).toFixed(1)},${base}"/><polyline pathLength="1" points="${line}"/>`; })() : ''}
       ${pts.map(([p, i]) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${p === last ? (dense ? 3.4 : 4) : (dense ? 1.6 : 2.6)}" class="${p === last ? 'is-last' : ''} ${p.value < LOW_SCORE ? 'low' : ''}"/>`).join('')}</svg>`;
   }
   function journeyBlock(from, to, unit) {

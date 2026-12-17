@@ -51,7 +51,7 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
     ...domain, ...passwordAuth, ...appearance, installViewportGuard, mergeReflection,
     createWorkspace: () => ({ reset() {}, tick() {}, sync() {}, onStorage() {}, snapshot: () => ({}), renderToday: () => '' }),
     loadWorkspaceList: async () => ({ items: [], revision: null }), writeWorkspaceList: async () => {},
-    installRoadmapDrag() {}, installSwipeActions() {}, createMotion: () => ({ before() {}, after() {}, transition: update => update() }), dayPart: () => 'morning', hourIn: () => 8, createVoiceWarmup: () => () => false, createRoadmapRecorder: () => ({ open: async () => false, close() {} }),
+    installRoadmapDrag() {}, installSwipeActions() {}, createMotion: () => ({ before() {}, after() {}, enter() {}, direction: () => 0, transition: update => update() }), dayPart: () => 'morning', hourIn: () => 8, createVoiceWarmup: () => () => false, createRoadmapRecorder: () => ({ open: async () => false, close() {} }),
     createDailyOpening: () => ({ show() {}, reconcile() {}, onStorage() {} }),
     createHabitsView: () => ({ render: () => '', todayBlock: () => '', handle() {}, submitWizard() {}, submit() {}, onKindChange() {}, slotCount: () => 0 }),
     createCalendarReminders: () => ({ open() {}, background() {}, paint() {} }),
