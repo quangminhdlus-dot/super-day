@@ -4,6 +4,8 @@
 // ngắn, nhỏ, không bao giờ là tiếng nền. iPhone để im lặng thì không kêu (phiên âm thanh kiểu "ambient",
 // vẫn nghe nhạc của ứng dụng khác bình thường). Tắt được trong Cài đặt; rung chỉ có ở máy hỗ trợ (không có trên iPhone).
 
+import { capturing, onCaptureChange, preferAmbient } from './audio-session.js';
+
 const KEY = 'super-day:sound:v1';
 // Thang ngũ cung Đô trưởng từ C5: Đô, Rê, Mi, Sol, La, rồi lên quãng tám.
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760];
@@ -16,18 +18,28 @@ export function createSound(window) {
     if (ctx) return ctx;
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return null;
-    try { if (window.navigator.audioSession) window.navigator.audioSession.type = 'ambient'; } catch { /* Trình duyệt chưa hỗ trợ. */ }
-    ctx = new AC({ latencyHint: 'interactive' });
-    master = ctx.createGain();
-    master.gain.value = .4;
-    // Nén nhẹ để nhiều tiếng chồng lên nhau không bị vỡ.
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .12;
-    master.connect(comp).connect(ctx.destination);
+    try {
+      ctx = new AC({ latencyHint: 'interactive' });
+      master = ctx.createGain();
+      master.gain.value = .4;
+      // Nén nhẹ để nhiều tiếng chồng lên nhau không bị vỡ.
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -10; comp.knee.value = 6; comp.ratio.value = 4; comp.attack.value = .003; comp.release.value = .12;
+      master.connect(comp).connect(ctx.destination);
+    } catch { ctx = null; master = null; }
     return ctx;
   }
+  // Khi micro đang ghi thì tạm ngưng hẳn bộ phát, để tiếng thao tác không lọt vào bản ghi và không tranh phiên âm thanh.
+  onCaptureChange(on => { if (on && ctx?.state === 'running') ctx.suspend().catch(() => {}); });
   // Trình duyệt chỉ cho phát âm sau một lần chạm của người dùng: mở khóa ở lần chạm đầu tiên.
-  const unlock = () => { if (!enabled) return; const c = ensure(); if (c?.state === 'suspended') c.resume().catch(() => {}); };
+  // Không bao giờ ném lỗi ra ngoài: mọi lỗi âm thanh đều im lặng.
+  const unlock = () => {
+    try {
+      if (!enabled || capturing() || !preferAmbient(window.navigator)) return;
+      const c = ensure();
+      if (c?.state === 'suspended') c.resume().catch(() => {});
+    } catch { /* Im lặng. */ }
+  };
   window.addEventListener('pointerdown', unlock, { capture: true, passive: true });
   window.addEventListener('keydown', unlock, { capture: true, passive: true });
 
@@ -87,10 +99,13 @@ export function createSound(window) {
 
   function play(name, value) {
     if (!enabled || !SOUNDS[name]) return;
-    const c = ensure();
-    if (!c) return;
-    if (c.state === 'suspended') c.resume().catch(() => {});
-    try { SOUNDS[name](value); } catch { /* Không để âm thanh làm hỏng thao tác. */ }
+    try {
+      if (!preferAmbient(window.navigator)) return;
+      const c = ensure();
+      if (!c) return;
+      if (c.state === 'suspended') c.resume().catch(() => {});
+      SOUNDS[name](value);
+    } catch { /* Không để âm thanh làm hỏng thao tác. */ }
   }
   function setEnabled(on) {
     enabled = !!on;

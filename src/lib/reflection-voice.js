@@ -1,4 +1,5 @@
 import { lockVoice, voiceDrafts } from "./voice-drafts.js";
+import { holdCapture } from "./audio-session.js";
 const MAX_MS = 10 * 60 * 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_CHARS = 20000;
@@ -229,6 +230,8 @@ export function createVoiceRecorder({
   function stopTracks(s) {
     for (const track of s.stream?.getTracks?.() || []) track.stop();
     s.stream = null;
+    s.releaseAudio?.();
+    s.releaseAudio = null;
   }
   function clearClock(s) {
     clearInterval(s.clockTimer);
@@ -471,8 +474,10 @@ export function createVoiceRecorder({
       await voiceDrafts.put(draft);
       if (!active(s)) return false;
       status('Đang mở micro…');
+      // Micro cần phiên âm thanh cho phép thu; tiếng thao tác nhường quyền cho tới khi tắt micro.
+      s.releaseAudio = holdCapture(navigator);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: { ideal: 1 }, echoCancellation: true, noiseSuppression: true } });
-      if (!active(s)) { stream.getTracks().forEach(track => track.stop()); return false; }
+      if (!active(s)) { stream.getTracks().forEach(track => track.stop()); s.releaseAudio?.(); s.releaseAudio = null; return false; }
       s.stream = stream;
       s.recorder = mediaRecorder(stream);
       s.recorder.ondataavailable = event => {
@@ -506,6 +511,7 @@ export function createVoiceRecorder({
         s.setupFailed = !s.draft?.audio?.size;
         stopTracks(s);
         showError(error.name === 'NotAllowedError' ? 'Chưa có quyền dùng micro. Hãy kiểm tra quyền của trình duyệt.' :
+          /AudioSession/i.test(error.message || '') ? 'Micro đang bận. Hãy thử lại.' :
           (error.message || 'Không thể bắt đầu ghi âm.'), s.setupFailed ? 'Đóng' : 'Thử lại');
       }
       return false;
