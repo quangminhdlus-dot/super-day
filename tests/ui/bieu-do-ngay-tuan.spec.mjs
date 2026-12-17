@@ -1,14 +1,18 @@
 import { test, expect } from './existing-app.mjs';
 
-// Đường cong Lối sống ở Hành trình (anh chốt 17/12/2026): Theo tuần mỗi điểm là một ngày, Theo tháng mỗi điểm là một tuần.
+// Đường cong Lối sống ở Hành trình (anh chốt 17/12/2026 7:52): mục Tuần vẽ 30 ngày gần nhất, mỗi điểm một ngày;
+// mục Tháng vẽ 52 tuần gần nhất, mỗi điểm một tuần. Dải nhạt đánh dấu khoảng đang xem.
 const habit = (id, name, extra = {}) => ({ id, name, kind: 'build', zone: 'slot', difficulty: 3, position: 0, cue: '', full_version: '', level_2: '', tiny_version: '', reward: '', why: '', days: [1, 2, 3, 4, 5, 6, 7], slot_started_on: '2026-11-01', ...extra });
 const habits = [habit('k', 'Vận động 30 phút'), habit('s', 'Nhịp ngủ và dậy', { part_of_day: 'morning', position: 1 })];
 const log = (habit_id, date, score) => ({ habit_id, date, status: score >= 7 ? 'full' : score >= 5 ? 'tiny' : 'missed', score, reason_tags: score < 5 ? ['Mệt hay thiếu ngủ'] : [], note: '' });
+// Một năm điểm giả lập: đi lên dần, có nhịp lên xuống, Vận động bỏ trống mỗi ngày thứ 9.
 const logs = [];
-const scoresK = { '2026-12-01': 6, '2026-12-02': 7, '2026-12-03': 5, '2026-12-04': 8, '2026-12-05': 6, '2026-12-07': 4, '2026-12-08': 6, '2026-12-09': 8, '2026-12-10': 7, '2026-12-11': 9, '2026-12-12': 5, '2026-12-13': 7, '2026-12-14': 6, '2026-12-15': 8, '2026-12-16': 9 };
-const scoresS = { '2026-12-01': 5, '2026-12-02': 6, '2026-12-04': 7, '2026-12-08': 7, '2026-12-09': 8, '2026-12-10': 6, '2026-12-11': 8, '2026-12-13': 9, '2026-12-14': 4, '2026-12-15': 7, '2026-12-16': 8 };
-for (const [d, n] of Object.entries(scoresK)) logs.push(log('k', d, n));
-for (const [d, n] of Object.entries(scoresS)) logs.push(log('s', d, n));
+for (let i = 0; i < 350; i += 1) {
+  const d = new Date(Date.UTC(2026, 0, 1) + i * 864e5).toISOString().slice(0, 10);
+  const base = 4 + 4 * i / 350;
+  if (i % 9) logs.push(log('k', d, Math.max(1, Math.min(10, Math.round(base + 2 * Math.sin(i / 5))))));
+  logs.push(log('s', d, Math.max(1, Math.min(10, Math.round(base + 1.5 * Math.cos(i / 7))))));
+}
 
 async function open(page, width) {
   const clock = '2026-12-16T13:00:00Z'; // 20:00 thứ Tư giờ Việt Nam
@@ -24,28 +28,29 @@ async function open(page, width) {
   await page.goto('./');
 }
 
-for (const width of [390, 320, 1440]) test(`Đường cong Lối sống: tuần theo ngày, tháng theo tuần, không tràn ở ${width}`, async ({ page }) => {
+for (const width of [390, 320, 1440]) test(`Đường cong Lối sống: Tuần vẽ 30 ngày, Tháng vẽ 52 tuần, không tràn ở ${width}`, async ({ page }) => {
   await open(page, width);
   await page.getByRole('button', { name: 'Hành trình' }).first().click();
   const curve = page.locator('.journey-life .life-curve');
-  await expect(curve.locator('.curve-ticks text')).toHaveText(['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']);
-  // Thứ Năm đến Chủ nhật chưa tới nên chưa có điểm.
-  await expect(curve).toHaveAttribute('aria-label', 'Đường cong lối sống theo ngày: T2: 5, T3: 7,5, T4: 8,5');
-  await expect(curve.locator('circle')).toHaveCount(3);
+  await expect(curve).toHaveAttribute('aria-label', /^Đường cong lối sống 30 ngày: 17\/11: /);
+  await expect(curve).toHaveAttribute('aria-label', /16\/12: [\d,]+$/);
+  await expect(curve.locator('circle')).toHaveCount(30);
+  await expect(curve.locator('.curve-ticks text')).toHaveText(['18/11', '25/11', '2/12', '9/12', '16/12']);
+  await expect(curve.locator('.curve-focus')).toHaveCount(1);
   await curve.scrollIntoViewIfNeeded();
-  await page.locator('.journey-life').screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/tuan-${width}.png` });
+  await page.locator('.journey-life').screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/tuan-30-ngay-${width}.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.getByRole('button', { name: 'Khoảng trước' }).click();
-  await expect(curve).toHaveAttribute('aria-label', 'Đường cong lối sống theo ngày: T2: 4, T3: 6,5, T4: 8, T5: 6,5, T6: 8,5, T7: 5, CN: 8');
-  await expect(curve.locator('circle')).toHaveCount(7);
-  await page.locator('.journey-life').screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/tuan-truoc-${width}.png` });
+  await expect(curve).toHaveAttribute('aria-label', /^Đường cong lối sống 30 ngày: 14\/11: .*13\/12: [\d,]+$/);
 
+  await page.getByRole('button', { name: 'Khoảng sau' }).click();
   await page.getByRole('button', { name: 'Theo tháng' }).click();
-  await expect(curve.locator('.curve-ticks text')).toHaveText(['1/12', '7/12', '14/12', '21/12', '28/12']);
-  await expect(curve).toHaveAttribute('aria-label', 'Đường cong lối sống theo tuần: 1/12: 6,3, 7/12: 7, 14/12: 7');
+  await expect(curve).toHaveAttribute('aria-label', /^Đường cong lối sống 52 tuần: 29\/12: .*14\/12: [\d,]+$/);
+  await expect(curve.locator('circle')).toHaveCount(51); // tuần 22/12/2025 chưa có điểm
+  await expect(curve.locator('.curve-ticks text')).toHaveText(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12']);
   await curve.scrollIntoViewIfNeeded();
-  await page.locator('.journey-life').screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/thang-${width}.png` });
+  await page.locator('.journey-life').screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/thang-52-tuan-${width}.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/hanh-trinh-thang-${width}.png`, fullPage: true });
 });
