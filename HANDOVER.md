@@ -2,6 +2,10 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 17/12/2026 18:21: Kéo sắp xếp Giai đoạn với tên dài
+
+Anh báo năm dòng cuối màn Giai đoạn không kéo được, giữ vào thì iPhone hiện "Sao chép". Gốc rễ có hai lớp: `roadmap-drag.js` chỉ cho kéo từ khoảng trống của thẻ (`blankCard` loại mọi nút, kể cả nút tên), mà tên dài xuống hai, ba dòng thì nút tên phủ gần hết thẻ; và `.roadmap-card` chỉ có `user-select: none` không tiền tố, Safari trên iPhone bỏ qua nên giữ vào chữ là chọn chữ. Sửa: `grabCard` nhận cả nút tên và vòng số thứ tự; chuột chỉ bắt con trỏ khi đã kéo thật (cú bấm vào tên vẫn mở chi tiết); thả tay sau khi đã nhấc thì `touchend` chặn cú chạm vào tên; `.roadmap-step` có `-webkit-user-select: none` và `-webkit-touch-callout: none`. Kiểm thử: hai bài mới trong `tests/ui/roadmap.spec.mjs` (bản cũ trượt, bản mới đạt). Ảnh: `super-day/keo-giai-doan/`. Chưa kiểm trên iPhone thật. Danh sách kéo thả khác: không có (Ý tưởng, Nhịp sống chỉ vuốt).
+
 ## 17/12/2026 13:00: Micro không mở được vì tiếng thao tác
 
 Trên iPhone, sau PR 44, bấm micro ở màn Ý tưởng (và mọi màn ghi âm dùng chung reflection-voice.js) hiện lỗi "AudioSession category is not compatible with audio capture". Gốc rễ: sound.js đặt navigator.audioSession.type = 'ambient' ở lần chạm đầu, kiểu này cấm thu âm. Sửa: src/lib/audio-session.js giữ phiên âm thanh chung; holdCapture() đặt 'auto' trước getUserMedia và chỉ nhả khi tắt micro (stopTracks); trong lúc đó sound.js không phát, không đổi phiên và tạm ngưng AudioContext. Kiểm thử: idea-voice.spec.mjs "UI sounds never block the mic" (giả lập Safari từ chối khi phiên là 'ambient'; bản cũ trượt, bản mới đạt). Chưa kiểm trên iPhone thật.
