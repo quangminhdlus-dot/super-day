@@ -2256,7 +2256,6 @@ html[data-daypart="night"] .page::before { background: radial-gradient(ellipse a
   .calendar-day:active:not(:disabled) { transform: scale(.93); }
   .habit-tabs::before { transition: transform .55s var(--spring); }
   .swipe-content { transition: transform .5s var(--spring); }
-  #dialog { transition: opacity .2s var(--ease-out), transform .5s var(--spring), overlay .2s allow-discrete, display .2s allow-discrete; }
   .habit-panels.tab-moved[data-tab="life"] .panel-life { animation: panel-in-right .5s var(--spring); }
   .habit-panels.tab-moved[data-tab="training"] .panel-training { animation: panel-in-left .5s var(--spring); }
 }
