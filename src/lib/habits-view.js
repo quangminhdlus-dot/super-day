@@ -214,7 +214,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
       const changed = box.textContent !== String(v);
       box.textContent = v; box.classList.remove('none'); box.classList.toggle('low', v < LOW_SCORE);
       // Mỗi nấc điểm đổi thì ô số nảy rất nhẹ, như tiếng "tách" của núm vặn.
-      if (changed) { box.classList.remove('tick'); void box.offsetWidth; box.classList.add('tick'); }
+      if (changed) { box.classList.remove('tick'); void box.offsetWidth; box.classList.add('tick');  bar.dispatchEvent(new CustomEvent('score-tick', { bubbles: true, detail: v })); }
     }
   }
   // Chống chạm nhầm khi cuộn (15/12/2026). Thanh để touch-action: pan-y nên lướt dọc luôn là cuộn trang,

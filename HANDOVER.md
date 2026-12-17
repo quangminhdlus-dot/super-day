@@ -2,6 +2,11 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 17/12/2026 11:03: Âm thanh khi thao tác
+
+- `src/lib/sound.js`: Web Audio tổng hợp (`pluck` kiểu kalimba, `knock` gõ gỗ), thang ngũ cung, máy nén nhẹ; mở khóa ở lần chạm đầu; `navigator.audioSession.type = 'ambient'` để tôn trọng gạt im lặng; `navigator.vibrate` nếu có. Khóa localStorage `super-day:sound:v1` (`off` là tắt). Nối vào `motion.after` (tích, bỏ tích, xong ba việc, lưu điểm), `navigate`, `openDialog`, khép ngày, bộ nghe click (đổi thẻ, vuốt, Đến mốc) và sự kiện `score-tick` từ `habits-view` `paint`.
+- Kiểm: `tests/ui/am-thanh.spec.mjs` đếm nốt phát qua `OscillatorNode.start`. Bản nghe thử các tiếng: `super-day/hieu-ung-nang-cap/am-thanh-mau.mp3` (dựng bằng OfflineAudioContext, `work/render-sound.mjs` không lưu trong kho). Chưa nghe trên iPhone thật.
+
 ## 17/12/2026: Nâng hiệu ứng và độ mượt
 
 - `src/lib/motion.js`: thêm lò xo (`linear()`, có dự phòng cubic-bezier), `burst` (tia sáng, lớp `.spark-layer` tự gỡ), `grow` (thanh dài ra bằng scaleX thay cho width), `roll` (con số trồi lên), `countUp`, `enter` (vào màn: hiện theo tầng, vòng tỉ lệ quét, đường cong vẽ khi cuộn tới qua IntersectionObserver), chuyển màn có hướng (`html[data-vt-dir]`). `motion.direction(from, to)` theo thứ tự thanh điều hướng.

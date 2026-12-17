@@ -15,7 +15,7 @@ const ORDER = { today: 0, habits: .5, journey: 1, phases: 2, ideas: 3, settings:
 // Những phần tử hiện theo tầng khi vào màn: mỗi phần tử trễ hơn phần tử trước 28 ms, tối đa 12 tầng.
 const CASCADE = '.priorities .task, .habit-panel.on .rhythm-habit, .habit-panels .rhythm-habit, .habit-row, .calendar-day, .week-rows li, .week-tips li, .kept-list li, .repeated-task, .journal-item';
 
-export function createMotion(window) {
+export function createMotion(window, { sound = { play() {} } } = {}) {
   const document = window.document;
   const reduced = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const springSupported = (() => { try { return window.CSS?.supports?.('animation-timing-function', 'linear(0, 1)') ?? false; } catch { return false; } })();
@@ -191,9 +191,12 @@ export function createMotion(window) {
     if (date !== old.date) return;
     const calm = reduced();
 
+    const editorNow = root.querySelector('.day-editor'), allNow = editorNow?.classList.contains('all-done') && !old.allDone;
     root.querySelectorAll('.priorities .task[data-slot]').forEach(task => {
       const was = old.tasks.get(task.dataset.slot);
+      if (was === true && !task.classList.contains('is-complete')) sound.play('undo');
       if (was === false && task.classList.contains('is-complete')) {
+        sound.play(allNow ? 'allDone' : 'done');
         flag(task, 'just-done');
         if (!calm) window.requestAnimationFrame(() => burstAt(task.querySelector('.task-check')));
       }
@@ -211,6 +214,7 @@ export function createMotion(window) {
       const saved = scoreBar.dataset.saved ?? '';
       if (prev.saved !== saved && saved) {
         flag(box, 'just-scored'); flag(scoreBar, 'just-scored');
+        sound.play('score', +saved);
         if (!calm && +saved >= 8) window.requestAnimationFrame(() => burstAt(box, +saved === 10 ? { count: 12, distance: 46 } : { count: 8, distance: 32, size: 5 }));
       }
       if (prev.p === p || calm) return;

@@ -2351,3 +2351,6 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s 
   .journey-life.await-draw .life-curve circle, .journey-life.await-draw .life-curve .curve-area { opacity: 0; }
   .journey-life.await-draw .week-bar > i { transform: scaleX(0); }
 }
+/* Âm thanh khi thao tác (17/12/2026): một dòng gọn dưới Cỡ chữ, chữ bên trái, công tắc bên phải. */
+.settings-section .setting-row.sound-row { display: flex; flex-direction: row; text-align: left; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; }
+.sound-row .toggle { flex: none; }
