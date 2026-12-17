@@ -278,11 +278,16 @@ test('Hành trình: điểm lối sống theo tuần và tháng, đường cong 
   assert.deepEqual([month.lifestyle, month.previous], [6, 2]);
   // Anh chốt 17/12/2026 7:52: mục Tuần 30 ngày gần nhất (mỗi điểm một ngày), mục Tháng 52 tuần gần nhất (mỗi điểm một tuần).
   const days = lifestyleSeries(data, '2026-12-13', 'week');
-  assert.equal(days.length, 30);
-  assert.deepEqual([days[0].from, days.at(-1).from, days.at(-1).to], ['2026-11-14', '2026-12-13', '2026-12-13']);
+  // Lịch sử bắt đầu 20/11 nên đường cong bỏ phần trống trước đó (anh chọn 17/12/2026).
+  assert.equal(days.length, 24);
+  assert.deepEqual([days[0].from, days.at(-1).from, days.at(-1).to], ['2026-11-20', '2026-12-13', '2026-12-13']);
+  assert.equal(lifestyleSeries(data, '2026-12-31', 'week').length, 30);
+  assert.equal(lifestyleSeries(data, '2026-11-21', 'week').length, 2);
   assert.deepEqual(days.filter(p => p.value !== null).map(p => [p.from, p.value]), [['2026-11-20', 2], ['2026-12-01', 4], ['2026-12-07', 6], ['2026-12-08', 8]]);
   const weeks = lifestyleSeries(data, '2026-12-13', 'month');
-  assert.equal(weeks.length, 52);
-  assert.deepEqual([weeks[0].from, weeks.at(-1).from, weeks.at(-1).to], ['2025-12-15', '2026-12-07', '2026-12-13']);
+  assert.equal(weeks.length, 4);
+  assert.deepEqual([weeks[0].from, weeks.at(-1).from, weeks.at(-1).to], ['2026-11-16', '2026-12-07', '2026-12-13']);
+  const year = normalizeData({ ...data, habitLogs: [...data.habitLogs, { habit_id: 'h', date: '2025-06-02', score: 5 }] });
+  assert.equal(lifestyleSeries(year, '2026-12-13', 'month').length, 52);
   assert.deepEqual(weeks.filter(p => p.value !== null).map(p => [p.from, p.value]), [['2026-11-16', 2], ['2026-11-30', 4], ['2026-12-07', 7]]);
 });

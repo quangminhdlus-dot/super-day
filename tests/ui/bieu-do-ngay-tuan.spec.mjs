@@ -46,11 +46,37 @@ for (const width of [390, 320, 1440]) test(`Đường cong Lối sống: Tuần 
 
   await page.getByRole('button', { name: 'Khoảng sau' }).click();
   await page.getByRole('button', { name: 'Theo tháng' }).click();
-  await expect(curve).toHaveAttribute('aria-label', /^Đường cong lối sống 52 tuần: 29\/12: .*14\/12: [\d,]+$/);
-  await expect(curve.locator('circle')).toHaveCount(51); // tuần 22/12/2025 chưa có điểm
+  await expect(curve).toHaveAttribute('aria-label', /^Đường cong lối sống 51 tuần: 29\/12: .*14\/12: [\d,]+$/);
+  await expect(curve.locator('circle')).toHaveCount(51); // lịch sử bắt đầu 1/1 nên bỏ tuần 22/12/2025
   await expect(curve.locator('.curve-ticks text')).toHaveText(['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8', 'T9', 'T10', 'T11', 'T12']);
   await curve.scrollIntoViewIfNeeded();
   await page.locator('.journey-life').screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/thang-52-tuan-${width}.png` });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/hanh-trinh-thang-${width}.png`, fullPage: true });
+});
+
+// Lịch sử mới vài ngày (như tài khoản anh từ 14/12): đường cong bỏ phần trống, bắt đầu từ ngày chấm đầu tiên.
+// Tiêu đề dùng Gelasio đủ dấu tiếng Việt, thay Georgia thiếu chữ như ố, ầ trên Windows.
+for (const width of [390, 320, 1440]) test(`Lịch sử ngắn: đường cong trải bề ngang; tiêu đề đủ dấu ở ${width}`, async ({ page }) => {
+  const short = [];
+  for (const [d, a, b] of [['2026-12-14', 4, 6], ['2026-12-15', 8, 9], ['2026-12-16', 9, 10]]) short.push(log('k', d, a), log('s', d, b));
+  await page.route('**/config.js', route => route.fulfill({ contentType: 'text/javascript', body: 'window.SUPER_DAY_CONFIG = {};' }));
+  await page.clock.setFixedTime(new Date('2026-12-16T13:00:00Z'));
+  await page.addInitScript(() => localStorage.setItem('super-day:opening:v1:demo:2026-12-16', '1'));
+  await page.addInitScript(data => { if (sessionStorage.getItem('seeded')) return; sessionStorage.setItem('seeded', '1'); localStorage.setItem('super-day:demo:v1', JSON.stringify({ profile: { timezone: 'Asia/Ho_Chi_Minh', display_name: 'Bạn' }, reminders: [], days: [], tasks: [], lifestyle: { max_slots: 3, max_hard: 2 }, ...data })); }, { habits, habitLogs: short, habitReviews: [] });
+  await page.setViewportSize({ width, height: 900 });
+  await page.goto('./?view=journey');
+  const curve = page.locator('.journey-life .life-curve');
+  await expect(curve).toHaveAttribute('aria-label', /^Đường cong lối sống 3 ngày: 14\/12: 5, 15\/12: 8,5, 16\/12: 9,5$/);
+  await expect(curve.locator('.curve-ticks text')).toHaveText(['14/12', '15/12', '16/12']);
+  const title = page.locator('#journey-life-title');
+  await expect(title).toHaveText('Lối sống');
+  expect(await title.evaluate(el => getComputedStyle(el).fontFamily)).toMatch(/^Gelasio/);
+  expect(await page.evaluate(async () => { await document.fonts.ready; return document.fonts.check('16px Gelasio', 'Lối sống tuần'); })).toBe(true);
+  await curve.scrollIntoViewIfNeeded();
+  await page.locator('.journey-life').screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/ngan-tuan-${width}.png` });
+  await page.getByRole('button', { name: 'Theo tháng' }).click();
+  await expect(curve).toHaveAttribute('aria-label', /^Đường cong lối sống 2 tuần: 14\/12: 7,7$/);
+  await page.locator('.journey-life').screenshot({ path: `work/screenshots/bieu-do-ngay-tuan/ngan-thang-${width}.png` });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
