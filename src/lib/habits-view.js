@@ -317,7 +317,8 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
   function curve(points, unit, from, to) {
     const W = 320, H = 132, L = 22, R = 8, T = 10, B = 22, step = (W - L - R) / Math.max(1, points.length - 1), x = i => L + i * step, y = v => T + (10 - v) / 9 * (H - T - B);
     const dense = points.length > 14;
-    const tickAt = unit === 'month'
+    // Ít điểm thì ghi nhãn từng điểm; nhiều điểm thì mỗi 7 ngày (mục Tuần) hoặc đầu mỗi tháng (mục Tháng).
+    const tickAt = points.length <= 8 ? p => dm(p.from) : unit === 'month'
       ? (p, i) => i > 0 && p.from.slice(5, 7) !== points[i - 1].from.slice(5, 7) ? `T${+p.from.slice(5, 7)}` : ''
       : (p, i) => (points.length - 1 - i) % 7 === 0 ? dm(p.from) : '';
     const ticks = points.map((p, i) => { const t = tickAt(p, i); return t ? `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${t}</text>` : ''; }).join('');

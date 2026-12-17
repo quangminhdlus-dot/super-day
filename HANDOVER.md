@@ -2,6 +2,11 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 17/12/2026 8:13: Đường cong giãn từ ngày chấm đầu tiên, phông tiêu đề Gelasio
+
+- `lifestyleSeries` cắt phần trống trước lần chấm đầu tiên của tài khoản (tối thiểu `CURVE_MIN` 2 điểm); `curve()` ghi nhãn từng điểm khi có từ 8 điểm trở xuống.
+- Gốc rễ chữ "Lô´i sô´ng": `--display`, `--serif` và vài chỗ chữ nghiêng dùng Georgia; Georgia trên Windows thiếu chữ tiếng Việt dựng sẵn nên trình duyệt ghép dấu rời. Nay đóng gói Gelasio (OFL, cùng dáng Georgia) ở `public/fonts/Gelasio-*.woff2` (thường và nghiêng, hai phần latin và vietnamese theo unicode-range), thêm vào bộ nhớ đệm `sw.js`. Chưa kiểm trên Windows thật trong container (container không có Georgia); đã kiểm phông nạp được và đủ chữ.
+
 ## 17/12/2026 (sau PR 41): Đường cong Lối sống 30 ngày và 52 tuần
 
 - Anh thấy bản PR 41 ngắn quá. `lifestyleSeries(data, end, unit)` nay vẽ `CURVE_POINTS` (tuần 30 ngày, tháng 52 tuần thứ Hai đến Chủ nhật) kết thúc ở `end` (cuối khoảng đang xem hoặc hôm nay). `curve()` trong `habits-view.js`: đường nối qua ngày chưa chấm, chấm nhỏ khi nhiều điểm (lớp `dense`), dải `curve-focus` đánh dấu khoảng đang xem, nhãn trục mỗi 7 ngày (d/m) hoặc đầu mỗi tháng (T1 đến T12).

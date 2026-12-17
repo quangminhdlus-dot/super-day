@@ -285,8 +285,14 @@ export function lifestyleSeries(data, end, unit = 'week', n = CURVE_POINTS[unit]
     const to = unit === 'month' ? shiftDate(from, 6) : from;
     out.push({ from, to, value: lifestyleScore(data, from, to) });
   }
-  return out;
+  // Anh chọn 17/12/2026: chưa đủ lịch sử thì bỏ phần trống trước ngày chấm đầu tiên để đường cong trải hết bề ngang,
+  // bắt đầu đúng từ ngày (hay tuần) chấm đầu tiên, tối thiểu 2 điểm để có đường. Đủ lịch sử thì giữ đúng n điểm.
+  const first = (data.habitLogs || []).filter(l => logScore(l) !== null).reduce((m, l) => (m && m <= l.date ? m : l.date), null);
+  if (!first) return out;
+  const keep = Math.max(CURVE_MIN[unit] || 7, out.length - out.findIndex(p => p.to >= first));
+  return out.findIndex(p => p.to >= first) < 0 ? out : out.slice(Math.max(0, out.length - keep));
 }
+export const CURVE_MIN = { week: 2, month: 2 };
 // "Còn dang dở" ở Hành trình: việc ghi đi ghi lại từ hai ngày trước hôm nay mà chưa lần nào xong.
 // Gom theo tên (bỏ hoa thường, khoảng trắng, dấu câu cuối). Việc của riêng hôm nay không tính.
 const taskKey = title => String(title || '').toLowerCase().normalize('NFC').replace(/\s+/g, ' ').replace(/[\s.,;:!?…-]+$/u, '').trim();

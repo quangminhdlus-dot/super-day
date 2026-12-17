@@ -160,7 +160,7 @@ test('Hành trình, mục Lối sống: điểm tuần và tháng, đường con
   const life = page.locator('.journey-life');
   await expect(life.locator('.life-score b')).toHaveText('6,6');
   await expect(life.locator('.life-delta')).toHaveText('▲ 0,6');
-  await expect(life.locator('.life-curve')).toHaveAttribute('aria-label', /^Đường cong lối sống 30 ngày: 30\/11: 6, 1\/12: 6, 2\/12: 6, 7\/12: 8, 8\/12: 5,5, 9\/12: 8, 10\/12: 5,5, 11\/12: 7,5, 12\/12: 5,5, 13\/12: 7$/);
+  await expect(life.locator('.life-curve')).toHaveAttribute('aria-label', /^Đường cong lối sống 14 ngày: 30\/11: 6, 1\/12: 6, 2\/12: 6, 7\/12: 8, 8\/12: 5,5, 9\/12: 8, 10\/12: 5,5, 11\/12: 7,5, 12\/12: 5,5, 13\/12: 7$/);
   await expect(life.locator('.week-rows .week-name')).toHaveText(['Nhịp ngủ và dậy', 'Vận động 30 phút']);
   await expect(life.locator('.week-tips')).toContainText('Vận động 30 phút: “Thiếu thời gian” lặp lại 3 lần.');
   await expect(life.locator('.week-tips')).toContainText('Rơi vào thứ Ba, thứ Năm, thứ Bảy');
@@ -171,7 +171,7 @@ test('Hành trình, mục Lối sống: điểm tuần và tháng, đường con
   await page.getByRole('button', { name: 'Theo tháng' }).click();
   await expect(life.locator('.life-score b')).toHaveText('6,5');
   await expect(life.locator('.life-delta')).toHaveText('▲ 0,5');
-  await expect(life.locator('.life-curve')).toHaveAttribute('aria-label', /^Đường cong lối sống 52 tuần: 30\/11: 6, 7\/12: 6,6$/);
+  await expect(life.locator('.life-curve')).toHaveAttribute('aria-label', /^Đường cong lối sống 2 tuần: 30\/11: 6, 7\/12: 6,6$/);
   await expect(life.locator('.kept-list')).toHaveCount(0);
   await page.screenshot({ path: 'work/screenshots/tinh-gian/hanh-trinh-thang-390.png', fullPage: true });
 });
