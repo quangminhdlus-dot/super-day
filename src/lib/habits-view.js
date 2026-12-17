@@ -1,7 +1,7 @@
 // Thói quen trong màn Hôm nay (anh chốt 13/12/2026 14:00): hai ô Thói quen rèn luyện và Nhịp sống, nhãn độ khó Dễ, Vừa, Khó,
 // "Ngày N/mốc", trang Danh sách thói quen tích ô để đưa ra Hôm nay, giới hạn việc khó. Chia theo buổi giữ từ lát 1 hướng A1.
 // Mọi thay đổi đi qua queue() của ứng dụng, nên được giữ khi mất mạng và gửi lại một lần qua RPC mutate.
-import { WEEKDAYS, PARTS, DIFFICULTIES, TARGET_DAYS, REASONS, LOW_SCORE, daysLabel, isoWeekday, habitsIn, habitLog, weekRate, rhythmDay, difficultyOf, difficultyLabel, targetDays, trainingDay, trainingZone, trainingCounts, isTraining, logScore, hasReason, dayScore, habitAverage, weekSummary, periodSummary, lifestyleSeries, habitReviews, milestoneDue, reviewSuggestion, shiftDate, dateLabel } from './domain.js';
+import { WEEKDAYS, PARTS, DIFFICULTIES, TARGET_DAYS, REASONS, LOW_SCORE, daysLabel, habitsIn, habitLog, weekRate, rhythmDay, difficultyOf, difficultyLabel, targetDays, trainingDay, trainingZone, trainingCounts, isTraining, logScore, hasReason, dayScore, habitAverage, weekSummary, periodSummary, lifestyleSeries, habitReviews, milestoneDue, reviewSuggestion, shiftDate, dateLabel } from './domain.js';
 
 const FIELDS = [
   ['cue', 'Tín hiệu', 'Sau khi… thì tôi…, hoặc một giờ cố định', 1000],
@@ -309,29 +309,34 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     return iconBtn('edit', 'pencil', tip.habit, `Mở thẻ ${tip.habit.name}`);
   }
   // Hành trình, mục Lối sống (anh chốt 14/12/2026 6:43): thay tổng kết tuần ở Hôm nay. Xem theo tuần hoặc tháng
-  // theo thanh chọn khoảng của Hành trình: điểm, đường cong (tuần: mỗi ngày một điểm; tháng: mỗi tuần một điểm), từng thói quen, gợi ý, Nhịp sống còn giữ.
+  // theo thanh chọn khoảng của Hành trình: điểm, đường cong (tuần: 30 ngày, mỗi ngày một điểm; tháng: 52 tuần, mỗi tuần một điểm), từng thói quen, gợi ý, Nhịp sống còn giữ.
   const keptReview = (h, from, to) => habitReviews(data(), h.id, 'weekly').filter(r => r.date >= from && r.date <= to && typeof r.kept === 'boolean').pop();
-  const DAY_TICK = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
-  function curve(points, unit) {
-    const W = 320, H = 132, L = 22, R = 8, T = 10, B = 22, x = i => L + i * (W - L - R) / Math.max(1, points.length - 1), y = v => T + (10 - v) / 9 * (H - T - B);
-    const segs = []; let cur = [];
-    points.forEach((p, i) => { if (p.value === null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x(i), y(p.value)]); });
-    if (cur.length) segs.push(cur);
-    const label = p => unit === 'month' ? `${+p.from.slice(8, 10)}/${+p.from.slice(5, 7)}` : DAY_TICK[isoWeekday(p.from) - 1];
-    const ticks = points.map((p, i) => `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${label(p)}</text>`).join('');
+  // Đường cong dài hạn: 30 ngày (mục Tuần) hoặc 52 tuần (mục Tháng). Đường nối qua ngày chưa chấm để không vụn thành
+  // nhiều mảnh; chấm chỉ ở điểm có điểm số. Dải nhạt đánh dấu khoảng đang xem [from, to].
+  const dm = d => `${+d.slice(8, 10)}/${+d.slice(5, 7)}`;
+  function curve(points, unit, from, to) {
+    const W = 320, H = 132, L = 22, R = 8, T = 10, B = 22, step = (W - L - R) / Math.max(1, points.length - 1), x = i => L + i * step, y = v => T + (10 - v) / 9 * (H - T - B);
+    const dense = points.length > 14;
+    const tickAt = unit === 'month'
+      ? (p, i) => i > 0 && p.from.slice(5, 7) !== points[i - 1].from.slice(5, 7) ? `T${+p.from.slice(5, 7)}` : ''
+      : (p, i) => (points.length - 1 - i) % 7 === 0 ? dm(p.from) : '';
+    const ticks = points.map((p, i) => { const t = tickAt(p, i); return t ? `<text x="${x(i).toFixed(1)}" y="${H - 6}" text-anchor="middle">${t}</text>` : ''; }).join('');
     const grid = [1, 5, 10].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}"/><text x="${L - 6}" y="${(y(v) + 3.5).toFixed(1)}" text-anchor="end">${v}</text>`).join('');
-    const last = [...points].reverse().find(p => p.value !== null);
-    const desc = points.filter(p => p.value !== null).map(p => `${label(p)}: ${fmt(p.value)}`).join(', ') || 'chưa có điểm';
-    return `<svg class="life-curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="Đường cong lối sống ${unit === 'month' ? 'theo tuần' : 'theo ngày'}: ${e(desc)}">
-      <rect class="curve-low" x="${L}" y="${y(5).toFixed(1)}" width="${W - L - R}" height="${(y(1) - y(5)).toFixed(1)}"/><g class="curve-grid">${grid}</g><g class="curve-ticks">${ticks}</g>
-      ${segs.map(sg => sg.length > 1 ? `<polyline points="${sg.map(([a, b]) => `${a.toFixed(1)},${b.toFixed(1)}`).join(' ')}"/>` : '').join('')}
-      ${points.map((p, i) => p.value === null ? '' : `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${p === last ? 4 : 2.6}" class="${p === last ? 'is-last' : ''} ${p.value < LOW_SCORE ? 'low' : ''}"/>`).join('')}</svg>`;
+    const inView = points.map((p, i) => p.to >= from && p.from <= to ? i : -1).filter(i => i >= 0);
+    const focus = inView.length ? (() => { const a = Math.max(L, x(inView[0]) - step / 2), b = Math.min(W - R, x(inView[inView.length - 1]) + step / 2); return `<rect class="curve-focus" x="${a.toFixed(1)}" y="${T}" width="${(b - a).toFixed(1)}" height="${(H - T - B).toFixed(1)}"/>`; })() : '';
+    const pts = points.map((p, i) => [p, i]).filter(([p]) => p.value !== null);
+    const last = pts.length ? pts[pts.length - 1][0] : null;
+    const desc = pts.map(([p]) => `${dm(p.from)}: ${fmt(p.value)}`).join(', ') || 'chưa có điểm';
+    return `<svg class="life-curve${dense ? ' dense' : ''}" viewBox="0 0 ${W} ${H}" role="img" aria-label="Đường cong lối sống ${unit === 'month' ? `${points.length} tuần` : `${points.length} ngày`}: ${e(desc)}">
+      <rect class="curve-low" x="${L}" y="${y(5).toFixed(1)}" width="${W - L - R}" height="${(y(1) - y(5)).toFixed(1)}"/>${focus}<g class="curve-grid">${grid}</g><g class="curve-ticks">${ticks}</g>
+      ${pts.length > 1 ? `<polyline points="${pts.map(([p, i]) => `${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ')}"/>` : ''}
+      ${pts.map(([p, i]) => `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${p === last ? (dense ? 3.4 : 4) : (dense ? 1.6 : 2.6)}" class="${p === last ? 'is-last' : ''} ${p.value < LOW_SCORE ? 'low' : ''}"/>`).join('')}</svg>`;
   }
   function journeyBlock(from, to, unit) {
     const life = habitsIn(data(), 'foundation');
     if (!data().habits.length) return '';
     const now = today(), end = to < now ? to : now;
-    const sum = periodSummary(data(), from, to, unit), series = lifestyleSeries(data(), from, to, unit);
+    const sum = periodSummary(data(), from, to, unit), series = lifestyleSeries(data(), end, unit);
     const tipSum = from <= now ? weekSummary(data(), end) : null;
     const retrain = life.filter(h => reviewSuggestion(data(), h, end) === 'retrain').map(h => ({ kind: 'retrain', habit: h, title: `${h.name} hai tuần liền chưa giữ.`, text: 'Có thể rèn lại một thời gian.' }));
     const tips = [...(tipSum?.tips || []), ...retrain].slice(0, 5);
@@ -341,7 +346,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     const kept = unit === 'week' && from <= now && life.length ? `<h3 class="review-group">Nhịp sống</h3><ul class="kept-list">${life.map(h => `<li><span>${e(h.name)}</span>${toggle(h, keptReview(h, from, to))}</li>`).join('')}</ul>` : '';
     return `<section class="panel journey-life" aria-labelledby="journey-life-title">
       <div class="section-top"><h2 id="journey-life-title">Lối sống</h2><span class="life-score"><b>${sum.lifestyle === null ? '–' : fmt(sum.lifestyle)}</b><small>/10</small>${delta}</span></div>
-      ${curve(series, unit)}
+      ${curve(series, unit, from, to)}
       ${rows ? `<ul class="week-rows">${rows}</ul>` : ''}
       ${tips.length ? `<h3 class="review-group">Gợi ý</h3><ul class="week-tips">${tips.map(t => `<li class="tip-${t.kind}"><p><strong>${e(t.title)}</strong> ${e(t.text)}</p>${tipButton(t)}</li>`).join('')}</ul>` : ''}
       ${kept}</section>`;

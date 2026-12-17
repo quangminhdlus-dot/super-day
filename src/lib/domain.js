@@ -274,17 +274,17 @@ export function periodSummary(data, from, to, unit = 'week') {
   }).filter(r => r.avg !== null || isTraining(r.habit)).sort((a, b) => (b.avg ?? -1) - (a.avg ?? -1));
   return { from, to, lifestyle, previous, delta: lifestyle !== null && previous !== null ? Math.round((lifestyle - previous) * 10) / 10 : null, scored, due, rows };
 }
-// Đường cong lối sống (anh chốt 17/12/2026): mỗi điểm nhỏ hơn mục đang xem một bậc. Theo tuần thì mỗi điểm là một ngày
-// (7 điểm, thứ Hai đến Chủ nhật); theo tháng thì mỗi điểm là một tuần thứ Hai đến Chủ nhật, cắt theo ranh tháng để
-// các điểm cộng lại đúng bằng điểm của tháng. Ngày chưa tới hoặc chưa chấm là null (đường cong ngắt ở đó).
-export function lifestyleSeries(data, from, to, unit = 'week') {
+// Đường cong lối sống (anh chốt 17/12/2026 7:52): nhìn dài hạn, kết thúc ở ngày end (cuối khoảng đang xem, hoặc hôm nay
+// nếu khoảng chưa hết). Mục Tuần: mỗi điểm một ngày, 30 ngày gần nhất. Mục Tháng: mỗi điểm một tuần thứ Hai đến Chủ nhật,
+// 52 tuần gần nhất (khoảng một năm). Ngày hay tuần chưa chấm là null.
+export const CURVE_POINTS = { week: 30, month: 52 };
+export function lifestyleSeries(data, end, unit = 'week', n = CURVE_POINTS[unit] || 30) {
   const out = [];
-  if (unit === 'month') {
-    for (let start = weekDates(from)[0]; start <= to; start = shiftDate(start, 7)) {
-      const a = start < from ? from : start, end = shiftDate(start, 6), b = end > to ? to : end;
-      out.push({ from: a, to: b, value: lifestyleScore(data, a, b) });
-    }
-  } else for (let d = from; d <= to; d = shiftDate(d, 1)) out.push({ from: d, to: d, value: lifestyleScore(data, d, d) });
+  for (let i = n - 1; i >= 0; i -= 1) {
+    const from = unit === 'month' ? shiftDate(weekDates(end)[0], -7 * i) : shiftDate(end, -i);
+    const to = unit === 'month' ? shiftDate(from, 6) : from;
+    out.push({ from, to, value: lifestyleScore(data, from, to) });
+  }
   return out;
 }
 // "Còn dang dở" ở Hành trình: việc ghi đi ghi lại từ hai ngày trước hôm nay mà chưa lần nào xong.

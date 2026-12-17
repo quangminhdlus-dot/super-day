@@ -2,6 +2,11 @@
 
 Cập nhật lần cuối: 12/12/2026 (đợt A).
 
+## 17/12/2026 (sau PR 41): Đường cong Lối sống 30 ngày và 52 tuần
+
+- Anh thấy bản PR 41 ngắn quá. `lifestyleSeries(data, end, unit)` nay vẽ `CURVE_POINTS` (tuần 30 ngày, tháng 52 tuần thứ Hai đến Chủ nhật) kết thúc ở `end` (cuối khoảng đang xem hoặc hôm nay). `curve()` trong `habits-view.js`: đường nối qua ngày chưa chấm, chấm nhỏ khi nhiều điểm (lớp `dense`), dải `curve-focus` đánh dấu khoảng đang xem, nhãn trục mỗi 7 ngày (d/m) hoặc đầu mỗi tháng (T1 đến T12).
+- Kiểm thử: `tests/ui/bieu-do-ngay-tuan.spec.mjs` với một năm điểm giả lập. Ảnh: `super-day/bieu-do-ngay-tuan/`.
+
 ## 17/12/2026: Đường cong Lối sống chạy theo ngày (mục Tuần) và theo tuần (mục Tháng)
 
 - Gốc rễ: `lifestyleSeries(data, end, unit, 12)` dùng chính `unit` của thanh chọn khoảng làm bước của mỗi điểm và lùi 12 bước từ hôm nay, nên mục Tuần vẽ 12 tuần, mục Tháng vẽ 12 tháng, và đường cong không đi theo khoảng đang xem.
