@@ -102,7 +102,7 @@ document.addEventListener('click', event => {
 document.addEventListener('score-tick', event => sound.play('tick', event.detail));
 let motionDir = 0; // Hướng của lần vẽ lại kế tiếp: 1 là tiến (màn bên phải, khoảng sau), -1 là lùi.
 const habits = createHabitsView({ data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), icon, e, openDialog, dialog, toast, rerender: () => render(), openHabit: id => openHabit(id) });
-const coach = createCoachView({ data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), icon, e, openDialog, dialog, toast, rerender: () => render(), authorize: () => authorizeVoice(), baseUrl: voiceBaseUrl, isDemo: () => state.demo });
+const coach = createCoachView({ data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), icon, e, openDialog, dialog, toast, rerender: () => render(), authorize: () => authorizeVoice(), baseUrl: voiceBaseUrl, isDemo: () => state.demo, pushReady: () => !!state.pushInfo?.ready });
 const habitDetail = createHabitDetail({ data: () => state.data, today: () => today(), icon, e, reportFor: id => coach.reportFor(id) });
 function openHabit(id) {
   if (!state.data.habits.some(h => h.id === id)) return;
@@ -229,6 +229,7 @@ function updateLocation() {
   if (state.view === 'journey' && state.journeyMode === 'calendar') url.searchParams.set('panel', 'calendar');
   else url.searchParams.delete('panel');
   if (state.view !== 'today') url.searchParams.delete('focus');
+  if (state.view !== 'coach') url.searchParams.delete('auto');
   history.replaceState(null, '', url);
 }
 function scrollToTop() {
@@ -981,6 +982,7 @@ async function enterAccount(user) {
   } else state.pushStatus = 'Hệ thống thông báo chưa được kết nối';
   render();
   if (document.fonts) document.fonts.ready.then(resizeTaskFields);
+  if (state.view === 'coach' && new URL(location.href).searchParams.get('auto') === 'week') { const u = new URL(location.href); u.searchParams.delete('auto'); history.replaceState(null, '', u); void coach.autoRun(); }
   if (new URL(location.href).searchParams.get('focus') === 'reflection' && state.view === 'today') requestAnimationFrame(() => document.querySelector('#reflection')?.scrollIntoView({ block: 'start' }));
 }
 async function boot() {

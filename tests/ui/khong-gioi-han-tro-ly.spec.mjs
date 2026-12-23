@@ -125,6 +125,7 @@ async function signedIn(page) {
     if (table === 'habit_logs') return route.fulfill({ json: clean.map(l => ({ ...l, user_id: owner, status: null, level: null })) });
     if (table === 'lifestyle_settings') return route.fulfill({ json: [{ max_slots: 3, max_hard: 2 }] });
     if (table === 'coach_reports') return route.fulfill({ json: state.saved });
+    if (table === 'reminder_settings') return route.fulfill({ json: [['morning', '06:15:00', true], ['noon', '14:00:00', true], ['evening', '21:00:00', true], ['coach_week', '20:00:00', false]].map(([kind, time, enabled]) => ({ user_id: owner, kind, time, enabled })) });
     if (path === '/rest/v1/rpc/load_calendar_events') return route.fulfill({ json: { revision: null, items: [] } });
     if (path === '/rest/v1/rpc/save_coach_report') {
       const body = request.postDataJSON();
@@ -211,4 +212,53 @@ test('Trợ lý báo lỗi dễ hiểu khi máy chủ từ chối, và không l�
   await page.getByRole('button', { name: /Phân tích lối sống/ }).click();
   await expect(page.locator('.coach-error')).toContainText('hết lượt');
   expect(state.saved).toHaveLength(0);
+});
+
+// Nhắc báo cáo tuần (anh chốt 23/12/2026): tối Chủ nhật 20:00, mặc định tắt, chạm nhắc thì mở Trợ lý và phân tích một lần.
+test('Nhắc báo cáo tuần: mặc định tắt, bật qua công tắc ở màn Trợ lý', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(today + 'T03:00:00Z'));
+  const { state } = await signedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./?view=coach');
+  await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
+  const toggle = page.getByRole('switch', { name: 'Bật tắt nhắc báo cáo tuần' });
+  await expect(toggle).toHaveAttribute('aria-checked', 'false');
+  await expect(page.locator('.coach-week')).toContainText('Chủ nhật 20:00');
+  expect(await noOverflow(page)).toBe(true);
+  await toggle.click();
+  await expect.poll(() => state.mutations.length).toBe(1);
+  expect(state.mutations[0].p_kind).toBe('reminder');
+  expect(state.mutations[0].p_payload).toMatchObject({ kind: 'coach_week', patch: { enabled: true } });
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await shoot(page, 'nhac-tuan-390');
+  // Cài đặt vẫn chỉ có ba nhắc hằng ngày.
+  await page.goto('./?view=settings');
+  await expect(page.locator('[data-reminder-time]')).toHaveCount(3);
+});
+
+test('Mở từ nhắc Chủ nhật: đã đồng ý thì phân tích đúng một lần, bỏ tham số khỏi địa chỉ, tải lại không gọi thêm', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(today + 'T03:00:00Z'));
+  const { state } = await signedIn(page);
+  await page.addInitScript(() => localStorage.setItem('super-day:coach-consent:v1', '1'));
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./?view=coach&auto=week');
+  await expect(page.locator('.coach-report')).toBeVisible();
+  expect(state.coachCalls).toHaveLength(1);
+  expect(page.url()).not.toContain('auto=');
+  await page.reload();
+  await expect(page.locator('.coach-report')).toBeVisible();
+  expect(state.coachCalls).toHaveLength(1);
+  // Mở lại bằng nhắc khi hôm nay đã có báo cáo thì không tốn thêm lượt.
+  await page.goto('./?view=coach&auto=week');
+  await expect(page.locator('.coach-report')).toBeVisible();
+  expect(state.coachCalls).toHaveLength(1);
+});
+
+test('Mở từ nhắc Chủ nhật khi chưa đồng ý dữ liệu: hỏi đồng ý trước, chưa gọi máy chủ', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(today + 'T03:00:00Z'));
+  const { state } = await signedIn(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('./?view=coach&auto=week');
+  await expect(page.getByRole('dialog')).toContainText('OpenAI');
+  expect(state.coachCalls).toHaveLength(0);
 });

@@ -31,6 +31,8 @@ test('Pending patches replay without replacing another field or another day', ()
 });
 test('Notification links retain the GitHub Pages subdirectory and correct destination', () => {
   assert.equal(notificationUrl('https://example.github.io/super-day/', 'evening'), 'https://example.github.io/super-day/?view=today&focus=reflection');
+  assert.equal(notificationUrl('https://example.github.io/super-day/', 'coach_week'), 'https://example.github.io/super-day/?view=coach&auto=week');
+  assert.match(notificationContent('coach_week'), /Trợ lý/);
   assert.match(notificationContent('noon', 1, 2), /1\/2/);
   assert.doesNotMatch(notificationContent('morning'), /0\/3/);
 });

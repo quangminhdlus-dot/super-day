@@ -8,7 +8,7 @@ const CONSENT_KEY = 'super-day:coach-consent:v1';
 const dmy = date => date ? `${date.slice(8, 10)}/${date.slice(5, 7)}` : '';
 const SEVERITY = { high: 'Cao', medium: 'Vừa', low: 'Nhẹ' };
 
-export function createCoachView({ data, today, queue, icon, e, openDialog, dialog, toast, rerender, authorize, baseUrl, isDemo, storage = localStorage }) {
+export function createCoachView({ data, today, queue, icon, e, openDialog, dialog, toast, rerender, authorize, baseUrl, isDemo, pushReady = () => true, storage = localStorage }) {
   const state = { reports: [], loaded: false, loading: false, busy: false, busyScope: null, error: '', open: null };
   const consented = () => { try { return storage.getItem(CONSENT_KEY) === '1'; } catch { return false; } };
   const habitName = id => data().habits.find(h => h.id === id)?.name || '';
@@ -51,6 +51,14 @@ export function createCoachView({ data, today, queue, icon, e, openDialog, dialo
     return `<section class="panel detail-block coach-block" aria-labelledby="hd-coach"><div class="section-top"><h2 id="hd-coach">${icon('spark')} Trợ lý</h2></div>${busy}${row ? reportHtml(row, { compact: true }) : ''}${state.error && state.busyScope === habitId ? `<p class="coach-error" role="alert">${e(state.error)}</p>` : ''}</section>`;
   }
 
+  // Nhắc báo cáo tuần: tối Chủ nhật 20:00, mặc định tắt. Nhắc chỉ mở Trợ lý, không tự gọi AI.
+  function weekRow() {
+    const r = isDemo() ? null : data().reminders.find(x => x.kind === 'coach_week');
+    if (!r) return '';
+    const hint = r.enabled && !pushReady() ? `<small class="coach-week-hint"><button type="button" class="text-button" data-nav="settings">Bật thông báo ở Cài đặt</button> để nhận nhắc.</small>` : '';
+    return `<section class="panel coach-week" aria-label="Nhắc báo cáo tuần"><div class="reminder-row"><span class="reminder-icon">${icon('bell')}</span><div><strong>Nhắc báo cáo tuần</strong><small>Chủ nhật ${e(String(r.time).slice(0, 5))}. Chạm vào nhắc thì Trợ lý đọc tuần của anh.</small>${hint}</div><button type="button" class="toggle ${r.enabled ? 'on' : ''}" role="switch" aria-checked="${r.enabled}" aria-label="Bật tắt nhắc báo cáo tuần" data-reminder-toggle="coach_week"><span></span></button></div></section>`;
+  }
+
   function render() {
     ensureLoaded();
     const signals = localSignals(data(), today());
@@ -68,7 +76,7 @@ export function createCoachView({ data, today, queue, icon, e, openDialog, dialo
         </section>
         ${first ? `<section class="panel coach-latest" aria-label="Báo cáo mới nhất">${reportHtml(first)}</section>` : ''}
         ${rest.length ? `<section class="panel coach-history" aria-labelledby="coach-hist"><div class="section-top"><h2 id="coach-hist">Trước đó</h2></div>${rest.map(r => `<details data-report-id="${e(r.id)}"><summary><time>${e(dmy(r.generated_on))}</time> ${e(r.mode === 'ask' ? r.question : (r.report?.summary || '').slice(0, 90))}</summary>${reportHtml(r, { compact: true })}</details>`).join('')}</section>` : ''}
-      </div><div class="coach-side">${signalHtml}<p class="coach-note">Do AI viết từ số liệu của bạn. Hãy đọc lại trước khi làm.</p></div></div>`;
+      </div><div class="coach-side">${signalHtml}${weekRow()}<p class="coach-note">Do AI viết từ số liệu của bạn. Hãy đọc lại trước khi làm.</p></div></div>`;
   }
 
   function askConsent(next) {
@@ -104,6 +112,16 @@ export function createCoachView({ data, today, queue, icon, e, openDialog, dialo
     }
   }
 
+  // Mở từ nhắc tối Chủ nhật (?auto=week): phân tích một lần cho hôm nay rồi thôi. Đã có báo cáo tổng quan hôm nay thì không gọi lại.
+  let autoDone = false;
+  async function autoRun() {
+    if (autoDone || isDemo()) return;
+    autoDone = true;
+    if (!state.loaded) { try { state.reports = await api.loadCoachReports(); } catch { /* Không tải được thì vẫn cho chạy. */ } state.loaded = true; }
+    if (state.reports.some(r => r.scope === 'all' && r.mode === 'review' && r.generated_on === today())) return rerender();
+    return run({ mode: 'review', scope: 'all' });
+  }
+
   function apply(reportId, index) {
     const row = state.reports.find(r => r.id === reportId), action = row?.report?.actions?.[index];
     if (!row || !action) return;
@@ -129,5 +147,5 @@ export function createCoachView({ data, today, queue, icon, e, openDialog, dialo
     if (!question) return;
     return run({ mode: 'ask', scope: 'all', question });
   }
-  return { render, reportFor, handle, submit, ensureLoaded, state, run, apply };
+  return { render, reportFor, handle, submit, ensureLoaded, state, run, apply, autoRun };
 }
