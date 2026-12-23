@@ -71,7 +71,7 @@ test.describe('bản trải nghiệm', () => {
     await page.screenshot({ path: 'work/screenshots/hom-nay-moi/hom-nay-1440.png' });
   });
 
-  test('Danh sách thói quen: tích nhiều thói quen trong Chờ rồi Chuyển sang rèn luyện; việc khó vượt giới hạn hỏi bản Vừa; Xóa; Đã thành nếp và Rèn lại', async ({ page }) => {
+  test('Danh sách thói quen: tích nhiều thói quen trong Chờ rồi Chuyển sang rèn luyện; không còn giới hạn; Xóa; Đã thành nếp và Rèn lại', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seed(page, [
       habit('k1', 'Nhịp ngủ và dậy', 'slot', 0, { difficulty: 3 }),
@@ -91,12 +91,11 @@ test.describe('bản trải nghiệm', () => {
     await expect(page.locator('.habit-bulk')).toHaveAttribute('aria-label', 'Thao tác với 3 thói quen đã chọn');
     await page.screenshot({ path: 'work/screenshots/hom-nay-moi/danh-sach-chon-390.png', fullPage: true });
     await page.getByRole('button', { name: 'Chuyển sang rèn luyện' }).click();
-    // Vận động vào được (khó thứ hai), Uống nước vào được; Học tiếng Anh là khó thứ ba nên hỏi bắt đầu bằng bản Vừa.
-    const ask = page.locator('dialog[open]');
-    await expect(ask).toContainText('Bắt đầu Học tiếng Anh bằng bản Vừa');
-    await ask.getByRole('button', { name: 'Bắt đầu bằng bản Vừa' }).click();
-    await expect(page.locator('.zone-training .habit-row h3')).toHaveText(['KhóNhịp ngủ và dậy', 'DễUống nước', 'KhóVận động 30 phút', 'VừaHọc tiếng Anh']);
-    await expect(page.locator('.zone-training [data-habit-id="q2"] .habit-meta')).toContainText('Ngày 1/66');
+    // Không còn giới hạn (23/12/2026): cả ba vào rèn luyện, kể cả việc khó thứ ba, không hỏi gì.
+    await expect(page.locator('dialog[open]')).toHaveCount(0);
+    await expect(page.locator('.zone-training .habit-row')).toHaveCount(4);
+    await expect(page.locator('.zone-training [data-habit-id="q2"] .diff-chip')).toHaveText('Khó');
+    await expect(page.locator('.zone-training [data-habit-id="q2"] .habit-meta')).toContainText('Ngày 1/100');
     await expect(page.locator('.habit-bulk')).toHaveCount(0);
     // Xóa một thói quen trong Chờ.
     page.once('dialog', d => d.accept());
@@ -113,7 +112,9 @@ test.describe('bản trải nghiệm', () => {
     await page.locator('[data-habit-id="q3"]').getByRole('button', { name: /về Chờ/ }).click();
     await expect(page.locator('.zone-queue [data-habit-id="q3"]')).toHaveCount(1);
     await page.reload();
-    await expect(page.locator('.zone-training .habit-row h3')).toHaveText(['KhóNhịp ngủ và dậy', 'KhóVận động 30 phút', 'VừaHọc tiếng Anh']);
+    await expect(page.locator('.zone-training .habit-row')).toHaveCount(3);
+    await expect(page.locator('.zone-training [data-habit-id="q1"]')).toHaveCount(1);
+    await expect(page.locator('.zone-training [data-habit-id="q2"]')).toHaveCount(1);
     expect(await noOverflow(page)).toBe(true);
   });
 
@@ -148,7 +149,10 @@ test.describe('bản trải nghiệm', () => {
     await expect(row.locator('.diff-chip')).toHaveText('Khó');
     await expect(row.locator('.habit-day')).toHaveText('Ngày 1/100');
     await page.reload();
+    // Chạm tên mở màn tiến trình; thẻ mở bằng nút Sửa thẻ ở đó.
     await row.locator('.rhythm-name').click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Vận động 30 phút' })).toBeVisible();
+    await page.getByRole('button', { name: /^Sửa thẻ/ }).first().click();
     const form = page.locator('#habit-form');
     for (const [label, value] of [['Tín hiệu', 'Sau khi đánh răng buổi tối thì thay đồ tập'], ['Phiên bản đầy đủ', '30 phút chạy chậm'], ['Phiên bản nhỏ nhất cho ngày tệ', 'Đi bộ nhanh 10 phút'], ['Niềm vui ngay lúc làm', 'Nghe nhạc yêu thích'], ['Lý do sâu', 'Khỏe để đi đường dài']])
       await expect(form.getByLabel(label)).toHaveValue(value);
@@ -159,6 +163,7 @@ test.describe('bản trải nghiệm', () => {
     await form.locator('.diff-choice', { hasText: 'Dễ' }).click();
     await form.locator('.target-choice label', { hasText: '30 ngày' }).click();
     await form.getByRole('button', { name: 'Lưu thói quen' }).click();
+    await page.getByRole('button', { name: 'Hôm nay' }).first().click();
     await expect(row.locator('.diff-chip')).toHaveText('Dễ');
     await expect(row.locator('.habit-day')).toHaveText('Ngày 1/30');
     await expect(row.getByRole('slider', { name: 'Điểm Vận động 30 phút' })).toBeVisible();
@@ -178,22 +183,6 @@ test.describe('bản trải nghiệm', () => {
     await expect(page.locator('#habit-panel-training')).toContainText('Chưa có.');
   });
 
-  test('Cài đặt: việc khó tối đa và khó cộng vừa tối đa, không giảm dưới số đang rèn', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await seed(page, [habit('a', 'Nhịp ngủ và dậy', 'slot', 0, { difficulty: 3 }), habit('b', 'Vận động 30 phút', 'slot', 1, { difficulty: 3 }), habit('c', 'Điện thoại', 'slot', 2, { difficulty: 2 })]);
-    await page.goto('./?view=settings');
-    const hard = page.getByRole('group', { name: 'Việc khó tối đa' });
-    const heavy = page.getByRole('group', { name: 'Khó và vừa tối đa' });
-    await expect(hard.getByRole('button', { name: '2', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await expect(heavy.getByRole('button', { name: '3', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await hard.getByRole('button', { name: '1', exact: true }).click();
-    await expect(page.locator('#toast')).toContainText('Đang rèn 2 việc khó');
-    await expect(hard.getByRole('button', { name: '2', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await heavy.getByRole('button', { name: '2', exact: true }).click();
-    await expect(heavy.getByRole('button', { name: '3', exact: true })).toHaveAttribute('aria-pressed', 'true');
-    await page.screenshot({ path: 'work/screenshots/hom-nay-moi/cai-dat-390.png', fullPage: true });
-  });
-
   test('Thứ Bảy: thói quen thứ 2 đến thứ 6 hiện dòng Nghỉ hôm nay, không có nút tích', async ({ page }) => {
     await page.clock.setFixedTime(new Date('2026-12-19T03:00:00Z'));
     await page.addInitScript(() => localStorage.setItem('super-day:opening:v1:demo:2026-12-19', '1'));
@@ -204,13 +193,13 @@ test.describe('bản trải nghiệm', () => {
     await expect(page.locator('#habit-panel-training')).toContainText('Hôm nay nghỉ.');
   });
 
-  test('Nút "?" giải thích hai ô, mốc và giới hạn', async ({ page }) => {
+  test('Nút "?" giải thích hai ô, mốc và việc không giới hạn', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await seed(page, [habit('a', 'Dậy 5:30', 'slot', 0, { difficulty: 3 })]);
     await page.goto('./');
     await page.getByRole('button', { name: 'Thói quen rèn luyện và Nhịp sống hoạt động thế nào' }).click();
     const dialog = page.locator('dialog[open]');
-    for (const text of ['Rèn luyện', 'Mốc', 'Dễ 30, Vừa 66, Khó 100', 'Tối đa 2 việc khó, 3 việc khó và vừa', 'Nhịp sống', 'Hành trình']) await expect(dialog).toContainText(text);
+    for (const text of ['Rèn luyện', 'Mốc', 'Dễ 30, Vừa 66, Khó 100', 'không giới hạn', 'Nhịp sống', 'Hành trình']) await expect(dialog).toContainText(text);
   });
 });
 
@@ -332,20 +321,21 @@ test('Mất mạng khi sửa thẻ: thay đổi được giữ, gửi lại cùn
   // Super Day đọc và ghi trong ngăn riêng super_day, không còn đi vào public.
   expect([...server.restProfiles]).toEqual(['super_day']);
   server.offline = true;
-  await page.locator('[data-habit-id="h1"]').getByRole('button', { name: 'Mở thẻ' }).click();
+  await page.locator('[data-habit-id="h1"]').getByRole('button', { name: /Xem tiến trình/ }).click();
+  await page.getByRole('button', { name: /^Sửa thẻ/ }).first().click();
   await page.locator('#habit-form').getByLabel('Tín hiệu').fill('Sau khi đánh răng buổi tối');
   await page.locator('#habit-form').getByRole('button', { name: 'Lưu thói quen' }).click();
   await expect(page.getByText('Thay đổi đang được giữ trên thiết bị.')).toBeVisible();
   // The edit survives a reload while the network is still down.
   await page.reload();
-  await page.locator('[data-habit-id="h1"]').getByRole('button', { name: 'Mở thẻ' }).click();
+  await page.getByRole('button', { name: /^Sửa thẻ/ }).first().click();
   await expect(page.locator('#habit-form').getByLabel('Tín hiệu')).toHaveValue('Sau khi đánh răng buổi tối');
   await page.keyboard.press('Escape');
   server.offline = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await expect(page.locator('[data-sync-status]').first()).toHaveText('Đã đồng bộ');
   await page.reload();
-  await page.locator('[data-habit-id="h1"]').getByRole('button', { name: 'Mở thẻ' }).click();
+  await page.getByRole('button', { name: /^Sửa thẻ/ }).first().click();
   await expect(page.locator('#habit-form').getByLabel('Tín hiệu')).toHaveValue('Sau khi đánh răng buổi tối');
   expect(server.applied).toBe(1);
   expect(new Set(server.calls).size).toBe(1);

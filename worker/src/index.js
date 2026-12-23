@@ -3,8 +3,10 @@
 // rồi gọi OpenAI. Không lưu âm thanh, bản chép hay dữ liệu nào trên máy chủ.
 import { VoiceError, fail } from "./errors.js";
 import { createVoiceLimiter, createVoiceService, MAX_AUDIO_BYTES } from "./voice.js";
+import { createCoachLimiter, createCoachService } from "./coach.js";
 
 const MAX_JSON_BYTES = 131072;
+const MAX_COACH_BYTES = 90000;
 const OPERATIONS = {
   "/api/voice/transcribe": "transcribe",
   "/api/voice/polish": "polish",
@@ -40,6 +42,7 @@ export async function authenticateSupabase(token, env, fetcher) {
 
 export function createHandler({ fetcher = (...args) => fetch(...args) } = {}) {
   const reserveVoice = createVoiceLimiter();
+  const reserveCoach = createCoachLimiter();
   return async function handle(request, env) {
     const origin = request.headers.get("origin");
     const allowed = String(env.ALLOWED_ORIGINS || "").split(",").map(s => s.trim()).filter(Boolean);
@@ -55,7 +58,34 @@ export function createHandler({ fetcher = (...args) => fetch(...args) } = {}) {
     if (request.method === "OPTIONS")
       return reply(204, null, { "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Max-Age": "86400" });
     if (pathname === "/health" && request.method === "GET")
-      return reply(200, { service: "Super Day Voice", status: "ok", voice: { configured: Boolean(env.OPENAI_API_KEY) } });
+      return reply(200, { service: "Super Day Voice", status: "ok", voice: { configured: Boolean(env.OPENAI_API_KEY) }, coach: { configured: Boolean(env.OPENAI_API_KEY) } });
+    if (pathname === "/api/coach" && request.method === "POST") {
+      // Trợ lý (23/12/2026): nhận số liệu đã tính sẵn, trả báo cáo và đề xuất. Không lưu gì trên máy chủ.
+      const coachToken = request.headers.get("authorization")?.match(/^Bearer (\S{1,8192})$/)?.[1];
+      if (!coachToken) return reply(401, { error: "Vui lòng đăng nhập." });
+      let release, outcome = "ERROR";
+      const began = Date.now();
+      try {
+        const user = await authenticateSupabase(coachToken, env, fetcher);
+        if (request.headers.get("content-type")?.split(";")[0] !== "application/json") throw fail("BODY_JSON", "Cần dữ liệu JSON.", 415);
+        const bytes = await readBody(request, MAX_COACH_BYTES);
+        let input;
+        try { input = JSON.parse(new TextDecoder().decode(bytes)); } catch { throw fail("BODY_JSON", "Dữ liệu không hợp lệ."); }
+        release = reserveCoach(user.id);
+        const coach = createCoachService({ key: env.OPENAI_API_KEY, model: env.OPENAI_COACH_MODEL || env.OPENAI_VOICE_EDIT_MODEL || undefined, effort: env.OPENAI_COACH_EFFORT || undefined, fetcher });
+        const result = await coach.analyze(input, request.signal);
+        outcome = "OK";
+        return reply(200, result);
+      } catch (error) {
+        const safe = error instanceof VoiceError;
+        outcome = safe ? error.code : "ERROR";
+        if (!safe) console.error(JSON.stringify({ event: "coach_error", name: error?.name }));
+        return reply(safe ? error.status : 503, safe ? { code: error.code, error: error.message } : { code: "SERVER_ERROR", error: "Máy chủ chưa hoàn tất yêu cầu." });
+      } finally {
+        release?.();
+        console.info(JSON.stringify({ event: "coach_timing", outcome, ms: Date.now() - began }));
+      }
+    }
     const operation = OPERATIONS[pathname];
     if (!operation || request.method !== "POST") return reply(404, { error: "Không tìm thấy API." });
 

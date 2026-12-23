@@ -44,7 +44,7 @@ test('health check answers without credentials and reports configuration', async
   const handle = createHandler(fakeFetch());
   const response = await handle(new Request('https://x.workers.dev/health'), env);
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { service: 'Super Day Voice', status: 'ok', voice: { configured: true } });
+  assert.deepEqual(await response.json(), { service: 'Super Day Voice', status: 'ok', voice: { configured: true }, coach: { configured: true } });
 });
 
 test('only the Super Day site may call the service', async () => {
@@ -145,4 +145,89 @@ test('each account is limited to 30 uses of one kind per hour', async () => {
   const limited = await handle(post('/api/voice/polish', { original: 'xin chào' }), env);
   assert.equal(limited.status, 429);
   assert.equal((await limited.json()).code, 'VOICE_LIMIT');
+});
+
+// Trợ lý (23/12/2026): nhận số liệu đã tính sẵn, trả báo cáo đã lọc; không gọi AI thật.
+const H1 = '11111111-aaaa-4aaa-8aaa-000000000001', H2 = '11111111-aaaa-4aaa-8aaa-000000000002';
+const facts = { today: '2026-12-23', scope: 'all', habits: [{ id: H1, name: 'Vận động 30 phút' }, { id: H2, name: 'Đọc sách' }], waiting: [] };
+const aiReport = (extra = {}) => ({
+  summary: 'Vận động đang đi xuống: điểm 7 ngày 4,3, thấp hơn 6,1.', strengths: ['Đọc sách đều, 30 ngày 8,1.'],
+  problems: [{ title: 'Vận động thấp', evidence: 'Điểm 7 ngày 4,3', habit_id: H1, severity: 'high' }, { title: 'Bịa', evidence: 'x', habit_id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', severity: 'weird' }],
+  actions: [
+    { type: 'set_tiny_version', habit_id: H1, title: 'Bản nhỏ: đi bộ 5 phút', why: 'Điểm 7 ngày 4,3', text: 'Đi bộ 5 phút quanh nhà', number: null, part: null, days: null, to: null },
+    { type: 'set_difficulty', habit_id: H2, title: 'Hạ độ khó', why: 'x', text: null, number: 9, part: null, days: null, to: null },
+    { type: 'delete_everything', habit_id: H1, title: 'Xóa hết', why: 'x', text: null, number: null, part: null, days: null, to: null },
+    { type: 'move', habit_id: 'ffffffff-ffff-4fff-8fff-ffffffffffff', title: 'Chuyển thói quen lạ', why: 'x', text: null, number: null, part: null, days: null, to: 'queue' },
+    { type: 'set_days', habit_id: H1, title: 'Tập T2, T4, T6', why: 'x', text: null, number: null, part: null, days: [6, 4, 2, 4, 9], to: null },
+  ],
+  question: 'Điều gì khiến chiều thứ Sáu khó tập?', answer: null, ...extra,
+});
+const aiReply = report => Response.json({ status: 'completed', output: [{ content: [{ type: 'output_text', text: JSON.stringify(report) }] }] });
+
+test('coach needs a signed-in user', async () => {
+  const handle = createHandler(fakeFetch());
+  assert.equal((await handle(post('/api/coach', { facts }, { token: null }), env)).status, 401);
+  assert.equal((await handle(post('/api/coach', { facts }, { token: 'bad' }), env)).status, 401);
+});
+
+test('coach sends computed facts with strict schema and returns only valid, owned suggestions', async () => {
+  let sent;
+  const { fetcher } = fakeFetch({ responses: init => { sent = JSON.parse(init.body); return aiReply(aiReport()); } });
+  const handle = createHandler({ fetcher });
+  const response = await handle(post('/api/coach', { mode: 'review', facts }), env);
+  assert.equal(response.status, 200);
+  const { report, model } = await response.json();
+  assert.equal(model, 'gpt-6.1-terra');
+  assert.equal(sent.store, false);
+  assert.equal(sent.reasoning.effort, 'low');
+  assert.equal(sent.text.format.strict, true);
+  assert.ok(sent.input.includes(H1) && sent.input.includes('Vận động 30 phút'));
+  assert.ok(sent.instructions.includes('Không chẩn đoán'));
+  assert.equal(report.problems.length, 2);
+  assert.equal(report.problems[1].habit_id, null, 'unknown habit id is dropped');
+  assert.equal(report.problems[1].severity, 'medium', 'unknown severity falls back');
+  assert.deepEqual(report.actions.map(a => a.type), ['set_tiny_version', 'set_days'], 'invalid, unknown and foreign-habit actions are filtered out');
+  assert.deepEqual(report.actions[1].days, [2, 4, 6]);
+});
+
+test('coach question mode needs a question and keeps the answer', async () => {
+  const { fetcher } = fakeFetch({ responses: () => aiReply(aiReport({ answer: 'Vì chiều thứ Sáu bạn hay mệt.', summary: '' })) });
+  const handle = createHandler({ fetcher });
+  assert.equal((await handle(post('/api/coach', { mode: 'ask', question: '  ', facts }), env)).status, 400);
+  const response = await handle(post('/api/coach', { mode: 'ask', question: 'Vì sao thứ Sáu tôi bỏ tập?', facts }), env);
+  assert.equal(response.status, 200);
+  assert.equal((await response.json()).report.answer, 'Vì chiều thứ Sáu bạn hay mệt.');
+});
+
+test('coach refuses missing, oversized or empty facts', async () => {
+  const handle = createHandler(fakeFetch());
+  assert.equal((await handle(post('/api/coach', {}), env)).status, 400);
+  assert.equal((await handle(post('/api/coach', { facts: { habits: [], waiting: [] } }), env)).status, 400);
+  const big = { ...facts, habits: [{ id: H1, name: 'x'.repeat(70000) }] };
+  assert.equal((await handle(post('/api/coach', { facts: big }), env)).status, 413);
+});
+
+test('coach maps provider failures to safe messages without forwarding provider text', async () => {
+  for (const [status, code] of [[429, 'COACH_QUOTA'], [400, 'COACH_MODEL'], [500, 'COACH_API']]) {
+    const { fetcher } = fakeFetch({ responses: () => Response.json({ error: { message: 'secret user data ' + H1 } }, { status }) });
+    const response = await createHandler({ fetcher })(post('/api/coach', { facts }), env);
+    const body = await response.json();
+    assert.equal(body.code, code);
+    assert.ok(!JSON.stringify(body).includes('secret'));
+  }
+  const { fetcher } = fakeFetch({ responses: () => aiReply({ summary: '', strengths: [], problems: [], actions: [], question: null, answer: null }) });
+  assert.equal((await createHandler({ fetcher })(post('/api/coach', { facts }), env)).status, 502);
+});
+
+test('coach allows one analysis at a time per account', async () => {
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  const { fetcher } = fakeFetch({ responses: async () => { await gate; return aiReply(aiReport()); } });
+  const handle = createHandler({ fetcher });
+  const first = handle(post('/api/coach', { facts }), env);
+  await new Promise(resolve => setTimeout(resolve, 20));
+  const second = await handle(post('/api/coach', { facts }), env);
+  assert.equal(second.status, 429);
+  release();
+  assert.equal((await first).status, 200);
 });

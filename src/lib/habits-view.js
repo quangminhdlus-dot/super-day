@@ -1,5 +1,5 @@
 // Thói quen trong màn Hôm nay (anh chốt 13/12/2026 14:00): hai ô Thói quen rèn luyện và Nhịp sống, nhãn độ khó Dễ, Vừa, Khó,
-// "Ngày N/mốc", trang Danh sách thói quen tích ô để đưa ra Hôm nay, giới hạn việc khó. Chia theo buổi giữ từ lát 1 hướng A1.
+// "Ngày N/mốc", trang Danh sách thói quen tích ô để đưa ra Hôm nay. Chia theo buổi giữ từ lát 1 hướng A1.
 // Mọi thay đổi đi qua queue() của ứng dụng, nên được giữ khi mất mạng và gửi lại một lần qua RPC mutate.
 import { WEEKDAYS, PARTS, DIFFICULTIES, TARGET_DAYS, REASONS, LOW_SCORE, daysLabel, habitsIn, habitLog, weekRate, rhythmDay, difficultyOf, difficultyLabel, targetDays, trainingDay, trainingZone, trainingCounts, isTraining, logScore, hasReason, dayScore, habitAverage, weekSummary, periodSummary, lifestyleSeries, habitReviews, milestoneDue, reviewSuggestion, shiftDate, dateLabel } from './domain.js';
 
@@ -34,29 +34,17 @@ export const TEMPLATES = Object.freeze([
   { key: 'phone', difficulty: 2, zone: 'slot', part_of_day: 'evening', day_order: 23, name: 'Điện thoại ngủ ngoài phòng', kind: 'break', days: EVERY_DAY, cue: '21:00, cắm sạc điện thoại ngoài phòng ngủ', full_version: 'Điện thoại nằm ngoài phòng ngủ cả đêm, dùng đồng hồ báo thức riêng', tiny_version: 'Đặt điện thoại xa giường, ngoài tầm với', reward: 'Một cuốn sách giấy cạnh giường', why: '' },
 ]);
 const PART_LABEL = Object.fromEntries(PARTS);
-const SOFT_LIMIT = 8;
 // Lát A (anh duyệt 14/12/2026): mọi thói quen rèn luyện chấm 1 đến 10 trên một thanh ngang, chạm là chấm, không đặt sẵn nút.
 const PLAN_MARK = '\nLần sau: ';
 const DIFF_HINT = { 1: 'Chỉ cần nhớ là làm được', 2: 'Cần cố gắng vài tuần', 3: 'Cần cố gắng nhiều tháng' };
 
-export function createHabitsView({ data, today, queue, icon, e, openDialog, dialog, toast, rerender = () => {} }) {
+export function createHabitsView({ data, today, queue, icon, e, openDialog, dialog, toast, rerender = () => {}, openHabit = () => {} }) {
   const habit = id => data().habits.find(h => h.id === id);
-  const limit = () => Number(data().lifestyle.max_slots) || 3;
-  const hardLimit = () => Math.min(limit(), Number(data().lifestyle.max_hard) || 2);
-  const slotCount = () => habitsIn(data(), 'slot').length;
-  const full = () => slotCount() >= limit();
   let tab = 'training';
   let backfill = false; // Chấm bù hôm qua: ô rèn luyện tạm hiện ngày hôm qua.
   const selected = new Set(); // Trang Danh sách thói quen: thói quen đang tích trong mục Chờ.
   const fmt = n => String(n).replace('.', ',');
 
-  // Lý do không đưa được thói quen ra Hôm nay với độ khó d (null là đưa được). Bỏ qua chính nó khi đổi độ khó.
-  function blocked(h, d = difficultyOf(h)) {
-    const others = data().habits.filter(x => isTraining(x) && x.id !== h?.id);
-    if (d === 3 && others.filter(x => difficultyOf(x) === 3).length >= hardLimit()) return `Đã đủ ${hardLimit()} việc khó. Bắt đầu bằng một bản dễ hơn, hoặc chờ một việc khó chuyển sang Nhịp sống.`;
-    if (d >= 2 && others.filter(x => x.zone === 'slot').length >= limit()) return `Đã đủ ${limit()} việc khó và vừa. Bắt đầu bằng một bản dễ, hoặc chờ một việc chuyển sang Nhịp sống.`;
-    return null;
-  }
   const chip = h => chipHtml(h);
   const chipHtml = h => `<span class="diff-chip diff-${difficultyOf(h)}">${difficultyLabel(h)}</span>`;
   const dayBadge = (h, date) => { const n = trainingDay(h, date), t = targetDays(h); return `<span class="habit-day" aria-label="Ngày ${n} trên ${t}"><b>Ngày ${n}</b>/${t}</span>`; };
@@ -66,7 +54,10 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     return `<button type="button" class="${cls}" data-habit-action="${action}" data-id="${e(id)}" ${attrs}>${label}</button>`;
   }
   const pick = (h, on) => `<button type="button" class="habit-box ${on ? 'on' : ''}" role="checkbox" aria-checked="${on}" data-habit-action="select" data-id="${e(h.id)}" aria-label="Chọn ${e(h.name)}">${on ? icon('check') : ''}</button>`;
-  const nameBtn = (h, inner) => `<button type="button" class="habit-name-button" data-habit-action="edit" data-id="${e(h.id)}" aria-label="Mở thẻ ${e(h.name)}">${inner}</button>`;
+  // Việc đang Chờ chưa có tiến trình để xem nên chạm tên mở thẻ; việc đang rèn hay đã thành nếp mở màn tiến trình.
+  const nameBtn = (h, inner) => h.zone === 'queue'
+    ? `<button type="button" class="habit-name-button" data-habit-action="edit" data-id="${e(h.id)}" aria-label="Mở thẻ ${e(h.name)}">${inner}</button>`
+    : `<button type="button" class="habit-name-button" data-habit-action="open" data-id="${e(h.id)}" aria-label="Xem tiến trình ${e(h.name)}">${inner}</button>`;
   const iconBtn = (action, glyph, h, label, cls = '') => `<button type="button" class="icon-button habit-icon ${cls}" data-habit-action="${action}" data-id="${e(h.id)}" aria-label="${e(label)}" title="${e(label)}">${icon(glyph)}</button>`;
   const fourWeeks = h => habitAverage(data(), h, shiftDate(today(), -27), today());
   const dmy = date => date ? `${date.slice(8, 10)}/${date.slice(5, 7)}/${date.slice(0, 4)}` : '';
@@ -105,7 +96,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
       <button type="button" class="habit-plus" data-habit-action="add" aria-label="Thêm thói quen">${icon('plus')}</button></div>
       <div class="habits-layout">
         <section class="panel habit-zone-panel zone-queue" aria-labelledby="list-queue"><div class="section-top"><h2 id="list-queue">Chờ</h2><span class="count-badge">${queueList.length}</span></div>${list('queue')}${actions}</section>
-        <section class="panel habit-zone-panel zone-training" aria-labelledby="list-training"><div class="section-top"><h2 id="list-training">Đang rèn luyện</h2><span class="count-badge">${c.total} · ${c.hard}/${hardLimit()} khó</span></div>${list('training')}</section>
+        <section class="panel habit-zone-panel zone-training" aria-labelledby="list-training"><div class="section-top"><h2 id="list-training">Đang rèn luyện</h2><span class="count-badge">${c.total}</span></div>${list('training')}</section>
         <section class="panel habit-zone-panel zone-life" aria-labelledby="list-life"><div class="section-top"><h2 id="list-life">Nhịp sống</h2><span class="count-badge">${habitsIn(data(), 'foundation').length}</span></div>${list('life')}</section>
       </div>`;
   }
@@ -124,13 +115,13 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
   const milestoneLine = (h, date) => !backfill && milestoneDue(h, date) ? `<button type="button" class="milestone-call" data-habit-action="milestone" data-id="${e(h.id)}">${icon('sprout')} Đã đến mốc ${targetDays(h)} ngày. Xem lại thói quen này</button>` : '';
   function todayRow({ habit: h, type }, date) {
     const log = habitLog(data(), h.id, date), id = e(h.id), name = e(h.name);
-    if (type === 'rest') return `<li class="rhythm-habit rest" data-habit-id="${id}"><button type="button" class="rhythm-name" data-habit-action="edit" data-id="${id}"><strong>${chip(h)}${name}</strong><span>Nghỉ hôm nay · lịch ${e(daysLabel(h.days).toLowerCase())}</span></button></li>`;
+    if (type === 'rest') return `<li class="rhythm-habit rest" data-habit-id="${id}"><button type="button" class="rhythm-name" data-habit-action="open" data-id="${id}" aria-label="Xem tiến trình ${name}"><strong>${chip(h)}${name}</strong><span>Nghỉ hôm nay · lịch ${e(daysLabel(h.days).toLowerCase())}</span></button></li>`;
     if (type === 'focus' || type === 'light') {
-      return `<li class="rhythm-habit focus scored kind-${h.kind}" data-habit-id="${id}"><div class="rhythm-head"><button type="button" class="rhythm-name" data-habit-action="edit" data-id="${id}"><strong>${chip(h)}${name}</strong></button>${dayBadge(h, date)}</div>${scoreBar(h, log, date)}${milestoneLine(h, date)}</li>`;
+      return `<li class="rhythm-habit focus scored kind-${h.kind}" data-habit-id="${id}"><div class="rhythm-head"><button type="button" class="rhythm-name" data-habit-action="open" data-id="${id}" aria-label="Xem tiến trình ${name}"><strong>${chip(h)}${name}</strong></button>${dayBadge(h, date)}</div>${scoreBar(h, log, date)}${milestoneLine(h, date)}</li>`;
     }
     // Nhịp sống chỉ để xem (anh chốt 14/12/2026 6:43): vuốt từ phải sang trái hiện hai nút Rèn lại và Xóa.
     const sub = h.cue ? e(h.cue) : '';
-    return `<li class="rhythm-habit ${type}" data-habit-id="${id}"><div class="swipe" data-swipe style="--swipe-count:2"><div class="swipe-content life-row"><span class="life-dot" aria-hidden="true"></span><span class="rhythm-name"><strong>${name}</strong>${sub ? `<span>${sub}</span>` : ''}</span></div><div class="swipe-actions"><button type="button" class="swipe-action swipe-restore" data-habit-action="toggle" data-id="${id}" aria-label="Rèn lại ${name}" title="Rèn lại">${icon('undo')}</button><button type="button" class="swipe-action swipe-delete" data-habit-action="delete" data-id="${id}" aria-label="Xóa ${name}" title="Xóa">${icon('trash')}</button></div></div></li>`;
+    return `<li class="rhythm-habit ${type}" data-habit-id="${id}"><div class="swipe" data-swipe style="--swipe-count:2"><div class="swipe-content life-row"><span class="life-dot" aria-hidden="true"></span><button type="button" class="rhythm-name" data-habit-action="open" data-id="${id}" aria-label="Xem tiến trình ${name}"><strong>${name}</strong>${sub ? `<span>${sub}</span>` : ''}</button></div><div class="swipe-actions"><button type="button" class="swipe-action swipe-restore" data-habit-action="toggle" data-id="${id}" aria-label="Rèn lại ${name}" title="Rèn lại">${icon('undo')}</button><button type="button" class="swipe-action swipe-delete" data-habit-action="delete" data-id="${id}" aria-label="Xóa ${name}" title="Xóa">${icon('trash')}</button></div></div></li>`;
   }
   const groups = (parts, date) => parts.map(part => `<div class="rhythm-part part-${part.key}"><h4 class="rhythm-part-title">${part.label}</h4><ul class="rhythm-list">${part.rows.map(r => todayRow(r, date)).join('')}</ul></div>`).join('');
   function todayBlock(date) {
@@ -140,7 +131,6 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     const training = split(tday, t => t !== 'base'), life = split(lday, t => t === 'base');
     const pts = dayScore(data(), tdate);
     const nTraining = data().habits.filter(isTraining).length, nLife = habitsIn(data(), 'foundation').length;
-    const dense = nTraining > SOFT_LIMIT ? `<p class="rhythm-note">Đang rèn ${nTraining} việc cùng lúc, hơi nhiều.</p>` : '';
     const trainingEmpty = !training.length ? `<div class="rhythm-empty"><p>Chưa có.</p></div>`
       : !tday.due ? `<div class="rhythm-empty"><p>${backfill ? 'Hôm qua nghỉ.' : 'Hôm nay nghỉ.'}</p></div>` : '';
     const lifeEmpty = !life.length ? `<div class="rhythm-empty"><p>${nLife ? 'Hôm nay nghỉ.' : 'Chưa có.'}</p></div>` : '';
@@ -152,8 +142,8 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
       <div class="habit-tabs" role="tablist" aria-label="Thói quen">${tabBtn('training', 'Thói quen rèn luyện', nTraining)}${tabBtn('life', 'Nhịp sống', nLife)}</div>
       <div class="habit-panel panel-training" id="habit-panel-training" role="tabpanel" aria-labelledby="habit-tab-training">
         <div class="habit-panel-top"><h3>Thói quen rèn luyện</h3><span class="rhythm-count">${score}<button type="button" class="rhythm-help" data-habit-action="help" aria-label="Thói quen rèn luyện và Nhịp sống hoạt động thế nào">?</button></span></div>
-        ${banner}${trainingEmpty}${groups(training, tdate)}${dense}
-        <div class="rhythm-links"><button type="button" class="text-button habit-list-link" data-nav="habits">Danh sách thói quen ${icon('chevron')}</button>${backfillLink}</div></div>
+        ${banner}${trainingEmpty}${groups(training, tdate)}
+        <div class="rhythm-links"><button type="button" class="text-button habit-list-link" data-nav="habits">Danh sách thói quen ${icon('chevron')}</button>${backfillLink}<button type="button" class="text-button coach-link" data-nav="coach" aria-label="Trợ lý" title="Trợ lý">${icon('spark')}</button></div></div>
       <div class="habit-panel panel-life" id="habit-panel-life" role="tabpanel" aria-labelledby="habit-tab-life">
         <div class="habit-panel-top"><h3>Nhịp sống</h3></div>
         ${lifeEmpty}${groups(life, date)}</div></section>`;
@@ -346,7 +336,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     const toggle = (h, r) => { const id = e(h.id), name = e(h.name), b = (v, glyph, word, cls) => `<button type="button" class="${cls} ${r?.kept === v ? 'on' : ''}" data-habit-action="kept" data-id="${id}" data-from="${from}" data-to="${to}" data-kept="${v ? 1 : 0}" aria-pressed="${r?.kept === v}" aria-label="${name}: ${word}" title="${word[0].toUpperCase() + word.slice(1)}">${icon(glyph)}</button>`; return `<span class="kept-toggle">${b(true, 'check', 'còn giữ', 'kept-yes')}${b(false, 'close', 'chưa giữ', 'kept-no')}</span>`; };
     const kept = unit === 'week' && from <= now && life.length ? `<h3 class="review-group">Nhịp sống</h3><ul class="kept-list">${life.map(h => `<li><span>${e(h.name)}</span>${toggle(h, keptReview(h, from, to))}</li>`).join('')}</ul>` : '';
     return `<section class="panel journey-life" aria-labelledby="journey-life-title">
-      <div class="section-top"><h2 id="journey-life-title">Lối sống</h2><span class="life-score"><b>${sum.lifestyle === null ? '–' : fmt(sum.lifestyle)}</b><small>/10</small>${delta}</span></div>
+      <div class="section-top"><h2 id="journey-life-title">Lối sống</h2><span class="life-score"><b>${sum.lifestyle === null ? '–' : fmt(sum.lifestyle)}</b><small>/10</small>${delta}</span><button type="button" class="icon-button" data-nav="coach" aria-label="Trợ lý" title="Trợ lý">${icon('spark')}</button></div>
       ${curve(series, unit, from, to)}
       ${rows ? `<ul class="week-rows">${rows}</ul>` : ''}
       ${tips.length ? `<h3 class="review-group">Gợi ý</h3><ul class="week-tips">${tips.map(t => `<li class="tip-${t.kind}"><p><strong>${e(t.title)}</strong> ${e(t.text)}</p>${tipButton(t)}</li>`).join('')}</ul>` : ''}
@@ -355,7 +345,8 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
   function openHelp() {
     openDialog('Thói quen', `<div class="rhythm-help-body"><ul>
       <li><strong>Rèn luyện</strong>: chấm 1 đến 10. 1 là không làm, 5 là bản nhỏ, 10 là trọn vẹn. Dưới 5 ghi lý do.</li>
-      <li><strong>Mốc</strong>: Dễ ${TARGET_DAYS[1]}, Vừa ${TARGET_DAYS[2]}, Khó ${TARGET_DAYS[3]} ngày. Tối đa ${hardLimit()} việc khó, ${limit()} việc khó và vừa.</li>
+      <li><strong>Mốc</strong>: Dễ ${TARGET_DAYS[1]}, Vừa ${TARGET_DAYS[2]}, Khó ${TARGET_DAYS[3]} ngày.</li>
+      <li><strong>Số lượng</strong>: không giới hạn. Nếu thấy nặng, Trợ lý sẽ chỉ ra việc nào cần nhẹ đi.</li>
       <li><strong>Nhịp sống</strong>: việc đã thành nếp. Vuốt sang trái để rèn lại hoặc xóa.</li>
       <li><strong>Tổng kết</strong>: ở Hành trình, theo tuần và tháng.</li>
     </ul></div>`);
@@ -453,11 +444,11 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
       if (v.difficulty >= 2 && !v.tiny_version) return (status.textContent = 'Hãy viết phiên bản nhỏ nhất, để ngày tệ vẫn giữ được nhịp.');
       return showStep(form, 3);
     }
-    const { start, ...fields } = v, reason = start === 'now' ? blocked(null, v.difficulty) : null;
-    const zone = start === 'now' && !reason ? trainingZone(v.difficulty) : 'queue';
+    const { start, ...fields } = v;
+    const zone = start === 'now' ? trainingZone(v.difficulty) : 'queue';
     queue('habit', { id: crypto.randomUUID(), today: today(), patch: { ...fields, zone, ...(zone !== 'queue' ? { slot_started_on: today() } : {}) } });
     dialog.close();
-    toast(zone !== 'queue' ? `“${v.name}” đã vào Thói quen rèn luyện, buổi ${PART_LABEL[v.part_of_day]}.` : reason ? `“${v.name}” đã vào Chờ. ${reason}` : `“${v.name}” đã vào Chờ.`);
+    toast(zone !== 'queue' ? `“${v.name}” đã vào Thói quen rèn luyện, buổi ${PART_LABEL[v.part_of_day]}.` : `“${v.name}” đã vào Chờ.`);
   }
 
   function openEditor(h) {
@@ -501,15 +492,8 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
       queue('habit', { id: crypto.randomUUID(), patch: { ...next, zone: 'queue' } });
       dialog.close(); return toast('Đã thêm vào Chờ.');
     }
-    // Thói quen đang rèn đổi độ khó thì đổi vùng bên trong (Khó, Vừa ở 'slot'; Dễ ở 'rhythm'), vẫn giữ giới hạn.
-    if (isTraining(current) && trainingZone(difficulty) !== current.zone) {
-      const reason = blocked(current, difficulty);
-      if (reason) return (status.textContent = reason);
-      next.zone = trainingZone(difficulty);
-    } else if (isTraining(current) && difficulty === 3 && difficultyOf(current) !== 3) {
-      const reason = blocked(current, 3);
-      if (reason) return (status.textContent = reason);
-    }
+    // Thói quen đang rèn đổi độ khó thì đổi vùng bên trong (Khó, Vừa ở 'slot'; Dễ ở 'rhythm'). Không còn giới hạn số lượng (23/12/2026).
+    if (isTraining(current) && trainingZone(difficulty) !== current.zone) next.zone = trainingZone(difficulty);
     const patch = {}, expected = {};
     for (const [key, value] of Object.entries(next)) {
       if (JSON.stringify(current[key] ?? '') === JSON.stringify(value)) continue;
@@ -563,12 +547,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     if (action === 'select') { if (selected.has(h.id)) selected.delete(h.id); else selected.add(h.id); rerender(); return requestAnimationFrame(() => document.querySelector(`[data-habit-id="${CSS.escape(h.id)}"] .habit-box`)?.focus()); }
     if (action === 'graduate') { dialog.close(); return graduate(h); }
     if (action === 'to-queue') { queue('habit', { id: h.id, today: today(), patch: { zone: 'queue' }, expected: { zone: h.zone } }); return toast(`“${h.name}” đã về Chờ. Lịch sử vẫn giữ.`); }
-    if (action === 'start-medium') {
-      dialog.close(); const reason = blocked(h, 2); if (reason) return toast(reason);
-      selected.delete(h.id);
-      queue('habit', { id: h.id, today: today(), patch: { difficulty: 2, target_days: TARGET_DAYS[2], zone: 'slot', slot_started_on: today() }, expected: { zone: h.zone } });
-      return toast(`“${h.name}” bắt đầu bằng bản Vừa. Ngày 1/${TARGET_DAYS[2]}.`);
-    }
+    if (action === 'open') { dialog.close(); return openHabit(h.id); }
     if (action === 'edit') return openEditor(h);
     if (action === 'milestone') return openMilestone(h);
     if (action === 'delete') {
@@ -578,7 +557,6 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     }
     if (action === 'toggle') {
       if (isTraining(h)) { queue('habit', { id: h.id, today: today(), patch: { zone: 'queue' }, expected: { zone: h.zone } }); return toast(`“${h.name}” đã về Chờ. Lịch sử vẫn giữ.`); }
-      const reason = blocked(h); if (reason) return toast(reason);
       queue('habit', { id: h.id, today: today(), patch: { zone: trainingZone(difficultyOf(h)), slot_started_on: today() }, expected: { zone: h.zone } });
       if (dialog.open && dialog.querySelector('.habit-chooser')) openChooser();
       return toast(`“${h.name}” đã vào Thói quen rèn luyện. Ngày 1/${targetDays(h)}.`);
@@ -597,23 +575,15 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     }
   }
 
-  // Chuyển các thói quen đã tích sang rèn luyện theo thứ tự trong Chờ. Việc khó vượt giới hạn thì hỏi có bắt đầu bằng bản Vừa không.
+  // Chuyển các thói quen đã tích sang rèn luyện theo thứ tự trong Chờ. Không còn giới hạn số lượng (23/12/2026).
   function bulkMove() {
-    const picked = habitsIn(data(), 'queue').filter(h => selected.has(h.id)), moved = [], held = [];
+    const picked = habitsIn(data(), 'queue').filter(h => selected.has(h.id));
     for (const h of picked) {
-      const reason = blocked(h);
-      if (reason) { held.push([h, reason]); continue; }
       queue('habit', { id: h.id, today: today(), patch: { zone: trainingZone(difficultyOf(h)), slot_started_on: today() }, expected: { zone: h.zone } });
-      selected.delete(h.id); moved.push(h);
+      selected.delete(h.id);
     }
     rerender();
-    const first = held[0];
-    if (first && difficultyOf(first[0]) === 3 && !blocked(first[0], 2)) {
-      return openDialog('Đã đủ việc khó', `<div class="habit-hold"><p class="dialog-copy">${moved.length ? `Đã chuyển ${moved.length} thói quen. ` : ''}Bạn đang rèn đủ ${hardLimit()} việc khó. Bắt đầu <strong>${e(first[0].name)}</strong> bằng bản Vừa, mốc ${TARGET_DAYS[2]} ngày?</p>
-        <div class="button-row"><button type="button" class="primary-button" data-habit-action="start-medium" data-id="${e(first[0].id)}">Bắt đầu bằng bản Vừa</button><button type="button" class="secondary-button" data-dialog-close>Để lại trong Chờ</button></div></div>`);
-    }
-    if (held.length) return toast(`${moved.length ? `Đã chuyển ${moved.length}. ` : ''}“${first[0].name}” chưa chuyển: ${first[1]}`);
-    toast(moved.length === 1 ? `“${moved[0].name}” đã vào Thói quen rèn luyện. Ngày 1/${targetDays(moved[0])}.` : `Đã chuyển ${moved.length} thói quen sang rèn luyện.`);
+    toast(picked.length === 1 ? `“${picked[0].name}” đã vào Thói quen rèn luyện. Ngày 1/${targetDays(picked[0])}.` : `Đã chuyển ${picked.length} thói quen sang rèn luyện.`);
   }
   function bulkDelete() {
     const picked = habitsIn(data(), 'queue').filter(h => selected.has(h.id)); if (!picked.length) return;
@@ -628,5 +598,5 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     form.querySelectorAll('textarea[data-hint-build]').forEach(area => { area.placeholder = input.value === 'break' ? area.dataset.hintBreak : area.dataset.hintBuild; });
   }
 
-  return { render, todayBlock, handle, submit, submitWizard, submitMilestone, submitScore, journeyBlock, pointerDown, keyDown, onKindChange, full, limit, hardLimit, slotCount };
+  return { render, todayBlock, handle, submit, submitWizard, submitMilestone, submitScore, journeyBlock, pointerDown, keyDown, onKindChange };
 }

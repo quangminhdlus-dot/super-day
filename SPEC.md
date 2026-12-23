@@ -47,7 +47,9 @@ Người dùng chính của bản này là anh Quang Minh, dùng trên iPhone (w
 | Chuỗi buổi sáng là các việc nhẹ tích một chạm, thay cho "nhắc, không tích riêng" | Tự theo dõi kèm phản hồi giúp giữ thói quen (Michie 2009, Harkin 2016); anh muốn thấy và đánh giá nhịp mỗi ngày | 13/12/2026 10:09 |
 | Màn Hôm nay quay lại **ba việc quan trọng ngang nhau** như ban đầu, thay kiểu "1 + 2" và quyết định bỏ Việc nhỏ ngày 12/12/2026 19:56 | Anh chọn trong trang phác thảo ngày 13/12/2026 (câu 1), không theo đề xuất "việc đầu là Việc số 1" | 13/12/2026 14:00 |
 | Dưới ba việc là hai ô **Thói quen rèn luyện** và **Nhịp sống** (máy tính hai cột, điện thoại hai thẻ); quản lý ở trang **Danh sách thói quen** có ô tích: tích là ra Hôm nay để rèn, bỏ tích là về **Chờ** | Anh chọn hướng A hai ô (câu 2) | 13/12/2026 14:00 |
-| Mỗi thói quen có độ khó **Dễ, Vừa, Khó**; tối đa **2 việc khó** và **3 việc khó cộng vừa** đang rèn cùng lúc, việc dễ không giới hạn; hai con số chỉnh được trong Cài đặt | Anh chọn (câu 4); Dalton và Spiller 2012: càng nhiều mục tiêu cùng lúc càng khó giữ | 13/12/2026 14:00 |
+| Mỗi thói quen có độ khó **Dễ, Vừa, Khó**; **không giới hạn** số thói quen rèn cùng lúc (thay dòng 13/12 "tối đa 2 khó, 3 khó cộng vừa"). Thay chặn cứng bằng tín hiệu tải mềm và Trợ lý nhận ra quá tải từ điểm thật | Anh chốt 23/12: tự thấy làm song song được; Dalton và Spiller 2012: nhiều mục tiêu chỉ hại khi cảm thấy khó, không hại khi thấy làm được; Annals Behav Med 2024 (43 nghiên cứu): nhắm nhiều hành vi cùng lúc có hiệu quả | 23/12/2026 |
+| Mỗi thói quen có **màn tiến trình riêng**: điểm 7 và 30 ngày, lưới 8 tuần, điểm theo tuần và ngày trong tuần, lý do, ghi chú, kế hoạch (thực hiện P1.9). Chạm tên thói quen đang rèn hay đã thành nếp để mở; việc ở Chờ vẫn mở thẻ | Anh chốt 23/12 | 23/12/2026 |
+| **Trợ lý AI** (màn riêng, lối vào ở Hôm nay và Hành trình): số liệu do mã tính, AI chỉ diễn giải và đề xuất có cấu trúc; anh bấm Áp dụng, có Hoàn tác; không tự áp, không tự chạy; anh đồng ý một lần trước khi gửi dữ liệu tới OpenAI qua máy chủ riêng; tối đa 24 lần mỗi giờ và 12 báo cáo mỗi ngày | Anh chốt 23/12; chatbot coaching SMD 0,20 (12 nghiên cứu, 2025); rủi ro nịnh và bịa nên mã tính số và người duyệt | 23/12/2026 |
 | **Mốc rèn luyện** Dễ 30, Vừa 66, Khó 100 ngày, đếm theo ngày lịch từ ngày bắt đầu rèn, lỡ một ngày không bị đếm lại; mốc là ngày dừng lại xem xét, không phải vạch đích; được chuyển sang Nhịp sống sớm bất cứ lúc nào | Anh chọn (câu 5); Lally 2010 trung vị 66 ngày, việc khó như tập thể dục lâu hơn | 13/12/2026 14:00 |
 | Ba mức làm có điểm (mỗi mức 1 điểm), màn đến mốc hỏi bốn câu mức tự động rồi gợi ý chuyển, rà soát tối Chủ nhật và tích bù hôm qua xây ở lát 2 | Anh chọn (câu 3, câu 7) | 13/12/2026 14:00 |
 | Lát 2: thói quen Khó và Vừa tích theo **ba mức** (Mức 1 bản nhỏ nhất, Mức 2 bản vừa, Mức 3 bản đầy đủ, mỗi mức 1 điểm); việc Dễ và "Giữ được" đủ 3 điểm; thanh "x/y điểm · a/b việc" chỉ đếm hôm nay, không cộng dồn; **Tích bù hôm qua**; đến mốc hỏi bốn câu mức tự động rồi để người dùng chọn **Chuyển sang Nhịp sống** hoặc **Rèn tiếp 30 ngày**; **rà soát tuần** mở từ 17 giờ Chủ nhật đến hết thứ Hai | Anh duyệt hướng 13/12/2026 14:00, bảo làm 14:37 | 13/12/2026 14:37 |
@@ -249,7 +251,7 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 - Ứng dụng iOS trên App Store và ứng dụng Windows đóng gói riêng.
 - Tài khoản cho hội viên, nhóm nhỏ, cộng đồng.
 - Đồng bộ với Strava, Garmin, Apple Health.
-- AI tự nhận xét hay tự sinh nội dung trong tài khoản.
+- AI tự ghi hay tự đổi dữ liệu trong tài khoản (Trợ lý chỉ đề xuất, anh bấm Áp dụng; đổi từ "AI tự nhận xét" ngày 23/12/2026).
 
 ## Cần anh chốt
 
@@ -258,6 +260,7 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 
 ## Lịch sử thay đổi
 
+- 23/12/2026 12:00: anh nhờ (1) bỏ giới hạn 3 thói quen rèn luyện vì làm song song được, (2) mỗi thói quen có chỗ xem tiến trình, (3) AI can thiệp sâu hơn để nhận ra vấn đề và đề xuất, tự duyệt và triển khai luôn, đã kiểm ba vòng. Vênh SPEC hai chỗ, xử lý theo hướng anh chốt: dòng 13/12 "tối đa 2 khó, 3 khó cộng vừa" thành không giới hạn (cột max_slots, max_hard giữ trong cơ sở dữ liệu để không mất dữ liệu nhưng không còn chặn; mục Thói quen ở Cài đặt bỏ), và "AI tự nhận xét" khỏi mục Ngoài phạm vi thành Trợ lý chỉ đề xuất. Cách làm: bảng coach_reports, hàm save_coach_report và mark_coach_applied, đường /api/coach trên máy chủ super-day-voice (khóa OpenAI nằm ở secret của máy chủ), bốn đề xuất kiểm lại trên máy trước khi cho Áp dụng. Vòng 1 khoa học, vòng 2 so phương án (loại: AI tự áp, AI tự tính số, chat tự do, tự gọi mỗi lần mở app, báo cáo cron tự động để dành), vòng 3 chạy trên dữ liệu thật. Chưa kiểm với OpenAI thật và iPhone thật.
 - 17/12/2026 11:03: anh muốn thêm âm thanh và rung khi thao tác, không phải âm nền. Đây là điều SPEC đã loại ngày 14/12; anh nêu lại rõ nên em làm theo lời anh (dòng "Âm thanh khi thao tác"). Rung trên iPhone vẫn không làm được vì Safari không có lệnh rung và mẹo công tắc ẩn đã bị chặn từ iOS 26.5.
 - 17/12/2026 13:00: trên iPhone, màn Ý tưởng hiện hộp thoại "AudioSession category is not compatible with audio capture" khi bấm micro. Gốc rễ: bộ âm thanh đặt phiên âm thanh kiểu "ambient" cho cả trang, kiểu này không cho thu âm nên Safari từ chối mở micro. Sửa: mọi chỗ đổi phiên đi qua src/lib/audio-session.js; khi ghi âm thì micro giữ phiên (kiểu "auto"), tiếng thao tác im và không đổi phiên cho tới khi tắt micro. Mọi lỗi âm thanh đều im lặng.
 

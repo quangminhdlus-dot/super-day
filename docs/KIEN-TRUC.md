@@ -48,7 +48,7 @@ Với nội dung công việc và ghi chép, client gửi giá trị cũ của t
 
 Trên trình duyệt dùng chung, nên đăng xuất sau khi đã đồng bộ. Đăng xuất gỡ liên kết push, đăng xuất phiên hiện tại và xóa bản chụp tài khoản trên thiết bị. Ứng dụng không cho bỏ qua bản nháp còn chờ mà không xử lý. Dữ liệu riêng tư không được lưu vào Service Worker Cache; cache chỉ chứa vỏ ứng dụng và SDK công khai.
 
-Chế độ trải nghiệm dùng một khóa riêng, được gắn nhãn rõ ràng và không sao chép vào tài khoản. Không có phân tích AI hay nội dung nhật ký tự sinh trong tài khoản.
+Chế độ trải nghiệm dùng một khóa riêng, được gắn nhãn rõ ràng và không sao chép vào tài khoản. Trợ lý AI (23/12/2026): trình duyệt tính số liệu bằng `src/lib/coach.js`, gửi tới `POST /api/coach` của máy chủ `super-day-voice` (xác thực JWT Supabase, 24 lần mỗi giờ, một lần chạy cùng lúc, tối đa 60 KB), máy chủ gọi OpenAI Responses (json_schema strict, `store:false`) rồi lọc kết quả; trình duyệt lưu qua RPC `save_coach_report` vào `super_day.coach_reports` (12 báo cáo mỗi ngày, giữ 40). Đề xuất chỉ thành thay đổi khi anh bấm Áp dụng, đi qua `queue('habit')` như thẻ thói quen, có Hoàn tác. Không có nội dung nhật ký tự sinh trong tài khoản.
 
 ## Kiểm chứng đã chuẩn bị
 

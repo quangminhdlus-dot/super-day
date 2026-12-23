@@ -58,6 +58,24 @@ export async function confirmCalendarReminders(items, day) {
   if (!Array.isArray(data)) throw Error('Chưa nhận được xác nhận lịch từ máy chủ.');
   return new Set(data);
 }
+export async function loadCoachReports() {
+  const db = await getClient();
+  const { data, error } = await db.from('coach_reports').select('*').order('created_at', { ascending: false }).limit(20);
+  if (error) throw error;
+  return data || [];
+}
+export async function saveCoachReport({ scope, mode, question, model, report }) {
+  const db = await getClient();
+  const { data, error } = await db.rpc('save_coach_report', { p_scope: scope, p_mode: mode, p_question: question || '', p_model: model || '', p_report: report });
+  if (error) throw error;
+  return data;
+}
+export async function markCoachApplied(id, index) {
+  const db = await getClient();
+  const { data, error } = await db.rpc('mark_coach_applied', { p_id: id, p_index: index });
+  if (error) throw error;
+  return data;
+}
 export async function mutate(op) {
   const db = await getClient();
   const { data, error } = op.kind === 'delete-task'
