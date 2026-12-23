@@ -11,7 +11,7 @@ const EASE_OUT = 'cubic-bezier(.23, 1, .32, 1)';
 const SPRING = 'linear(0, .069, .232, .435, .638, .815, .953, 1.047, 1.102, 1.125, 1.123, 1.106, 1.082, 1.056, 1.032, 1.012, .998, .989, .985, .984, .986, .988, .992, .995, .998, 1)';
 const BOUNCE = 'linear(0, .068, .239, .465, .702, .917, 1.087, 1.203, 1.263, 1.274, 1.246, 1.194, 1.13, 1.065, 1.009, .966, .938, .926, .926, .936, .951, .969, .986, 1.001, 1.012, 1.018, 1.021, 1.02, 1.017, 1.012, 1.007, 1.003, 1)';
 // Thứ tự các màn để chuyển màn có hướng: sang màn bên phải thì trượt từ phải vào, quay lại thì ngược lại.
-const ORDER = { today: 0, habits: .5, journey: 1, phases: 2, ideas: 3, settings: 4 };
+const ORDER = { today: 0, habits: .5, coach: .6, habit: .7, journey: 1, phases: 2, ideas: 3, settings: 4 };
 // Những phần tử hiện theo tầng khi vào màn: mỗi phần tử trễ hơn phần tử trước 28 ms, tối đa 12 tầng.
 const CASCADE = '.priorities .task, .habit-panel.on .rhythm-habit, .habit-panels .rhythm-habit, .habit-row, .calendar-day, .week-rows li, .week-tips li, .kept-list li, .repeated-task, .journal-item';
 

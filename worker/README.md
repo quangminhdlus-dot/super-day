@@ -13,6 +13,7 @@ Trước ngày 11/12/2026, Super Day mượn máy chủ Render của Super-Conte
 | `POST /api/voice/title` với `purpose: "idea"` | Đặt tiêu đề ý tưởng |
 | `POST /api/voice/title` với `purpose: "roadmap"` | Tách giai đoạn lộ trình |
 | `POST /api/voice/calendar_event` | Đọc lịch trình từ lời nói |
+| `POST /api/coach` | Trợ lý phân tích thói quen (23/12/2026): nhận số liệu đã tính, trả báo cáo theo schema; biến `OPENAI_COACH_MODEL`, `OPENAI_COACH_EFFORT` (mặc định `low`) |
 | `GET /health` | Kiểm tra máy chủ còn sống |
 
 ## Cấu hình

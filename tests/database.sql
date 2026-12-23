@@ -293,17 +293,17 @@ do $$ declare r jsonb; a uuid := 'a0000000-0000-4000-8000-000000000001'; b uuid 
   if (select string_agg(name, '|' order by position) from super_day.habits where zone = 'queue') <> 'Vận động|Bỏ điện thoại khỏi phòng ngủ|Dậy 5:30|Học tiếng Anh' then raise exception 'Queue order wrong'; end if;
   r := super_day.mutate(gen_random_uuid(), 'habit-order', jsonb_build_object('zone', 'queue', 'ids', jsonb_build_array(d, a, b, c)));
   if (select string_agg(name, '|' order by position) from super_day.habits where zone = 'queue') <> 'Học tiếng Anh|Vận động|Bỏ điện thoại khỏi phòng ngủ|Dậy 5:30' then raise exception 'Reorder wrong'; end if;
-  -- Default limit is 3 slots; the fourth move is refused.
+  -- Không giới hạn (anh chốt 23/12/2026): đưa cả bốn thói quen vào khe vẫn được, dù cài đặt cũ ghi max_slots nhỏ.
   perform super_day.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_slots":2}}');
   r := super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', a, 'patch', '{"zone":"slot"}'::jsonb));
   if r->>'zone' <> 'slot' or r->>'slot_started_on' is null then raise exception 'Move to slot wrong: %', r; end if;
   perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', b, 'patch', '{"zone":"slot"}'::jsonb));
-  begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', c, 'patch', '{"zone":"slot"}'::jsonb)); raise exception 'Third slot accepted at limit 2'; exception when raise_exception then if sqlerrm = 'Third slot accepted at limit 2' then raise; end if; end;
-  begin perform super_day.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_slots":1}}'); raise exception 'Limit below current slots accepted'; exception when raise_exception then if sqlerrm = 'Limit below current slots accepted' then raise; end if; end;
+  perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', c, 'patch', '{"zone":"slot"}'::jsonb));
+  perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', d, 'patch', '{"zone":"slot"}'::jsonb));
+  if (select count(*) from super_day.habits where zone = 'slot') <> 4 then raise exception 'Slot limit still enforced'; end if;
+  r := super_day.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_slots":1}}');
   r := super_day.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_slots":3}}');
   if (r->>'max_slots')::int <> 3 or (r->>'graduation_score')::numeric <> 5.5 then raise exception 'Settings wrong: %', r; end if;
-  perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', c, 'patch', '{"zone":"slot"}'::jsonb));
-  begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', d, 'patch', '{"zone":"slot"}'::jsonb)); raise exception 'Fourth slot accepted'; exception when raise_exception then if sqlerrm = 'Fourth slot accepted' then raise; end if; end;
   perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', c, 'patch', '{"zone":"foundation"}'::jsonb));
   perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', d, 'patch', '{"zone":"slot"}'::jsonb));
   begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', a, 'patch', '{"cue":"Sau khi"}'::jsonb, 'expected', '{"cue":"giá trị cũ sai"}'::jsonb)); raise exception 'Habit conflict missed'; exception when serialization_failure then null; end;
@@ -341,38 +341,30 @@ do $$ declare r jsonb; e uuid := 'a0000000-0000-4000-8000-000000000011'; f uuid 
   if (select position from super_day.habits where id = f) <> 0 then raise exception 'Rhythm reorder wrong'; end if;
   r := super_day.mutate(gen_random_uuid(), 'habit-log', jsonb_build_object('habit_id', e, 'date', '2026-12-01', 'status', 'full'));
   if r->>'status' <> 'full' then raise exception 'Rhythm log wrong: %', r; end if;
-  if (select count(*) from super_day.habits where zone = 'slot') > (select max_slots from super_day.lifestyle_settings) then raise exception 'Slot limit broken by rhythm'; end if;
 end $$;
--- Hôm nay mới (13/12/2026): độ khó, mốc, giới hạn việc khó đang rèn (max_hard, mặc định 2), không đổi giới hạn khó cộng vừa.
+-- Hôm nay mới (13/12/2026): độ khó và mốc. Từ 23/12/2026 không còn giới hạn số việc khó hay việc khó cộng vừa đang rèn.
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
-do $$ declare r jsonb; h1 uuid := 'a0000000-0000-4000-8000-000000000021'; h2 uuid := 'a0000000-0000-4000-8000-000000000022'; h3 uuid := 'a0000000-0000-4000-8000-000000000023'; begin
+do $$ declare r jsonb; h1 uuid := 'a0000000-0000-4000-8000-000000000021'; h2 uuid := 'a0000000-0000-4000-8000-000000000022'; h3 uuid := 'a0000000-0000-4000-8000-000000000023'; h4 uuid := 'a0000000-0000-4000-8000-000000000024'; begin
   r := super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h1, 'patch', '{"name":"Khó 1","difficulty":3,"target_days":100}'::jsonb));
   if (r->>'difficulty')::int <> 3 or (r->>'target_days')::int <> 100 or r->>'zone' <> 'queue' then raise exception 'Difficulty not saved: %', r; end if;
   perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h2, 'patch', '{"name":"Khó 2","difficulty":3}'::jsonb));
   perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h3, 'patch', '{"name":"Khó 3","difficulty":3}'::jsonb));
+  perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h4, 'patch', '{"name":"Khó 4","difficulty":3}'::jsonb));
   r := super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h1, 'patch', '{"zone":"rhythm"}'::jsonb));
   if r->>'slot_started_on' is null then raise exception 'Training start missing: %', r; end if;
+  -- Việc khó thứ hai, thứ ba, thứ tư đều vào rèn được, và đổi độ khó một việc đang rèn lên Khó cũng được.
   perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h2, 'patch', '{"zone":"rhythm"}'::jsonb));
-  begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h3, 'patch', '{"zone":"rhythm"}'::jsonb)); raise exception 'Third hard habit accepted';
-  exception when raise_exception then if sqlerrm not like 'Đã đủ 2 việc khó%' then raise; end if; end;
-  -- Đổi độ khó một việc đang rèn lên Khó cũng bị chặn; sửa tên việc khó đang rèn thì không.
-  perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h1, 'patch', '{"name":"Khó 1 sửa"}'::jsonb));
-  begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', 'a0000000-0000-4000-8000-000000000011'::uuid, 'patch', '{"difficulty":3}'::jsonb)); raise exception 'Hard upgrade accepted';
-  exception when raise_exception then if sqlerrm not like 'Đã đủ 2 việc khó%' then raise; end if; end;
-  begin perform super_day.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_hard":1}}'::jsonb); raise exception 'Max hard below current accepted';
-  exception when raise_exception then if sqlerrm not like 'Đang rèn 2 việc khó%' then raise; end if; end;
-  begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h3, 'patch', '{"difficulty":4}'::jsonb)); raise exception 'Bad difficulty accepted'; exception when check_violation then null; end;
-  r := super_day.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_hard":3}}'::jsonb);
-  if (r->>'max_hard')::int <> 3 then raise exception 'Max hard not saved: %', r; end if;
   perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h3, 'patch', '{"zone":"rhythm"}'::jsonb));
-  begin perform super_day.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_hard":2}}'::jsonb); raise exception 'Max hard 2 with 3 hard accepted';
-  exception when raise_exception then if sqlerrm not like 'Đang rèn 3 việc khó%' then raise; end if; end;
+  perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h4, 'patch', '{"zone":"slot"}'::jsonb));
+  if (select count(*) from super_day.habits where zone in ('slot', 'rhythm') and difficulty = 3) < 4 then raise exception 'Hard limit still enforced'; end if;
+  perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', 'a0000000-0000-4000-8000-000000000011'::uuid, 'patch', '{"difficulty":3}'::jsonb));
+  begin perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', h3, 'patch', '{"difficulty":4}'::jsonb)); raise exception 'Bad difficulty accepted'; exception when check_violation then null; end;
   perform super_day.mutate(gen_random_uuid(), 'habit-delete', jsonb_build_object('id', h1));
   perform super_day.mutate(gen_random_uuid(), 'habit-delete', jsonb_build_object('id', h2));
   perform super_day.mutate(gen_random_uuid(), 'habit-delete', jsonb_build_object('id', h3));
-  r := super_day.mutate(gen_random_uuid(), 'lifestyle', '{"patch":{"max_hard":2}}'::jsonb);
-  if (r->>'max_hard')::int <> 2 then raise exception 'Max hard reset failed'; end if;
+  perform super_day.mutate(gen_random_uuid(), 'habit-delete', jsonb_build_object('id', h4));
+  perform super_day.mutate(gen_random_uuid(), 'habit', jsonb_build_object('id', 'a0000000-0000-4000-8000-000000000011'::uuid, 'patch', '{"difficulty":1}'::jsonb));
 end $$;
 -- Đợt A: tích thói quen mỗi ngày qua mutate, đúng kiểu, không tích ngày tương lai, cách ly tài khoản, xóa theo thói quen.
 set local role authenticated;
@@ -472,4 +464,27 @@ do $$ begin
   if exists(select 1 from super_day.habit_logs where habit_id = 'a0000000-0000-4000-8000-000000000001') then raise exception 'Logs kept after habit delete'; end if;
   if exists(select 1 from super_day.habit_reviews where habit_id = 'a0000000-0000-4000-8000-000000000001') then raise exception 'Reviews kept after habit delete'; end if;
 end $$;
+-- Trợ lý AI (23/12/2026): bảng coach_reports chỉ đọc cho chính chủ, ghi qua save_coach_report, tối đa 12 báo cáo mỗi ngày.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare r jsonb; rid uuid; begin
+  r := super_day.save_coach_report('all', 'review', '', 'gpt-test', '{"summary":"Tuần này ổn.","actions":[{"type":"note"}]}'::jsonb);
+  rid := (r->>'id')::uuid;
+  if r->>'scope' <> 'all' or r->>'mode' <> 'review' or r->>'generated_on' is null then raise exception 'Coach report wrong: %', r; end if;
+  if (select count(*) from super_day.coach_reports) <> 1 then raise exception 'Coach report not readable by owner'; end if;
+  r := super_day.mark_coach_applied(rid, 0);
+  r := super_day.mark_coach_applied(rid, 0);
+  r := super_day.mark_coach_applied(rid, 2);
+  if r->'applied' <> '[0,2]'::jsonb then raise exception 'Applied marks wrong: %', r; end if;
+  begin perform super_day.mark_coach_applied(rid, 99); raise exception 'Bad action index accepted'; exception when raise_exception then if sqlerrm = 'Bad action index accepted' then raise; end if; end;
+  begin perform super_day.save_coach_report('bậy', 'review', '', '', '{}'::jsonb); raise exception 'Bad scope accepted'; exception when check_violation then null; end;
+  begin insert into super_day.coach_reports(user_id, generated_on, report) values (auth.uid(), current_date, '{}'); raise exception 'Direct coach write accepted'; exception when insufficient_privilege then null; end;
+  for i in 1..11 loop perform super_day.save_coach_report('all', 'ask', 'câu hỏi', '', '{"answer":"x"}'::jsonb); end loop;
+  begin perform super_day.save_coach_report('all', 'review', '', '', '{}'::jsonb); raise exception 'Daily cap missed'; exception when raise_exception then if sqlerrm = 'Daily cap missed' then raise; end if; end;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $$ begin
+  if (select count(*) from super_day.coach_reports) <> 0 then raise exception 'Cross-account coach report read'; end if;
+end $$;
+reset role;
 rollback;

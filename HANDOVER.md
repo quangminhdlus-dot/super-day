@@ -1,6 +1,14 @@
 # Bàn giao Super Day
 
-Cập nhật lần cuối: 12/12/2026 (đợt A).
+Cập nhật lần cuối: 23/12/2026.
+
+## 23/12/2026: Bỏ giới hạn thói quen, màn tiến trình, Trợ lý AI
+
+- Bỏ chặn khe/khó ở `apply_lifestyle_mutation` (migration `20261223050000_unlimited_habits_coach`, sao lưu `sao_luu.lifestyle_settings_truoc_khong_gioi_han`, `sao_luu.ham_truoc_khong_gioi_han`) và ở giao diện (`habits-view.js` bỏ `blocked`, hộp "Đã đủ việc khó", mục Thói quen ở Cài đặt). Cột `max_slots`, `max_hard` giữ nguyên.
+- Màn tiến trình: `src/lib/habit-detail.js` vẽ số liệu của `src/lib/coach.js` (`habitProgress`, `localSignals`). URL `?view=habit&id=`. Chạm tên thói quen đang rèn hoặc đã thành nếp mở nó; việc ở Chờ vẫn mở thẻ.
+- Trợ lý: `src/lib/coach-view.js`, `worker/src/coach.js`, bảng `super_day.coach_reports`. Đề xuất đi qua `actionToChange` rồi `queue('habit')`.
+- Chưa kiểm: gọi OpenAI thật (container không có khóa), iPhone thật. Việc còn lại gợi ý: báo cáo tự động Chủ nhật bằng cron, nhắc đúng lúc theo mẫu.
+- Test: `tests/coach.test.mjs`, `tests/ui/khong-gioi-han-tro-ly.spec.mjs`, khối Trợ lý trong `tests/database.sql`. Ảnh: `super-day/khong-gioi-han-tro-ly/`.
 
 ## 17/12/2026 18:21: Kéo sắp xếp Giai đoạn với tên dài
 
