@@ -2469,3 +2469,9 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s 
 .coach-link { display: inline-grid; place-items: center; min-width: 44px; min-height: 44px; }
 .coach-link .icon { width: 20px; height: 20px; }
 .coach-consent .button-row { margin-top: 16px; }
+
+/* Nhắc báo cáo tuần ở màn Trợ lý (23/12/2026) */
+.coach-week { padding-block: 6px; }
+.coach-week .reminder-row { padding: 12px 0; border-bottom: 0; align-items: center; }
+.coach-week .reminder-row small { display: block; margin-top: 2px; font-size: var(--text-xs); color: var(--muted); line-height: 1.5; }
+.coach-week .coach-week-hint .text-button { display: inline; min-height: 0; padding: 0; font-size: inherit; font-weight: 600; }

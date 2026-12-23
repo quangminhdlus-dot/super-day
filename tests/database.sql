@@ -81,7 +81,7 @@ select super_day.mutate(gen_random_uuid(), 'reminder', '{"kind":"morning","patch
 do $$ begin
   if (select time from super_day.reminder_settings where kind='morning') <> '00:00'::time then raise exception 'Midnight not saved'; end if;
   if (select count(*) from super_day.reminder_settings where (kind='noon' and time='13:00'::time) or (kind='evening' and time='20:30'::time)) <> 2 then raise exception 'Other reminder times changed'; end if;
-  if exists(select 1 from super_day.reminder_settings where not enabled) then raise exception 'Reminder switches changed'; end if;
+  if exists(select 1 from super_day.reminder_settings where not enabled and kind <> 'coach_week') then raise exception 'Reminder switches changed'; end if;
   if (select timezone from super_day.profiles) <> 'Asia/Ho_Chi_Minh' then raise exception 'Timezone changed with time edit'; end if;
 end $$;
 reset role;
@@ -485,6 +485,30 @@ end $$;
 select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
 do $$ begin
   if (select count(*) from super_day.coach_reports) <> 0 then raise exception 'Cross-account coach report read'; end if;
+end $$;
+reset role;
+-- Nhắc báo cáo tuần của Trợ lý (23/12/2026): có sẵn mặc định tắt 20:00, chỉ tạo việc vào Chủ nhật giờ địa phương, bật tắt qua mutate.
+do $$ begin
+  if (select count(*) from super_day.reminder_settings where kind = 'coach_week' and not enabled and time = '20:00'::time) <> 3 then raise exception 'coach_week phải có sẵn, tắt, 20:00 cho cả ba tài khoản thử'; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+set local role authenticated;
+select super_day.mutate(gen_random_uuid(), 'profile', '{"patch":{"timezone":"Asia/Ho_Chi_Minh"}}');
+select super_day.mutate(gen_random_uuid(), 'reminder', '{"kind":"coach_week","patch":{"enabled":true}}');
+reset role;
+set local role service_role;
+do $$ begin
+  -- 7/11/2026 là thứ Bảy, 8/11 là Chủ nhật, 9/11 là thứ Hai. 20:00 giờ Việt Nam = 13:00 UTC.
+  perform super_day.claim_due_reminders('2026-11-07 13:01:00+00');
+  perform super_day.claim_due_reminders('2026-11-09 13:01:00+00');
+  if exists (select 1 from super_day.notification_jobs where kind = 'coach_week') then raise exception 'coach_week tạo việc ngoài Chủ nhật'; end if;
+  perform super_day.claim_due_reminders('2026-11-08 12:59:00+00');
+  if exists (select 1 from super_day.notification_jobs where kind = 'coach_week') then raise exception 'coach_week gửi sớm trước 20:00'; end if;
+  perform super_day.claim_due_reminders('2026-11-08 13:01:00+00');
+  if (select count(*) from super_day.notification_jobs where kind = 'coach_week' and user_id = '11111111-1111-4111-8111-111111111111' and local_date = '2026-11-08') <> 1 then raise exception 'coach_week Chủ nhật 20:00 không tạo việc'; end if;
+  if exists (select 1 from super_day.notification_jobs where kind = 'coach_week' and user_id = '22222222-2222-4222-8222-222222222222') then raise exception 'Tài khoản đang tắt coach_week vẫn nhận nhắc'; end if;
+  perform super_day.claim_due_reminders('2026-11-08 13:02:00+00');
+  if (select count(*) from super_day.notification_jobs where kind = 'coach_week') <> 1 then raise exception 'coach_week bị nhắc hai lần'; end if;
 end $$;
 reset role;
 rollback;

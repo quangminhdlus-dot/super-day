@@ -7,6 +7,7 @@
 - **PostgreSQL và RLS:** tài khoản đã xác minh chỉ đọc dữ liệu của mình. Mọi ghi từ giao diện đi qua RPC `mutate`, lấy UUID từ `auth.uid()` thay vì tin UUID do trình duyệt truyền lên.
 - **GitHub Pages:** các tệp tĩnh trong `dist`; tài nguyên tương đối, không cần bộ định tuyến máy chủ.
 - **Supabase Cron, Vault, Edge Function, OneSignal:** gửi nhắc phía máy chủ theo múi giờ từng tài khoản, giữ khóa bí mật ngoài mã công khai.
+- **Trợ lý AI (23/12/2026):** ứng dụng tự tính số liệu (`src/lib/coach.js`), gửi gói tóm tắt không có email hay tên tới Cloudflare Worker `/api/coach`, Worker gọi OpenAI Responses (`store:false`) và trả báo cáo đã lọc; ứng dụng lưu bằng RPC `save_coach_report`. AI chỉ đề xuất, thay đổi đi qua `mutate`. Nhắc báo cáo tuần dùng đúng đường nhắc sẵn có: loại `coach_week`, 20:00 Chủ nhật giờ tài khoản, mặc định tắt; chạm nhắc mở `?view=coach&auto=week` và Trợ lý phân tích một lần ở máy anh, nên không máy chủ nào tự gọi AI và không cần thêm khóa.
 
 OneSignal Web SDK v16 khởi tạo và gọi `login(userId)` trực tiếp với UUID tài khoản đang đăng nhập. Đăng ký thiết bị không gọi action `identity` và không cần Identity key. Endpoint gửi thử tiếp tục xác minh JWT bằng `auth.getUser`; máy chủ lấy đích gửi từ người dùng đã xác minh, không nhận UUID đích từ client. Cron vẫn kiểm tra secret riêng.
 

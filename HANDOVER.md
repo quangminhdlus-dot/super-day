@@ -10,6 +10,12 @@ Cập nhật lần cuối: 23/12/2026.
 - Chưa kiểm: gọi OpenAI thật (container không có khóa), iPhone thật. Việc còn lại gợi ý: báo cáo tự động Chủ nhật bằng cron, nhắc đúng lúc theo mẫu.
 - Test: `tests/coach.test.mjs`, `tests/ui/khong-gioi-han-tro-ly.spec.mjs`, khối Trợ lý trong `tests/database.sql`. Ảnh: `super-day/khong-gioi-han-tro-ly/`.
 
+### Nhắc báo cáo tuần của Trợ lý (23/12/2026, buổi chiều)
+- Migration `20261223080000_coach_week_reminder.sql`: loại nhắc `coach_week` (20:00, mặc định TẮT, có sẵn cho tài khoản cũ và mới), `claim_due_reminders` chỉ tạo việc vào Chủ nhật giờ địa phương. Sao lưu `sao_luu.reminder_settings_truoc_coach_week`, `sao_luu.ham_truoc_coach_week`.
+- Edge Function `reminders` đọc nội dung và đường dẫn từ `_shared/notifications.js` (`?view=coach&auto=week`); cần đăng lại Edge Function sau khi gộp (workflow tự đăng).
+- Ứng dụng: công tắc ở màn Trợ lý; `coach.autoRun()` chạy một lần khi mở từ nhắc, bỏ qua nếu hôm nay đã có báo cáo tổng quan, hỏi đồng ý dữ liệu nếu chưa đồng ý.
+- Chưa kiểm: nhắc đến máy iPhone thật; OneSignal chỉ báo "sent".
+
 ## 17/12/2026 18:21: Kéo sắp xếp Giai đoạn với tên dài
 
 Anh báo năm dòng cuối màn Giai đoạn không kéo được, giữ vào thì iPhone hiện "Sao chép". Gốc rễ có hai lớp: `roadmap-drag.js` chỉ cho kéo từ khoảng trống của thẻ (`blankCard` loại mọi nút, kể cả nút tên), mà tên dài xuống hai, ba dòng thì nút tên phủ gần hết thẻ; và `.roadmap-card` chỉ có `user-select: none` không tiền tố, Safari trên iPhone bỏ qua nên giữ vào chữ là chọn chữ. Sửa: `grabCard` nhận cả nút tên và vòng số thứ tự; chuột chỉ bắt con trỏ khi đã kéo thật (cú bấm vào tên vẫn mở chi tiết); thả tay sau khi đã nhấc thì `touchend` chặn cú chạm vào tên; `.roadmap-step` có `-webkit-user-select: none` và `-webkit-touch-callout: none`. Kiểm thử: hai bài mới trong `tests/ui/roadmap.spec.mjs` (bản cũ trượt, bản mới đạt). Ảnh: `super-day/keo-giai-doan/`. Chưa kiểm trên iPhone thật. Danh sách kéo thả khác: không có (Ý tưởng, Nhịp sống chỉ vuốt).
