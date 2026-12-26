@@ -253,6 +253,19 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 - Đồng bộ với Strava, Garmin, Apple Health.
 - AI tự ghi hay tự đổi dữ liệu trong tài khoản (Trợ lý chỉ đề xuất, anh bấm Áp dụng; đổi từ "AI tự nhận xét" ngày 23/12/2026).
 
+## Kế hoạch và Ghi chú (anh giao tự quyết và đăng luôn, 26/12/2026 22:37)
+
+Thay "Giai đoạn, Ý tưởng" trên thanh điều hướng ở P1.10. Bốn mục là Hôm nay, Hành trình, **Kế hoạch**, **Ghi chú**. Hôm nay và Hành trình giữ nguyên. Thống nhất với ChatGPT qua ba vòng và một lượt rà bản đã xây.
+
+- **Kế hoạch** có ba ngăn Đang làm, Ý tưởng, Xong; Đã xóa nằm cuối ngăn Xong; tìm kiếm không phân biệt dấu, xuyên cả ba ngăn. Ba việc đầu là Ưu tiên (chữ lớn), bên dưới là Còn lại; hai nhãn chỉ hiện khi có từ bốn việc.
+- **Bắt đầu** đưa ý tưởng sang Đang làm, **Để sau** đưa việc về Ý tưởng, đều có Hoàn tác. Một việc không bao giờ hiện hai chỗ. **Đưa lên đầu** có trong hộp chi tiết, kéo sắp xếp như cũ. Ý tưởng chỉ bắt buộc tiêu đề.
+- **Rà lại**: từ tám việc đang làm trở lên thì mời một lần, đi từng việc Giữ, Để sau, Xong; dừng và làm tiếp được; đóng là không mời lại.
+- **Ghi chú**: ô ghi ngay đầu màn, micro lớn, không bắt tiêu đề hay phân loại; nhãn Câu nói, Bài học và sao gắn sau; giữ nháp khi gõ dở; xóa có Hoàn tác.
+- **Giọng nói**: chạm micro là ghi, chạm ✓ là xong, chép chữ rồi tự lưu; đang gõ dở thì nối vào nháp; chép lỗi thì giữ bản ghi và cho thử lại.
+- **Gặp lại**: mỗi ngày một ghi chú từ bảy ngày tuổi, ưu tiên sao và ghi chú lâu chưa đọc; Đã đọc thì nghỉ đến mai; Tạo việc đưa vào Kế hoạch và giữ liên kết hai chiều.
+- **Dòng cuối ngày** ở Hôm nay tìm được trong Ghi chú, chỉ để xem và mở ngày gốc, không sao chép.
+- Đã loại: năm mục điều hướng (chật ở 320); một kho chung gắn thẻ; nhập hai danh sách cũ thành một trong cơ sở dữ liệu (bản ứng dụng cũ còn trong bộ nhớ đệm có thể ghi sai chỗ); bắt chọn thẻ khi ghi; AI tự chuyển ý tưởng cũ thành ghi chú.
+
 ## Cần anh chốt
 
 - Giờ tập vận động, mốc điện thoại ra khỏi phòng (em đề xuất 21:00) và giờ nghi thức tối Chủ nhật (em đề xuất 20:00) nay là cài đặt anh tự chọn trong ứng dụng, không cần chốt trong SPEC.
@@ -260,6 +273,8 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 
 ## Lịch sử thay đổi
 
+- 26/12/2026 22:37: anh bảo phối hợp với ChatGPT, thêm giọng nói vào Ghi chú, hai bên tự đề xuất, làm và đăng luôn. Đã xây theo mục "Kế hoạch và Ghi chú".
+- 26/12/2026 21:32: anh muốn gộp mục Kế hoạch (trên ứng dụng đang tên Giai đoạn) với mục Ý tưởng, và thêm mục Ghi chú để ghi câu nói, bài học mỗi ngày; Hôm nay và Hành trình không bàn. Anh dặn làm tốt hơn ý anh, trao đổi với ChatGPT, anh duyệt rồi mới xây. 
 - 23/12/2026 12:45: anh chọn trên thẻ trong luồng: (1) tín hiệu quá tải chỉ hiện trong Trợ lý, không nhắc ở Hôm nay; (2) Trợ lý chỉ chạy khi anh bấm; (3) làm "báo cáo tuần tối Chủ nhật" theo cách **nhắc 20:00 Chủ nhật, anh chạm thì mới phân tích** (không máy chủ nào tự gọi AI, không thêm khóa). Nhắc mặc định tắt, bật ở công tắc trong màn Trợ lý; thêm loại nhắc `coach_week` vào bảng cài đặt nhắc, đường dẫn `?view=coach&auto=week`. Cũng 12:46 anh cho quyền chủ động: gợi ý nâng cấp nào qua kiểm 2 đến 3 vòng, thấy cần thiết và hiệu quả thì em làm luôn, không cần duyệt (vẫn dưới ba ranh giới của luật lõi).
 - 23/12/2026 12:00: anh nhờ (1) bỏ giới hạn 3 thói quen rèn luyện vì làm song song được, (2) mỗi thói quen có chỗ xem tiến trình, (3) AI can thiệp sâu hơn để nhận ra vấn đề và đề xuất, tự duyệt và triển khai luôn, đã kiểm ba vòng. Vênh SPEC hai chỗ, xử lý theo hướng anh chốt: dòng 13/12 "tối đa 2 khó, 3 khó cộng vừa" thành không giới hạn (cột max_slots, max_hard giữ trong cơ sở dữ liệu để không mất dữ liệu nhưng không còn chặn; mục Thói quen ở Cài đặt bỏ), và "AI tự nhận xét" khỏi mục Ngoài phạm vi thành Trợ lý chỉ đề xuất. Cách làm: bảng coach_reports, hàm save_coach_report và mark_coach_applied, đường /api/coach trên máy chủ super-day-voice (khóa OpenAI nằm ở secret của máy chủ), bốn đề xuất kiểm lại trên máy trước khi cho Áp dụng. Vòng 1 khoa học, vòng 2 so phương án (loại: AI tự áp, AI tự tính số, chat tự do, tự gọi mỗi lần mở app, báo cáo cron tự động để dành), vòng 3 chạy trên dữ liệu thật. Chưa kiểm với OpenAI thật và iPhone thật.
 - 17/12/2026 11:03: anh muốn thêm âm thanh và rung khi thao tác, không phải âm nền. Đây là điều SPEC đã loại ngày 14/12; anh nêu lại rõ nên em làm theo lời anh (dòng "Âm thanh khi thao tác"). Rung trên iPhone vẫn không làm được vì Safari không có lệnh rung và mẹo công tắc ẩn đã bị chặn từ iOS 26.5.

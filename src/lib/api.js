@@ -14,14 +14,14 @@ export async function getClient() {
 async function rows(table) {
   const db = await getClient(); let result = [];
   for (let start = 0; ; start += 500) {
-    const order = { profiles: 'id', reminder_settings: 'kind', habits: 'created_at', lifestyle_settings: 'user_id' }[table] || 'date';
+    const order = { profiles: 'id', reminder_settings: 'kind', habits: 'created_at', lifestyle_settings: 'user_id', notes: 'created_at' }[table] || 'date';
     const { data, error } = await db.from(table).select('*').order(order).range(start, start + 499);
     if (error) throw error; result.push(...data); if (data.length < 500) return result;
   }
 }
 export async function loadAccount() {
-  const [profiles, days, tasks, reminders, habits, lifestyle, habitLogs, habitReviews] = await Promise.all(['profiles', 'days', 'tasks', 'reminder_settings', 'habits', 'lifestyle_settings', 'habit_logs', 'habit_reviews'].map(rows));
-  return normalizeData({ profile: profiles[0] || blankData().profile, days, tasks, reminders, habits, lifestyle: lifestyle[0], habitLogs: habitLogs.map(({ user_id, ...log }) => log), habitReviews: habitReviews.map(({ user_id, ...review }) => review) });
+  const [profiles, days, tasks, reminders, habits, lifestyle, habitLogs, habitReviews, notes] = await Promise.all(['profiles', 'days', 'tasks', 'reminder_settings', 'habits', 'lifestyle_settings', 'habit_logs', 'habit_reviews', 'notes'].map(rows));
+  return normalizeData({ profile: profiles[0] || blankData().profile, days, tasks, reminders, habits, lifestyle: lifestyle[0], habitLogs: habitLogs.map(({ user_id, ...log }) => log), habitReviews: habitReviews.map(({ user_id, ...review }) => review), notes: notes.map(({ user_id, updated_at, ...note }) => note) });
 }
 export async function loadWorkspaceList(owner, kind) {
   const db = await getClient();
@@ -80,6 +80,7 @@ export async function mutate(op) {
   const db = await getClient();
   const { data, error } = op.kind === 'delete-task'
     ? await db.rpc('delete_unfinished_task', { p_mutation_id: op.id, p_task_id: op.payload.id })
+    : op.kind === 'note' ? await db.rpc('save_note', { p_mutation_id: op.id, p_payload: op.payload })
     : await db.rpc('mutate', { p_mutation_id: op.id, p_kind: op.kind, p_payload: op.payload });
   if (error) throw error; return data;
 }

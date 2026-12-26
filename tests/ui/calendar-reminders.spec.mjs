@@ -83,7 +83,7 @@ test('opens after the daily photo and saves only the displayed events to the acc
   await page.screenshot({ path: info.outputPath('daily-iphone.png') });
 
   await daily(page).getByRole('button', { name: 'Đóng lịch hôm nay' }).click();
-  await page.getByRole('button', { name: 'Giai đoạn', exact: true }).click();
+  await page.getByRole('button', { name: 'Kế hoạch', exact: true }).click();
   await page.getByRole('button', { name: 'Hôm nay', exact: true }).click();
   await expect(daily(page)).toHaveCount(0);
   expect(remote.calls).toHaveLength(0);

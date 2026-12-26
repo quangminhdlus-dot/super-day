@@ -57,9 +57,9 @@ Lần mở Hôm nay đầu tiên trong ngày theo giờ Việt Nam (Asia/Ho_Chi_
 
 Danh sách địa danh được đóng gói tại [daily-places.js](src/lib/daily-places.js). Ảnh đã lưu đệm có thể mở ngoại tuyến. Khi ảnh chưa khả dụng, người dùng vẫn vào Hôm nay được. Xem [tác giả, nguồn và giấy phép từng ảnh](public/photos/opening/credits.txt).
 
-## Hành trình, Lịch, Giai đoạn và Ý tưởng
+## Hành trình, Lịch, Kế hoạch và Ghi chú
 
-Thanh điều hướng gồm Hôm nay, Hành trình, Giai đoạn và Ý tưởng. Mở Lịch ngay trong Hành trình. Cài đặt nằm ở nút góc trên và có thể đóng để về đúng màn trước đó.
+Thanh điều hướng gồm Hôm nay, Hành trình, Kế hoạch (việc đang làm và ý tưởng) và Ghi chú. Mở Lịch ngay trong Hành trình. Cài đặt nằm ở nút góc trên và có thể đóng để về đúng màn trước đó.
 
 Lịch trình, ý tưởng và lộ trình đồng bộ theo tài khoản đã đăng nhập. Super Day nhập các lịch cũ chưa có trên máy chủ và gửi thay đổi ngoại tuyến khi kết nối trở lại. Các mục này đều có trong tệp xuất JSON. Trong Hành trình → Lịch, dùng dấu cộng để nhập tay hoặc micro để nói lịch bằng tiếng Việt. Lịch có giờ dùng múi giờ của sự kiện và được OneSignal lên lịch nhắc trước 60 và 15 phút khi còn đủ thời gian. Mục Hôm nay hiển thị sự kiện theo ngày trong múi giờ tài khoản. Bản trải nghiệm lưu trên thiết bị và chỉ nhắc khi ứng dụng đang mở.
 

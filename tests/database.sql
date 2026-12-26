@@ -511,4 +511,32 @@ do $$ begin
   if (select count(*) from super_day.notification_jobs where kind = 'coach_week') <> 1 then raise exception 'coach_week bị nhắc hai lần'; end if;
 end $$;
 reset role;
+-- Ghi chú (26/12/2026): chỉ chính chủ đọc, ghi qua save_note, gửi lại không nhân đôi, sửa đè từ máy khác thì báo xung đột.
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '11111111-1111-4111-8111-111111111111', true);
+do $$ declare r jsonb; m uuid := gen_random_uuid(); a uuid := 'b0000000-0000-4000-8000-000000000001'; begin
+  r := super_day.save_note(m, jsonb_build_object('id', a, 'patch', '{"date":"2026-12-26","body":"  Đừng bao giờ giải thích. ","created_at":"2999-01-01T00:00:00Z"}'::jsonb));
+  if r->>'body' <> 'Đừng bao giờ giải thích.' or r->>'label' <> '' or (r->>'created_at')::timestamptz > now() then raise exception 'Note insert wrong: %', r; end if;
+  if super_day.save_note(m, jsonb_build_object('id', a, 'patch', '{"body":"khác"}'::jsonb)) <> r then raise exception 'Replayed note mutation changed data'; end if;
+  if (select count(*) from super_day.notes) <> 1 then raise exception 'Note not readable by owner'; end if;
+  r := super_day.save_note(gen_random_uuid(), jsonb_build_object('id', a, 'patch', '{"label":"quote","starred":true,"read_on":"2026-12-27"}'::jsonb));
+  if r->>'label' <> 'quote' or r->>'starred' <> 'true' or r->>'read_on' <> '2026-12-27' or r->>'body' <> 'Đừng bao giờ giải thích.' then raise exception 'Note patch wrong: %', r; end if;
+  begin perform super_day.save_note(gen_random_uuid(), jsonb_build_object('id', a, 'patch', '{"body":"mới"}'::jsonb, 'expected', '{"body":"cũ"}'::jsonb)); raise exception 'Stale note edit accepted'; exception when serialization_failure then null; end;
+  begin perform super_day.save_note(gen_random_uuid(), jsonb_build_object('id', a, 'patch', '{"body":"   "}'::jsonb)); raise exception 'Empty note accepted'; exception when check_violation then null; end;
+  begin perform super_day.save_note(gen_random_uuid(), jsonb_build_object('id', a, 'patch', '{"label":"x"}'::jsonb)); raise exception 'Bad label accepted'; exception when check_violation then null; end;
+  begin perform super_day.save_note(gen_random_uuid(), jsonb_build_object('id', a, 'patch', '{"user_id":"x"}'::jsonb)); raise exception 'Bad field accepted'; exception when raise_exception then if sqlerrm = 'Bad field accepted' then raise; end if; end;
+  begin insert into super_day.notes(id, user_id, date, body) values (gen_random_uuid(), auth.uid(), current_date, 'x'); raise exception 'Direct note write accepted'; exception when insufficient_privilege then null; end;
+  r := super_day.save_note(gen_random_uuid(), jsonb_build_object('id', a, 'patch', '{"deleted":true}'::jsonb));
+  r := super_day.save_note(gen_random_uuid(), jsonb_build_object('id', a, 'patch', '{"deleted":false}'::jsonb));
+  if r->>'deleted' <> 'false' or r->>'starred' <> 'true' then raise exception 'Note undo lost data: %', r; end if;
+end $$;
+select set_config('request.jwt.claim.sub', '22222222-2222-4222-8222-222222222222', true);
+do $$ begin
+  if (select count(*) from super_day.notes) <> 0 then raise exception 'Cross-account note read'; end if;
+  perform super_day.save_note(gen_random_uuid(), '{"id":"b0000000-0000-4000-8000-000000000001","patch":{"date":"2026-12-26","body":"của người khác"}}');
+end $$;
+reset role;
+do $$ begin
+  if (select body from super_day.notes where user_id = '11111111-1111-4111-8111-111111111111') <> 'Đừng bao giờ giải thích.' then raise exception 'Another account changed my note'; end if;
+end $$;
 rollback;

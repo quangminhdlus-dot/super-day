@@ -31,10 +31,14 @@ export function installRoadmapDrag(document, move) {
     const ordered = [...peers];
     ordered.splice(index, 0, row);
     ordered.forEach((phase, position) => {
-      phase.style.order = position;
+      // Vạch "Còn lại" luôn đứng sau việc thứ ba, kể cả khi đang kéo.
+      phase.style.order = position < 3 ? position : position + 1;
+      phase.toggleAttribute('data-priority', position < 3);
       phase.toggleAttribute('data-roadmap-last', position === ordered.length - 1);
       phase.querySelector('.roadmap-number').textContent = String(position + 1).padStart(2, '0');
     });
+    const divider = list.querySelector('[data-roadmap-divider]');
+    if (divider) divider.style.order = 3;
     current.index = index;
     current.slides = slideRows(peers, before);
   }
@@ -118,8 +122,10 @@ export function installRoadmapDrag(document, move) {
     rows.forEach((phase, index) => {
       phase.style.removeProperty('order');
       phase.removeAttribute('data-roadmap-last');
+      phase.toggleAttribute('data-priority', index < 3);
       phase.querySelector('.roadmap-number').textContent = String(index + 1).padStart(2, '0');
     });
+    list.querySelector('[data-roadmap-divider]')?.style.removeProperty('order');
     if (!connected) return;
 
     const id = row.dataset.roadmapPhase;
@@ -140,7 +146,8 @@ export function installRoadmapDrag(document, move) {
     if (!handle || drag || !['ArrowUp', 'ArrowDown'].includes(event.key)) return;
     event.preventDefault();
     const row = handle.closest(rowSelector);
-    const target = event.key === 'ArrowUp' ? row.previousElementSibling : row.nextElementSibling;
+    const rows = [...row.parentElement.querySelectorAll(rowSelector)];
+    const target = rows[rows.indexOf(row) + (event.key === 'ArrowUp' ? -1 : 1)];
     if (target) move(row.dataset.roadmapPhase, target.dataset.roadmapPhase);
   });
   // Gốc rễ lỗi 17/12/2026: trước đây chỉ khoảng trống của thẻ mới kéo được, còn tên giai đoạn (một nút) thì không.

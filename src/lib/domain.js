@@ -47,6 +47,7 @@ export function normalizeData(data) {
   data.habits ||= [];
   data.habitLogs ||= [];
   data.habitReviews ||= [];
+  data.notes ||= [];
   for (const habit of data.habits) {
     const guess = PART_BY_NAME[habit.name];
     if (!PART_KEYS.includes(habit.part_of_day)) habit.part_of_day = guess?.[0] || 'day';
@@ -331,7 +332,7 @@ export function rhythmDay(data, date) {
   return { parts: parts.filter(part => part.rows.length), due, done, light: parts.reduce((n, part) => n + part.rows.filter(r => r.type === 'light').length, 0) };
 }
 export function outstanding(tasks) { const parents = new Set(tasks.map(t => t.previous_task_id).filter(Boolean)); return tasks.filter(t => !t.completed && !t.carry_canceled && !parents.has(t.id)); }
-export function blankData() { return { profile: { display_name: '', timezone: DEFAULT_ZONE }, days: [], tasks: [], habits: [], habitLogs: [], habitReviews: [], lifestyle: defaultLifestyle(), reminders: [{ kind: 'morning', time: '06:00', enabled: true }, { kind: 'noon', time: '13:00', enabled: true }, { kind: 'evening', time: '20:30', enabled: true }] }; }
+export function blankData() { return { profile: { display_name: '', timezone: DEFAULT_ZONE }, days: [], tasks: [], habits: [], habitLogs: [], habitReviews: [], notes: [], lifestyle: defaultLifestyle(), reminders: [{ kind: 'morning', time: '06:00', enabled: true }, { kind: 'noon', time: '13:00', enabled: true }, { kind: 'evening', time: '20:30', enabled: true }] }; }
 export function demoData(today = localDate()) {
   const data = blankData(); data.profile.display_name = 'bạn';
   const titles = ['Hoàn thành bản đề xuất đang ấp ủ', 'Dành 30 phút đọc sách', 'Đi bộ và trò chuyện cùng người thân'];
@@ -343,6 +344,11 @@ export function demoData(today = localDate()) {
     data.days.push({ date, reflection: i === 1 ? 'Một buổi chiều chậm rãi. Mình nhận ra rằng dành trọn sự chú ý cho một việc cũng là một cách tiến về phía trước.' : '', closed_at: null });
     for (let slot = 1; slot <= (i % 3 === 0 ? 2 : 3); slot++) data.tasks.push({ id: `demo-${i}-${slot}`, date, slot, title: ['Viết ra ý tưởng cho dự án mới', 'Vận động 30 phút', 'Dành thời gian cho gia đình'][slot - 1], completed: slot !== 3 || i % 2 === 0, carry_count: 0, reason: '', previous_task_id: null });
   }
+  data.notes = [
+    ['demo-note-1', 0, 'Ưu tiên phần cốt lõi trước, phần khác tối ưu khi có thời gian.', 'lesson', false],
+    ['demo-note-2', 1, 'Tập trung vào những việc mình làm được.', '', false],
+    ['demo-note-3', 12, 'Đừng bao giờ giải thích. Hãy để kết quả nói thay.', 'quote', true],
+  ].map(([id, ago, body, label, starred]) => ({ id, date: shiftDate(today, -ago), body, label, starred, read_on: null, deleted: false, created_at: `${shiftDate(today, -ago)}T09:00:00+07:00` }));
   const parent = data.tasks.find(t => t.date === shiftDate(today, -2) && t.slot === 3);
   const child = data.tasks.find(t => t.date === shiftDate(today, -1) && t.slot === 3);
   data.habits = [
@@ -408,6 +414,11 @@ export function applyMutation(data, op) {
     normalizeData(data); p.ids.forEach((id, index) => { const habit = data.habits.find(h => h.id === id && h.zone === p.zone); if (habit) habit.position = index; });
   } else if (op.kind === 'lifestyle') {
     normalizeData(data); Object.assign(data.lifestyle, p.patch);
+  } else if (op.kind === 'note') {
+    normalizeData(data);
+    const note = data.notes.find(n => n.id === p.id);
+    if (note) Object.assign(note, p.patch);
+    else data.notes.push({ id: p.id, label: '', starred: false, read_on: null, deleted: false, ...p.patch });
   } else if (op.kind === 'profile') Object.assign(data.profile, p.patch);
   else if (op.kind === 'reminder') Object.assign(data.reminders.find(x => x.kind === p.kind), p.patch);
 }

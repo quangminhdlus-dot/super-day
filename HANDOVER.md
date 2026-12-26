@@ -1,6 +1,15 @@
 # Bàn giao Super Day
 
-Cập nhật lần cuối: 23/12/2026.
+Cập nhật lần cuối: 26/12/2026.
+
+## 26/12/2026: Kế hoạch gộp và Ghi chú
+
+- Kế hoạch: `src/lib/workspace.js` (`planEntries`, `renderPlan`), mã màn bên trong vẫn là `phases`; `?view=ideas` cũ mở ngăn Ý tưởng, ngăn lưu ở `&tab=`. Hai danh sách `phases`, `ideas` trong `workspace_lists` giữ nguyên. Bắt đầu một ý tưởng = thêm một phase CÙNG id (một thao tác, không sửa ý tưởng); Để sau = `status: 'later'` trên chính phase đó. Ý tưởng có phase cùng id hoặc `phaseId` còn tồn tại thì không hiện, nên không mất và không trùng.
+- Ghi chú: `src/lib/notes.js`, bảng `super_day.notes`, hàm `save_note` (migration `20261226154327_notes`, đã chạy thật 26/12; sao lưu `sao_luu.workspace_lists_truoc_ghi_chu`). Hàm `mutate` không đổi. Ghi qua hàng đợi với loại `note`. Xóa là xóa mềm.
+- Giọng nói dùng `createVoiceRecorder`; tùy chọn mới `finishLabel` đổi máy bay giấy thành ✓.
+- Kéo sắp xếp: `roadmap-drag.js` biết vạch "Còn lại" (`data-roadmap-divider`) và ba việc đầu (`data-priority`).
+- Kiểm: `tests/notes.test.mjs`, `tests/ui/ke-hoach-ghi-chu.spec.mjs` (tám ca), khối Ghi chú trong `tests/database.sql`. Ảnh: `super-day/ghi-chu-va-ke-hoach/that/`.
+- Chưa kiểm: micro và bàn phím trên iPhone thật, máy chủ chép giọng nói thật.
 
 ## 23/12/2026: Bỏ giới hạn thói quen, màn tiến trình, Trợ lý AI
 

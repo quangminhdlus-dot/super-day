@@ -174,7 +174,8 @@ test('Long titles at the end of the list lift from the title text or the number,
   const names = [...Array.from({ length: 10 }, (_, i) => 'Giai đoạn ' + (i + 1)), ...long];
   await openDemo(page, names);
   const main = page.locator('main');
-  await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+  // Khung bọc danh sách trượt lên 10 điểm ảnh khi vào màn: đo trước khi nó dừng thì tọa độ thả bị lệch.
+  await expect.poll(() => page.locator('main').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
   await main.evaluate(node => { node.scrollTop = node.scrollHeight; });
   // iPhone Safari only honours the prefixed property: without it a long press selects the title and shows "Copy".
   const title = titleButton(page, long[2]);
@@ -243,7 +244,7 @@ test.describe('Desktop roadmap', () => {
   });
 
   async function moveMouse(page, source, target, side) {
-    await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect.poll(() => page.locator('main').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
     const start = await blankPoint(page, source);
     const { y } = await center(phase(page, target));
     await page.mouse.move(start.x, start.y);
@@ -307,7 +308,7 @@ test.describe('Desktop roadmap', () => {
 
   test('Drag a phase by its title with the mouse, while a click on the title still opens it', async ({ page }) => {
     await openDemo(page);
-    await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect.poll(() => page.locator('main').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
     const start = await center(titleButton(page, titles[3]));
     const { y } = await center(phase(page, titles[0]));
     await page.mouse.move(start.x, start.y);
@@ -400,14 +401,15 @@ test('A second device loads legacy imports and sees reordered phases and idea st
     await syncDevice(other);
     await other.goto('./?view=phases');
     await expect(other.locator('.roadmap h2')).toHaveText(expected);
-    await other.getByRole('navigation').getByRole('button', { name: 'Ý tưởng' }).tap();
+    await other.getByRole('navigation').getByRole('button', { name: 'Kế hoạch' }).tap();
+    await other.getByRole('group', { name: 'Ngăn kế hoạch' }).getByRole('button', { name: 'Ý tưởng' }).tap();
     const card = other.locator('.idea-card');
     await expect(card).toContainText('Một ý tưởng');
     await swipeOpen(other, card);
     await other.getByRole('button', { name: 'Hoàn thành Một ý tưởng' }).tap();
     await expect.poll(() => remote.get('ideas').items[0]).toMatchObject({ status: 'completed', note: 'Nội dung giữ nguyên' });
     await page.goto('./?view=ideas');
-    await page.getByRole('group', { name: 'Trạng thái ý tưởng' }).getByRole('button', { name: 'Hoàn thành', exact: true }).tap();
-    await expect(page.locator('.idea-card')).toContainText('Một ý tưởng');
+    await page.getByRole('group', { name: 'Ngăn kế hoạch' }).getByRole('button', { name: 'Xong', exact: true }).tap();
+    await expect(page.locator('.phase-archive')).toContainText('Một ý tưởng');
   } finally { await device.close(); }
 });
