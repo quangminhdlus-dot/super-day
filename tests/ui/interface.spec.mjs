@@ -61,7 +61,7 @@ for (const width of [320, 390, 430, 440, 768, 1440]) {
       await checkLayout(page);
       await page.locator('[data-journey-mode="calendar"]').click();
       await checkLayout(page);
-      for (const view of ['phases', 'ideas']) { await navigate(page, view); await checkLayout(page); }
+      for (const view of ['phases', 'notes']) { await navigate(page, view); await checkLayout(page); }
     }
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-font-size', 'large');

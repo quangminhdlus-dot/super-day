@@ -112,7 +112,7 @@ test('Ca nghiệm thu: bốn mục điều hướng không tràn ở 320 điểm
     await page.goto('./?view=today');
     await expect(page.locator('html')).toHaveAttribute('data-font-size', size);
     const buttons = page.locator('.sidebar nav .nav-item');
-    await expect(buttons).toHaveText(['Hôm nay', 'Hành trình', 'Giai đoạn', 'Ý tưởng']);
+    await expect(buttons).toHaveText(['Hôm nay', 'Hành trình', 'Kế hoạch', 'Ghi chú']);
     const issues = await page.evaluate(() => {
       const width = document.documentElement.clientWidth, found = [];
       if (document.documentElement.scrollWidth > width + 1) found.push('page overflow');

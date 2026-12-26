@@ -400,14 +400,15 @@ test('A second device loads legacy imports and sees reordered phases and idea st
     await syncDevice(other);
     await other.goto('./?view=phases');
     await expect(other.locator('.roadmap h2')).toHaveText(expected);
-    await other.getByRole('navigation').getByRole('button', { name: 'Ý tưởng' }).tap();
+    await other.getByRole('navigation').getByRole('button', { name: 'Kế hoạch' }).tap();
+    await other.getByRole('group', { name: 'Ngăn kế hoạch' }).getByRole('button', { name: 'Ý tưởng' }).tap();
     const card = other.locator('.idea-card');
     await expect(card).toContainText('Một ý tưởng');
     await swipeOpen(other, card);
     await other.getByRole('button', { name: 'Hoàn thành Một ý tưởng' }).tap();
     await expect.poll(() => remote.get('ideas').items[0]).toMatchObject({ status: 'completed', note: 'Nội dung giữ nguyên' });
     await page.goto('./?view=ideas');
-    await page.getByRole('group', { name: 'Trạng thái ý tưởng' }).getByRole('button', { name: 'Hoàn thành', exact: true }).tap();
-    await expect(page.locator('.idea-card')).toContainText('Một ý tưởng');
+    await page.getByRole('group', { name: 'Ngăn kế hoạch' }).getByRole('button', { name: 'Xong', exact: true }).tap();
+    await expect(page.locator('.phase-archive')).toContainText('Một ý tưởng');
   } finally { await device.close(); }
 });

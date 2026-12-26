@@ -43,6 +43,7 @@ const symbols = {
   pause: svg('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>', "currentColor"),
   play: svg('<path d="M8 5l11 7-11 7z"/>'),
   send: svg('<path d="M21 3 10 14m11-11-6 18-4-8-8-4z"/>'),
+  check: svg('<path d="m5 12 4 4L19 6"/>'),
   cloud: svg('<path d="M4 17a4 4 0 0 1 1-7.7A7 7 0 0 1 19 10a4 4 0 0 1 1 7M12 10v9m-3-3 3 3 3-3"/>'),
 };
 
@@ -134,7 +135,7 @@ const steps = {
   storage: 'Đang lưu bản ghi…',
   upload: 'Đang gửi âm thanh…',
   transcribe: 'Đang chuyển giọng nói thành văn bản…',
-  roadmap: 'Đang phân tích giai đoạn…',
+  roadmap: 'Đang tách thành từng việc…',
   calendar_event: 'Đang xác định lịch trình…',
   title: 'Đang đặt tiêu đề ý tưởng…',
   polish: 'Đang chỉnh nhẹ bản chép…',
@@ -144,7 +145,7 @@ const errors = {
   storage: 'Chưa lưu được bản ghi trên thiết bị.',
   upload: 'Chưa gửi được âm thanh.',
   transcribe: 'Chưa chuyển được giọng nói thành văn bản.',
-  roadmap: 'Chưa phân tích được giai đoạn.',
+  roadmap: 'Chưa tách được thành từng việc.',
   calendar_event: 'Chưa phân tích được lịch trình.',
   title: 'Chưa tạo được tiêu đề ý tưởng.',
   save: 'Chưa lưu xong kết quả.',
@@ -168,7 +169,7 @@ export function createReflectionRecorder({ save, ...options } = {}) {
 export function createVoiceRecorder({
   authorize, owner, capture, processTranscript, baseUrl,
   request = postVoice, root = document.body,
-  id = 'reflection-voice-dialog', label = 'Ghi âm một chút nhìn lại', sendAtLimit = true, automaticRetry = true,
+  id = 'reflection-voice-dialog', label = 'Ghi âm một chút nhìn lại', sendAtLimit = true, automaticRetry = true, finishLabel,
 } = {}) {
   const modal = document.createElement('dialog');
   modal.id = id;
@@ -194,6 +195,12 @@ export function createVoiceRecorder({
       '<button type="button" class="text-button rv-abandon" data-rv="abandon" hidden>Bỏ bản ghi</button>' +
     '</div>';
   const find = selector => modal.querySelector(selector);
+  if (finishLabel) {
+    const done = find('[data-rv=send]');
+    done.innerHTML = symbols.check;
+    done.title = finishLabel;
+    done.setAttribute('aria-label', finishLabel);
+  }
   let session = null;
   const active = s => session === s && !s.discarding && owner() === s.owner;
   const status = message => { find('.rv-message').textContent = message || ''; };

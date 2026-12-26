@@ -16,6 +16,7 @@ import { installRoadmapDrag } from './lib/roadmap-drag.js';
 import { installSwipeActions } from './lib/swipe-actions.js';
 import { createDailyOpening } from './lib/daily-opening.js';
 import { createWorkspace } from './lib/workspace.js';
+import { createNotesView } from './lib/notes.js';
 import { createCalendarReminders } from './lib/calendar-reminders.js';
 import { createMotion, dayPart, hourIn } from './lib/motion.js';
 import { createSound } from './lib/sound.js';
@@ -32,6 +33,9 @@ const paths = {
   layers: '<path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/>',
   bulb: '<path d="M8 16c0-2-4-3.3-4-8a8 8 0 0 1 16 0c0 4.7-4 6-4 8m-7 4h6m-5 3h4m-5-7h6"/>',
   search: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>',
+  quote: '<path d="M10 7H5v6h5V7Zm0 6c0 3-2 4-4 4M20 7h-5v6h5V7Zm0 6c0 3-2 4-4 4"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1-4.5-4.2 6.1-.8Z"/>',
+  note: '<path d="M5 3h14v12l-6 6H5V3Zm14 12h-6v6M9 8h6M9 12h4"/>',
   person: '<circle cx="12" cy="8" r="3.5"/><path d="M4.5 21v-2a7.5 7.5 0 0 1 15 0v2"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M16 3v4M8 3v4M3 11h18m-13 5h2m4 0h2"/>',
@@ -55,8 +59,10 @@ function persist(key, value) { try { localStorage.setItem(key, JSON.stringify(va
 const app = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
 const initialUrl = new URL(location.href);
-const initialView = initialUrl.searchParams.get('view');
-const viewLabels = { today: 'Hôm nay', habits: 'Nhịp sống', habit: 'Thói quen', coach: 'Trợ lý', journey: 'Hành trình', phases: 'Giai đoạn', ideas: 'Ý tưởng', settings: 'Cài đặt' };
+// Đường dẫn cũ ?view=ideas (trước 26/12/2026) mở đúng ngăn Ý tưởng trong Kế hoạch.
+const requestedView = initialUrl.searchParams.get('view');
+const initialView = requestedView === 'ideas' ? 'phases' : requestedView;
+const viewLabels = { today: 'Hôm nay', habits: 'Nhịp sống', habit: 'Thói quen', coach: 'Trợ lý', journey: 'Hành trình', phases: 'Kế hoạch', notes: 'Ghi chú', settings: 'Cài đặt' };
 let settingsBack = { view: 'today', panel: 'overview' };
 const initialHabitId = initialUrl.searchParams.get('id') || null;
 const state = { habitId: initialHabitId, habitBack: 'today', appearance: readAppearance(localStorage), data: normalizeData(read('super-day:demo:v1', null) || demoData()), demo: true, user: null, view: Object.hasOwn(viewLabels, initialView) ? initialView : 'today', journeyMode: initialUrl.searchParams.get('panel') === 'calendar' ? 'calendar' : 'overview', selectedDate: null, anchor: localDate(), range: 'week', outbox: [], syncing: false, syncError: '', loading: false, push: null, pushStatus: '', pushInfo: null, pushError: '', pushBusy: false, pushSending: false, booting: configured, authError: '' };
@@ -79,14 +85,29 @@ const workspace = createWorkspace({
   cloudChanged: kind => {
     if (kind === 'events') calendarReminders.paint();
     const calendarVisible = state.view === 'today' || (state.view === 'journey' && state.journeyMode === 'calendar');
-    if ((kind === 'events' ? !calendarVisible : state.view !== kind) || app.querySelector('[data-dragging]')) return;
-    if (document.activeElement?.matches('[data-workspace-search]')) workspace.refreshIdeaList();
+    if ((kind === 'events' ? !calendarVisible : state.view !== 'phases') || app.querySelector('[data-dragging]')) return;
+    if (document.activeElement?.matches('[data-workspace-search]')) workspace.refreshPlan();
     else render();
   },
   startIdeaVoice: () => openWorkspaceRecorder(ideaRecorder),
   startRoadmapVoice: () => openWorkspaceRecorder(roadmapRecorder),
   startCalendarVoice: () => openWorkspaceRecorder(calendarRecorder),
   retryCalendarPush: () => edge('calendar', { retry: true }),
+  tabChanged: () => updateLocation(),
+  notes: { has: id => notes.has(id), put: (id, body) => notes.put(id, body), remove: id => notes.remove(id) },
+});
+workspace.showTab(requestedView === 'ideas' ? 'later' : initialUrl.searchParams.get('tab'));
+if (requestedView === 'ideas') updateLocation();
+const notes = createNotesView({
+  owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
+  data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), persist: () => saveLocal(),
+  icon, e, openDialog, dialog, toast, rerender: () => render(),
+  plan: {
+    fromNote: workspace.fromNote, addFromNote: workspace.addFromNote,
+    view: ({ collection, item }) => workspace.viewPlan(collection, item.id),
+    show: tab => { workspace.showTab(tab); navigate('phases'); },
+  },
+  startVoice: () => openWorkspaceRecorder(noteRecorder),
 });
 installRoadmapDrag(document, workspace.movePhase);
 installSwipeActions(document);
@@ -221,13 +242,14 @@ function toast(message, actions = []) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => t.classList.remove('visible'), actions.length ? 6000 : 5000);
 }
-function saveLocal() { if (state.demo) persist('super-day:demo:v1', state.data); else persist(storageKey(), { data: state.data, outbox: state.outbox, voiceInsertions }); }
+function saveLocal() { if (state.demo) return persist('super-day:demo:v1', state.data); return persist(storageKey(), { data: state.data, outbox: state.outbox, voiceInsertions }); }
 function updateLocation() {
   const url = new URL(location.href);
   url.searchParams.set('view', state.view);
   if (state.view === 'habit' && state.habitId) url.searchParams.set('id', state.habitId); else url.searchParams.delete('id');
   if (state.view === 'journey' && state.journeyMode === 'calendar') url.searchParams.set('panel', 'calendar');
   else url.searchParams.delete('panel');
+  if (state.view === 'phases' && workspace.tab() !== 'active') url.searchParams.set('tab', workspace.tab()); else url.searchParams.delete('tab');
   if (state.view !== 'today') url.searchParams.delete('focus');
   if (state.view !== 'coach') url.searchParams.delete('auto');
   history.replaceState(null, '', url);
@@ -252,7 +274,7 @@ function navigate(view, panel = 'overview') {
   syncWorkspaceView();
 }
 function syncWorkspaceView() {
-  if (state.view === 'ideas' || state.view === 'phases') workspace.sync(state.view);
+  if (state.view === 'phases' || state.view === 'notes') { workspace.sync('ideas'); workspace.sync('phases'); }
   if (state.view === 'today' || (state.view === 'journey' && state.journeyMode === 'calendar')) workspace.sync('events');
 }
 function queue(kind, payload, repaint = true) {
@@ -293,10 +315,10 @@ function statusText() { return state.demo ? 'Bản trải nghiệm' : editingRem
 function renderStatus() { document.querySelectorAll('[data-sync-status]').forEach(el => { el.textContent = statusText(); }); }
 function shell(content) {
   const demoBanner = state.demo ? `<div class="demo-banner"><span>${icon('leaf')} Bạn đang trải nghiệm. Dữ liệu chỉ lưu trên thiết bị này.</span><button data-action="login">${state.booting ? 'Đang kiểm tra phiên…' : 'Đăng nhập'} ${icon('arrow')}</button></div>` : '';
-  const voice = { ideas: ['idea', 'Nhập ý tưởng bằng giọng nói'], phases: ['roadmap', 'Ghi âm lộ trình'] }[state.view];
+  const voice = state.view === 'phases' && { idea: ['idea', 'Nhập ý tưởng bằng giọng nói'], roadmap: ['roadmap', 'Ghi âm lộ trình'] }[workspace.voiceKind()];
   const calendar = state.view === 'journey' && state.journeyMode === 'calendar' && !state.loading && !state.booting;
   return `<div class="app-dock"><aside class="sidebar"><a class="brand" href="./" aria-label="Super Day, trang chủ">${brand}</a>
-    <nav aria-label="Điều hướng chính">${[['today','sun'],['journey','target'],['phases','layers'],['ideas','bulb']].map(([id, ic]) => { const on = (['habits', 'habit', 'coach'].includes(state.view) ? 'today' : state.view) === id; return `<button data-nav="${id}" class="nav-item ${on ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${viewLabels[id]}</span>${on ? '<span class="nav-dot"></span>' : ''}</button>`; }).join('')}</nav>
+    <nav aria-label="Điều hướng chính">${[['today','sun'],['journey','target'],['phases','layers'],['notes','note']].map(([id, ic]) => { const on = (['habits', 'habit', 'coach'].includes(state.view) ? 'today' : state.view) === id; return `<button data-nav="${id}" class="nav-item ${on ? 'active' : ''}" ${state.view === id ? 'aria-current="page"' : ''}>${icon(ic)}<span>${viewLabels[id]}</span>${on ? '<span class="nav-dot"></span>' : ''}</button>`; }).join('')}</nav>
     <div class="sidebar-bottom"><button class="account" data-action="${state.demo ? 'login' : 'account'}"><span class="avatar">${state.demo ? icon('sun') : e((state.data.profile.display_name || state.user.email)[0].toUpperCase())}</span><span><strong>${state.demo ? 'Không gian của bạn' : e(state.data.profile.display_name || 'Tài khoản của bạn')}</strong><small>${state.demo ? 'Đăng nhập để bắt đầu' : e(state.user.email)}</small></span>${icon('chevron')}</button></div></aside>
     ${voice ? `<button type="button" class="primary-button voice-launch" data-workspace-action="voice-${voice[0]}" aria-label="${voice[1]}" title="${voice[1]}">${icon('mic')}</button>` : ''}
     ${calendar ? `<div class="calendar-launch" role="group" aria-label="Tạo lịch trình"><button type="button" class="primary-button" data-workspace-action="edit-event" aria-label="Thêm lịch trình" title="Thêm lịch trình">${icon('plus')}</button><button type="button" class="primary-button" data-workspace-action="voice-calendar" aria-label="Ghi âm lịch trình" title="Ghi âm lịch trình">${icon('mic')}</button></div>` : ''}</div>
@@ -467,7 +489,7 @@ function render() {
   renderAfterTimeEdit = false;
   applyAppearance(document.documentElement, state.appearance);
   const focused = document.activeElement, id = focused?.id, selection = typeof focused?.selectionStart === 'number' ? [focused.selectionStart, focused.selectionEnd] : null;
-  const content = ({ today: todayPage, habits: habits.render, habit: () => habitDetail.render(state.habitId, state.habitBack), coach: coach.render, journey: journeyPage, phases: workspace.renderPhases, ideas: workspace.renderIdeas, settings: settingsPage })[state.view]();
+  const content = ({ today: todayPage, habits: habits.render, habit: () => habitDetail.render(state.habitId, state.habitBack), coach: coach.render, journey: journeyPage, phases: workspace.renderPlan, notes: notes.render, settings: settingsPage })[state.view]();
   const scroll = app.querySelector(`.page-${state.view} main`)?.scrollTop;
   if (document.documentElement) document.documentElement.dataset.daypart = dayPart(hourIn(state.data.profile.timezone || DEFAULT_ZONE));
   motion.before(app, state.view);
@@ -480,6 +502,7 @@ function render() {
   if (scroll) app.querySelector('main').scrollTop = scroll;
   for (const [draftId, draft] of textDrafts) { const input = document.getElementById(draftId); if (input) { input.value = draft.value; textDrafts.set(draftId, input); } }
   resizeTaskFields();
+  if (state.view === 'notes') notes.fit();
   if (id) { const input = document.getElementById(id); if (input) { input.focus({ preventScroll: true }); if (selection && input.setSelectionRange) try { input.setSelectionRange(...selection); } catch {} } }
 }
 // Lần đầu mở ứng dụng (hoặc vừa đọc xong câu chuyện): các khối Hôm nay hiện lần lượt, chỉ một lần.
@@ -662,6 +685,8 @@ const calendarRecorder = createCalendarRecorder({
   save: workspace.saveVoiceCalendar,
 });
 
+const noteRecorder = notes.recorder({ baseUrl: voiceBaseUrl, owner: () => state.user?.id, authorize: authorizeVoice });
+
 const reflectionRecorder = createReflectionRecorder({
   baseUrl: voiceBaseUrl,
   owner: () => state.user?.id,
@@ -832,6 +857,7 @@ function flushAllText() { for (const id of [...textDrafts.keys()]) flushText(id)
 document.addEventListener('input', event => {
   const el = event.target;
   if (el.matches('[data-workspace-search]')) return workspace.setSearch(el.value);
+  if (el.matches('[data-note-search],[data-note-compose]')) return notes.input(el);
   if (!el.matches('[data-task],[data-if-then],[data-reason],[data-reflection],[data-profile="display_name"]')) return;
   if (el.matches('textarea[data-task],textarea[data-if-then],textarea[data-reason]')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }
   clearTimeout(textTimers.get(el.id)); textDrafts.set(el.id, el); textTimers.set(el.id, setTimeout(() => flushText(el.id), 650));
@@ -866,6 +892,7 @@ document.addEventListener('click', async event => {
   if (el.dataset.nav) return navigate(el.dataset.nav);
   if (el.dataset.journeyMode) return navigate('journey', el.dataset.journeyMode);
   if (el.dataset.workspaceAction) return workspace.handle(el);
+  if (el.dataset.noteAction) return notes.handle(el);
   if (el.dataset.coachAction) return coach.handle(el);
   if (el.dataset.habitAction) return habits.handle(el);
   if (el.dataset.openDay) openDay(el.dataset.openDay);
@@ -922,6 +949,7 @@ document.addEventListener('submit', event => {
   habits.submit(event.target);
 });
 document.addEventListener('submit', event => {
+  if (event.target.matches?.('[data-note-form],[data-note-task]')) { event.preventDefault(); return notes.submit(event.target); }
   if (!event.target.matches?.('[data-workspace-form]')) return;
   event.preventDefault();
   workspace.submit(event.target);
@@ -967,9 +995,9 @@ document.addEventListener('submit', async event => {
 });
 async function enterAccount(user) {
   if (state.user?.id === user.id) return;
-  for (const recorder of [ideaRecorder, roadmapRecorder, calendarRecorder, reflectionRecorder]) recorder.close({ preserve: true });
+  for (const recorder of [ideaRecorder, roadmapRecorder, calendarRecorder, noteRecorder, reflectionRecorder]) recorder.close({ preserve: true });
   stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
-  workspace.reset();
+  workspace.reset(); notes.reset();
   state.user = user; receiveAppearance(user); state.demo = false; state.syncError = ''; state.push = null; state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false; state.pushStatus = 'Đang chuẩn bị kết nối…';
   const cached = read(storageKey(), null); state.data = normalizeData(cached?.data || blankData()); state.outbox = cached?.outbox || []; voiceInsertions = cached?.voiceInsertions || {}; state.loading = !cached?.data; render();
   workspace.sync('ideas'); workspace.sync('phases'); workspace.sync('events');
@@ -1015,11 +1043,11 @@ async function boot() {
           }
         }, 0);
         else if (event === 'SIGNED_OUT') {
-          for (const recorder of [ideaRecorder, roadmapRecorder, calendarRecorder, reflectionRecorder]) recorder.close({ preserve: true });
+          for (const recorder of [ideaRecorder, roadmapRecorder, calendarRecorder, noteRecorder, reflectionRecorder]) recorder.close({ preserve: true });
           stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
           state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false;
           dialog.close();
-          workspace.reset();
+          workspace.reset(); notes.reset();
           const previousKey = storageKey(), hadDrafts = state.outbox.length > 0;
           if (!hadDrafts) {
             if (Object.keys(voiceInsertions).length) persist(previousKey, { voiceInsertions });

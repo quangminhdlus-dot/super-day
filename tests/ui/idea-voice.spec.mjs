@@ -83,9 +83,9 @@ test('Idea mic opens the dedicated recorder, pauses without uploading, retries a
   });
   await page.goto('./?view=ideas');
   await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
-  await page.getByRole('button', { name: 'Tìm ý tưởng' }).click();
-  await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).fill('Một từ khóa không trùng');
-  await page.getByRole('searchbox', { name: 'Tìm ý tưởng' }).blur();
+  await page.getByRole('button', { name: 'Tìm trong Kế hoạch' }).click();
+  await page.getByRole('searchbox', { name: 'Tìm trong Kế hoạch' }).fill('Một từ khóa không trùng');
+  await page.getByRole('searchbox', { name: 'Tìm trong Kế hoạch' }).blur();
   await voiceButton(page).click();
   await expect(recorderUI).toHaveAttribute('data-phase', 'recording');
   await expect(page.locator('[data-workspace-form=ideas]')).toHaveCount(0);
@@ -106,7 +106,7 @@ test('Idea mic opens the dedicated recorder, pauses without uploading, retries a
   await expect(page.locator('.idea-card')).toHaveCount(0);
   await recorderUI.getByRole('button', { name: 'Thử lại' }).click();
   await expect(recorderUI).toHaveCount(0);
-  await expect(page.getByRole('searchbox', { name: 'Tìm ý tưởng' })).toHaveValue('');
+  await expect(page.getByRole('searchbox', { name: 'Tìm trong Kế hoạch' })).toHaveValue('');
   await expect(page.locator('.idea-card')).toHaveCount(1);
   await expect(page.locator('.idea-card strong')).toHaveText(aiTitle);
   expect(await page.evaluate(() => window.recordingEvents)).toEqual(['start', 'pause', 'resume', 'stop']);
@@ -228,7 +228,7 @@ test('Manual editor restores the scroll position and navigation after keyboard, 
 
   await existing.click();
   await expect(note).toHaveValue(draft);
-  await dialog.getByRole('button', { name: 'Lưu ý tưởng' }).click();
+  await dialog.getByRole('button', { name: 'Lưu', exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(existing).toContainText('Nội dung sau khi sửa.');
   await expect.poll(() => scroller.evaluate(main => main.scrollTop)).toBe(scroll);
@@ -339,7 +339,7 @@ test('UI sounds never block the mic: recording takes the audio session and the a
   await page.goto('./?view=ideas');
   await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
   // Một lần chạm trước đó để bộ âm thanh mở khóa và đặt phiên "ambient", đúng như trên máy thật.
-  await page.getByRole('button', { name: 'Tìm ý tưởng' }).click();
+  await page.getByRole('button', { name: 'Tìm trong Kế hoạch' }).click();
   await expect.poll(() => page.evaluate(() => navigator.audioSession.type)).toBe('ambient');
   await voiceButton(page).click();
   const recorderUI = recorder(page);

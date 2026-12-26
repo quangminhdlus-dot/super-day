@@ -25,7 +25,7 @@ function reviewRoadmap(panel, signal, original, result) {
   source.append(make('summary', 'Bản chép đầy đủ'), make('p', original));
   const form = make('form', '', 'roadmap-review-form');
   const entries = make('div', '', 'roadmap-review-fields');
-  const add = button('Thêm giai đoạn', 'text-button');
+  const add = button('Thêm việc', 'text-button');
   const save = make('button', 'Thêm vào cuối lộ trình', 'primary-button');
   save.type = 'submit';
   const cancel = button('Bỏ bản ghi', 'text-button');
@@ -38,7 +38,7 @@ function reviewRoadmap(panel, signal, original, result) {
   function addPhase(phase = { title: '', note: '' }) {
     if (entries.children.length >= 30) return;
     const row = make('fieldset');
-    row.append(make('legend', 'Giai đoạn'));
+    row.append(make('legend', 'Việc'));
     const fields = [['Tiêu đề', 'input', phase.title, 'title'], ['Nội dung', 'textarea', phase.note, 'note']];
     for (const [labelText, tag, value, key] of fields) {
       const label = make('label', labelText);
@@ -50,7 +50,7 @@ function reviewRoadmap(panel, signal, original, result) {
       label.append(field);
       row.append(label);
     }
-    const remove = button('Bỏ giai đoạn này', 'text-button');
+    const remove = button('Bỏ việc này', 'text-button');
     remove.addEventListener('click', () => { row.remove(); if (!entries.children.length) addPhase(); });
     row.append(remove);
     entries.append(row);

@@ -41,7 +41,7 @@ test('The mobile navigation hides for the keyboard and returns after notes save 
   await page.reload();
   await page.locator('html').evaluate(root => root.style.setProperty('--dock-bottom-inset', '34px'));
   await expect(note).toHaveValue('Nội dung ghi chú dài. '.repeat(80).trim());
-  for (const name of ['Ý tưởng', 'Giai đoạn', 'Hành trình', 'Hôm nay']) {
+  for (const name of ['Ghi chú', 'Kế hoạch', 'Hành trình', 'Hôm nay']) {
     await nav.getByRole('button', { name, exact: true }).tap();
     await expect.poll(() => nav.boundingBox()).toEqual(original);
     if (name === 'Ý tưởng' || name === 'Giai đoạn') {
