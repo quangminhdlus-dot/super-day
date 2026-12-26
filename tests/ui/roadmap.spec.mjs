@@ -174,7 +174,8 @@ test('Long titles at the end of the list lift from the title text or the number,
   const names = [...Array.from({ length: 10 }, (_, i) => 'Giai đoạn ' + (i + 1)), ...long];
   await openDemo(page, names);
   const main = page.locator('main');
-  await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+  // Khung bọc danh sách trượt lên 10 điểm ảnh khi vào màn: đo trước khi nó dừng thì tọa độ thả bị lệch.
+  await expect.poll(() => page.locator('main').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
   await main.evaluate(node => { node.scrollTop = node.scrollHeight; });
   // iPhone Safari only honours the prefixed property: without it a long press selects the title and shows "Copy".
   const title = titleButton(page, long[2]);
@@ -243,7 +244,7 @@ test.describe('Desktop roadmap', () => {
   });
 
   async function moveMouse(page, source, target, side) {
-    await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect.poll(() => page.locator('main').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
     const start = await blankPoint(page, source);
     const { y } = await center(phase(page, target));
     await page.mouse.move(start.x, start.y);
@@ -307,7 +308,7 @@ test.describe('Desktop roadmap', () => {
 
   test('Drag a phase by its title with the mouse, while a click on the title still opens it', async ({ page }) => {
     await openDemo(page);
-    await expect.poll(() => page.locator('.roadmap').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
+    await expect.poll(() => page.locator('main').evaluate(list => list.getAnimations({ subtree: true }).length)).toBe(0);
     const start = await center(titleButton(page, titles[3]));
     const { y } = await center(phase(page, titles[0]));
     await page.mouse.move(start.x, start.y);
