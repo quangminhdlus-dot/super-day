@@ -12,7 +12,16 @@ const TAG = 'super-day-music-resume';
 const RELEASE_MS = 500;
 // Phím tắt đọc xong thông báo thì dọn đi để không dồn đống.
 const CLEAR_MS = 5000;
+// Từ lúc gửi thông báo tới lúc nhạc phát là khoảng Phím tắt đang chạy. Mở micro đúng lúc đó thì nhạc cướp mất micro.
+const SETTLE_MS = 1500;
 let timer = 0;
+let sentAt = -Infinity;
+
+// Gọi ngay trước khi mở micro: chờ nốt lần phát nhạc vừa gửi. Bình thường trả về ngay.
+export async function musicSettled() {
+  const left = sentAt + SETTLE_MS - performance.now();
+  if (left > 0) await new Promise(resolve => setTimeout(resolve, left));
+}
 
 // Không lấy isIOS từ push.js: tệp đó đọc cấu hình của trang ngay khi nạp, kiểm thử bằng Node không có trang.
 export function musicResumeAvailable() {
@@ -40,6 +49,7 @@ export function resumeMusic() {
     try {
       const registration = await navigator.serviceWorker.getRegistration();
       if (!registration || capturing()) return;
+      sentAt = performance.now();
       await registration.showNotification(RESUME_TITLE, { body: 'Phát lại nhạc', tag: `${TAG}-${Date.now()}`, silent: true });
       setTimeout(async () => {
         try { for (const item of await registration.getNotifications()) if (item.tag.startsWith(TAG)) item.close(); } catch { /* Thông báo tự nằm lại, không sao. */ }
