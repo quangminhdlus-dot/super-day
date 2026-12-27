@@ -17,6 +17,7 @@ import { installSwipeActions } from './lib/swipe-actions.js';
 import { createDailyOpening } from './lib/daily-opening.js';
 import { createWorkspace } from './lib/workspace.js';
 import { createNotesView } from './lib/notes.js';
+import { createFormDrafts } from './lib/form-drafts.js';
 import { createCalendarReminders } from './lib/calendar-reminders.js';
 import { createMotion, dayPart, hourIn } from './lib/motion.js';
 import { createSound } from './lib/sound.js';
@@ -100,7 +101,10 @@ workspace.showTab(requestedView === 'ideas' ? 'later' : initialUrl.searchParams.
 if (requestedView === 'ideas') updateLocation();
 const notes = createNotesView({
   owner: () => state.user?.id ? 'account:' + state.user.id : 'demo',
-  data: () => state.data, today: () => today(), queue: (kind, payload) => queue(kind, payload), persist: () => saveLocal(),
+  ready: () => !state.booting && !state.loading && !state.authError,
+  fresh: () => !state.booting && !state.loading && !state.authError && !state.entering,
+  pending: id => state.outbox.some(op => op.kind === 'note' && op.payload.id === id),
+  data: () => state.data, today: () => today(), queue: (kind, payload, repaint) => queue(kind, payload, repaint), persist: () => saveLocal(),
   icon, e, openDialog, dialog, toast, rerender: () => render(),
   plan: {
     fromNote: workspace.fromNote, addFromNote: workspace.addFromNote,
@@ -109,6 +113,7 @@ const notes = createNotesView({
   },
   startVoice: () => openWorkspaceRecorder(noteRecorder),
 });
+const formDrafts = createFormDrafts({ dialog, owner: () => state.user?.id ? 'account:' + state.user.id : 'demo', full: () => toast('Bộ nhớ thiết bị đã đầy. Hãy giữ ứng dụng mở và bấm Lưu.') });
 installRoadmapDrag(document, workspace.movePhase);
 installSwipeActions(document);
 const sound = createSound(window);
@@ -292,7 +297,8 @@ async function flush() {
     state.syncing = true; renderStatus();
     try {
       while (state.outbox.length && state.user?.id === uid) {
-        const op = state.outbox[0]; await mutate(op);
+        const op = state.outbox[0];
+        try { await mutate(op); } catch (err) { if (state.user?.id === uid && splitNote(op, err)) continue; throw err; }
         if (state.user?.id !== uid || state.demo) return;
         state.outbox.shift(); saveLocal(); renderStatus();
       }
@@ -300,17 +306,32 @@ async function flush() {
     finally { state.syncing = false; syncPromise = null; renderStatus(); }
   })(); return syncPromise;
 }
+// Notes save themselves, so two devices can meet without anyone pressing a button: keep both versions instead of asking.
+function splitNote(op, err) {
+  const from = op.payload.id, note = state.data.notes.find(item => item.id === from);
+  if (op.kind !== 'note' || !op.payload.patch.body || !op.payload.expected || !note || !String(err.message).includes('CONFLICT')) return false;
+  const id = crypto.randomUUID(), { date, label, starred } = note;
+  state.outbox = state.outbox.map(item => item.kind === 'note' && item.payload.id === from ? { ...item, payload: { ...item.payload, id } } : item);
+  state.outbox[0] = { id: crypto.randomUUID(), kind: 'note', payload: { id, patch: { date, label, starred, created_at: new Date().toISOString(), ...op.payload.patch } } };
+  state.data.notes.push({ ...note, id });
+  mutationRevision++;
+  notes.moved(from, id); saveLocal(); repaint();
+  setTimeout(refresh, 0); // Brings back the other device's version.
+  return true;
+}
 async function refresh() {
   if (state.demo || !state.user || loadPromise || state.syncError || editingReminderTime()) return;
   const uid = state.user.id;
-  const revision = mutationRevision;
   loadPromise = (async () => {
     await flush(); if (state.outbox.length) return;
-    try { const data = await loadAccount(); if (state.user?.id !== uid || state.outbox.length || revision !== mutationRevision || textDrafts.size || editingReminderTime()) return; state.data = data; saveLocal(); render(); }
+    const revision = mutationRevision;
+    try { const data = await loadAccount(); if (state.user?.id !== uid || state.outbox.length || revision !== mutationRevision || textDrafts.size || editingReminderTime()) return; state.data = data; saveLocal(); repaint(); }
     catch (err) { state.syncError = err.message; render(); }
   })();
   try { await loadPromise; } finally { loadPromise = null; }
 }
+// Replacing the note box while someone types would break Telex and the iPhone keyboard; only what surrounds it is refreshed.
+function repaint() { if (state.view === 'notes' && notes.isTyping()) { notes.refreshList(); renderStatus(); } else render(); }
 function statusText() { return state.demo ? 'Bản trải nghiệm' : editingReminderTime() ? 'Đang chọn giờ…' : state.syncError ? 'Có thay đổi chưa đồng bộ' : state.outbox.length ? `Đang lưu ${state.outbox.length} thay đổi…` : 'Đã đồng bộ'; }
 function renderStatus() { document.querySelectorAll('[data-sync-status]').forEach(el => { el.textContent = statusText(); }); }
 function shell(content) {
@@ -521,6 +542,7 @@ function openDialog(title, content, { ideaEditor = false, phaseEditor = false } 
   dialog.innerHTML = `<div class="dialog-header"><h2 id="dialog-title">${title}</h2><button class="icon-button" data-dialog-close aria-label="Đóng" ${ideaEditor || phaseEditor ? 'autofocus' : ''}>${icon('close')}</button></div>${content}`;
   dialog.classList.toggle('idea-editor-dialog', ideaEditor);
   dialog.classList.toggle('phase-editor-dialog', phaseEditor);
+  formDrafts.opened();
   dialog.showModal();
 }
 function showLogin(mode = 'password') {
@@ -998,12 +1020,12 @@ async function enterAccount(user) {
   for (const recorder of [ideaRecorder, roadmapRecorder, calendarRecorder, noteRecorder, reflectionRecorder]) recorder.close({ preserve: true });
   stopPushObservation?.(); stopPushObservation = null; ++pushInspection;
   workspace.reset(); notes.reset();
-  state.user = user; receiveAppearance(user); state.demo = false; state.syncError = ''; state.push = null; state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false; state.pushStatus = 'Đang chuẩn bị kết nối…';
+  state.user = user; state.entering = true; notes.adopt(); receiveAppearance(user); state.demo = false; state.syncError = ''; state.push = null; state.pushInfo = null; state.pushError = ''; state.pushBusy = false; state.pushSending = false; state.pushStatus = 'Đang chuẩn bị kết nối…';
   const cached = read(storageKey(), null); state.data = normalizeData(cached?.data || blankData()); state.outbox = cached?.outbox || []; voiceInsertions = cached?.voiceInsertions || {}; state.loading = !cached?.data; render();
   workspace.sync('ideas'); workspace.sync('phases'); workspace.sync('events');
   await refresh();
   if (state.user?.id !== user.id) return;
-  state.loading = false; state.booting = false; render(); opening.show(); void calendarReminders.open(); syncAppearance();
+  state.loading = false; state.booting = false; state.entering = false; notes.resume(); render(); opening.show(); void calendarReminders.open(); syncAppearance();
   if (config.oneSignalAppId) {
     try { await connectPush(user.id); if (state.user?.id !== user.id) return; state.pushStatus = pushStateLabel(state.pushInfo); }
     catch (error) { if (state.user?.id === user.id) { state.pushStatus = 'Chưa chuẩn bị được đăng ký thông báo'; state.pushError = describePushError(error); } }
@@ -1014,6 +1036,8 @@ async function enterAccount(user) {
   if (new URL(location.href).searchParams.get('focus') === 'reflection' && state.view === 'today') requestAnimationFrame(() => document.querySelector('#reflection')?.scrollIntoView({ block: 'start' }));
 }
 async function boot() {
+  // Còn phiên đăng nhập trên máy thì không mở bản trải nghiệm trong lúc chờ, để chữ gõ vội không rơi vào nhầm chỗ.
+  state.loading = configured && !!read('super-day-auth', null);
   render();
   if (document.fonts) document.fonts.ready.then(resizeTaskFields);
   if (new URL(location.href).searchParams.get('focus') === 'reflection') requestAnimationFrame(() => document.querySelector('#reflection')?.scrollIntoView({ block: 'start' }));
@@ -1037,7 +1061,7 @@ async function boot() {
         if (session?.user) setTimeout(() => {
           if (state.user?.id !== session.user.id) { dialog.close(); enterAccount(session.user); }
           else {
-            state.user = session.user; receiveAppearance(session.user); render();
+            state.user = session.user; receiveAppearance(session.user); repaint();
             // USER_UPDATED and token refreshes must leave the password-change form and its result visible.
             if (event === 'SIGNED_IN' && dialog.querySelector('#password-login-form, #login-form, #otp-form')) dialog.close();
           }
@@ -1054,15 +1078,16 @@ async function boot() {
             else localStorage.removeItem(previousKey);
           }
           voiceInsertions = {};
-          state.user = null; receiveAppearance(null); state.demo = true; state.data = normalizeData(read('super-day:demo:v1', null) || demoData()); state.outbox = []; state.syncError = ''; state.push = null; state.loading = false; state.booting = false; render();
+          state.user = null; state.entering = false; receiveAppearance(null); state.demo = true; state.data = normalizeData(read('super-day:demo:v1', null) || demoData()); state.outbox = []; state.syncError = ''; state.push = null; state.loading = false; state.booting = false; render();
           void calendarReminders.open();
         }
       });
       const { data, error } = await db.auth.getSession(); if (error) throw error;
-      if (data.session) await enterAccount(data.session.user);
-    } catch { state.authError = 'Chưa kiểm tra được phiên đăng nhập. Hãy kiểm tra kết nối và tải lại trang.'; }
+      if (data.session) await enterAccount(data.session.user); else state.loading = false;
+    } catch { state.loading = false; state.authError = 'Chưa kiểm tra được phiên đăng nhập. Hãy kiểm tra kết nối và tải lại trang.'; }
     state.booting = false; render();
   }
+  notes.resume();
   opening.show();
   void calendarReminders.open();
   setInterval(() => { if (!state.loading && !state.booting && !state.authError) workspace.tick(); }, 6000);
@@ -1070,9 +1095,9 @@ async function boot() {
 window.addEventListener('online', async () => { workspace.sync('ideas'); workspace.sync('phases'); workspace.sync('events'); if (!state.syncError.includes('CONFLICT')) state.syncError = ''; await flush(); await refresh(); syncAppearance(); render(); });
 window.addEventListener('focus', () => { void calendarReminders.open(); syncWorkspaceView(); refresh(); });
 window.addEventListener('resize', () => requestAnimationFrame(resizeTaskFields));
-window.addEventListener('pagehide', () => { calendarReminders.background(); saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); });
+window.addEventListener('pagehide', () => { calendarReminders.background(); saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); notes.autosave(); });
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { calendarReminders.background(); saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); }
+  if (document.hidden) { calendarReminders.background(); saveReminderTime(editingReminderTime()?.element); flushAllText(); saveLocal(); notes.autosave(); }
   else { wakeVoice(); opening.reconcile(); opening.show(); void calendarReminders.open(); if (!state.loading && !state.booting) workspace.tick(); syncWorkspaceView(); refresh(); }
 });
 window.addEventListener('pageshow', event => { if (event.persisted) { wakeVoice(); opening.reconcile(); opening.show(); void calendarReminders.open(); } });

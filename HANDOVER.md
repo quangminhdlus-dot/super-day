@@ -1,6 +1,16 @@
 # Bàn giao Super Day
 
-Cập nhật lần cuối: 26/12/2026.
+Cập nhật lần cuối: 27/12/2026.
+
+## 27/12/2026: Tự lưu khi đang gõ
+
+- Gốc rễ (đều tái hiện được trên bản cũ): (1) hộp sửa ghi chú chỉ lưu ở sự kiện `close`, iPhone đóng hẳn ứng dụng thì không có sự kiện đó; (2) lúc mở ứng dụng, trong khi kiểm phiên đăng nhập, màn hình là bản trải nghiệm nên chữ gõ vội vào khóa nháp `demo`, vào tài khoản xong thì không còn thấy; (3) nháp ô ghi chỉ nằm trong ô đó trên một máy, không vào danh sách và không lên tài khoản; (4) các hộp nhập khác không giữ gì, riêng ý tưởng chỉ giữ trong bộ nhớ tạm. Chưa biết chắc lần mất chữ của anh rơi vào trường hợp nào.
+- `src/lib/notes.js`: nháp `{ text, voice, id, sent }`; `keepDraft` tạo hoặc sửa ghi chú thật qua `save_note` sau `PAUSE` 3 giây và khi `visibilitychange`, `pagehide`; mỗi ghi chú chỉ có một lần gửi đang chờ. Khóa `super-day:note-edit:v1:<chủ>` giữ bản sửa dở, `resume()` lưu nốt khi mở lại. `adopt()` đưa nháp `demo` chưa lưu vào tài khoản. Tự lưu chờ `fresh()` (đã tải xong dữ liệu mới) để thấy bản sửa từ máy khác.
+- `src/lib/form-drafts.js`: form nào mang `data-draft` thì giữ chữ theo từng phím ở `super-day:form-draft:v1:<chủ>`, xóa khi lưu xong; ✕ hay chạm ra ngoài thì giữ. Thay cho `ideaDrafts`.
+- `src/app.js`: còn phiên trên máy thì hiện "Đang mở không gian của bạn…" thay cho bản trải nghiệm; `repaint()` không thay ô ghi khi đang gõ; `splitNote()` giữ cả hai bản khi ghi chú bị CONFLICT.
+- Không đổi cơ sở dữ liệu. Giọng nói: bản ghi âm vốn đã giữ từng đoạn trong IndexedDB, không phải sửa.
+- Kiểm: `tests/ui/tu-luu-nhap.spec.mjs` (390, 320, 1440, chặn mọi sự kiện tạm biệt rồi đóng trang). Ảnh: `super-day/tu-luu-nhap/`.
+- Chưa kiểm trên iPhone thật. Chưa giữ: câu đang hỏi Trợ lý.
 
 ## 26/12/2026: Kế hoạch gộp và Ghi chú
 

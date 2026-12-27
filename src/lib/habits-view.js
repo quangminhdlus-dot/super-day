@@ -156,7 +156,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     const [note, plan = ''] = String(log?.note || '').split(PLAN_MARK);
     const picker = `<div class="score-picker" role="radiogroup" aria-label="Điểm ${e(h.name)}">${Array.from({ length: 10 }, (_, i) => i + 1).map(n => `<button type="button" role="radio" class="score-pick ${n < LOW_SCORE ? 'low' : ''} ${n === v ? 'on' : ''}" aria-checked="${n === v}" data-habit-action="score-pick" data-id="${e(h.id)}" data-date="${date}" data-score="${n}">${n}</button>`).join('')}</div>`;
     const title = v === null ? 'Chấm điểm' : low ? 'Điều gì cản trở hôm nay?' : 'Ghi chú cho điểm hôm nay';
-    openDialog(title, `<form id="habit-score-form" class="score-form" data-id="${e(h.id)}" data-date="${date}" data-score="${v ?? ''}" novalidate>
+    openDialog(title, `<form id="habit-score-form" data-draft="score:${e(h.id)}:${date}" class="score-form" data-id="${e(h.id)}" data-date="${date}" data-score="${v ?? ''}" novalidate>
       <p class="dialog-copy"><strong>${e(h.name)}</strong>${v === null ? '' : `: ${v} điểm`}${date !== today() ? ', hôm qua' : ''}.</p>
       ${picker}
       ${v === null ? '' : `${low ? `<fieldset class="reason-chips"><legend class="sr-only">Lý do</legend>${REASONS.map(r => `<label><input type="checkbox" name="reason" value="${e(r)}" ${tags.includes(r) ? 'checked' : ''}><span>${e(r)}</span></label>`).join('')}</fieldset>` : ''}
@@ -388,7 +388,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
   // Tín hiệu "sau khi… thì tôi…" luôn bắt buộc; bản nhỏ nhất bắt buộc với việc Vừa và Khó (Gollwitzer và Sheeran 2006).
   const diffChoices = (current = 1, name = 'difficulty') => DIFFICULTIES.map(([value, label]) => `<label class="diff-choice"><input type="radio" name="${name}" value="${value}" ${value === current ? 'checked' : ''}><span><strong>${label}</strong><small>${DIFF_HINT[value]}</small></span></label>`).join('');
   function openWizard() {
-    openDialog('Tự tạo việc mới', `<form id="habit-wizard" data-step="1" novalidate>
+    openDialog('Tự tạo việc mới', `<form id="habit-wizard" data-draft="habit-wizard" data-step="1" novalidate>
       <ol class="wizard-steps" aria-hidden="true"><li class="on"></li><li></li><li></li></ol>
       <fieldset data-wizard-step="1"><legend>Bước 1 trên 3: việc này là gì</legend>
         <label for="wizard-name">Tên việc</label><input id="wizard-name" name="name" maxlength="120" placeholder="Ví dụ: Đọc sách 20 phút">
@@ -456,7 +456,7 @@ export function createHabitsView({ data, today, queue, icon, e, openDialog, dial
     const days = h?.days || [1, 2, 3, 4, 5, 6, 7];
     const d = h ? difficultyOf(h) : 1, target = h ? targetDays(h) : TARGET_DAYS[d];
     const fields = FIELDS.map(([name, label, hint, max]) => `<label for="habit-${name}">${label}</label><textarea id="habit-${name}" name="${name}" rows="2" maxlength="${max}" placeholder="${e(kind === 'break' && BREAK_HINTS[name] || hint)}" data-hint-build="${e(hint)}" data-hint-break="${e(BREAK_HINTS[name] || hint)}">${e(h?.[name])}</textarea>`).join('');
-    openDialog(h ? 'Thẻ thói quen' : 'Thêm thói quen', `<form id="habit-form" data-id="${e(h?.id)}">
+    openDialog(h ? 'Thẻ thói quen' : 'Thêm thói quen', `<form id="habit-form" data-id="${e(h?.id)}" data-draft="habit:${e(h?.id)}">
       <label for="habit-name">Tên thói quen</label><input id="habit-name" name="name" required maxlength="120" value="${e(h?.name)}" placeholder="Ví dụ: Vận động 30 phút">
       <fieldset class="diff-choices"><legend>Độ khó</legend><div>${diffChoices(d)}</div></fieldset>
       <fieldset class="target-choice"><legend>Mốc rèn luyện</legend><div>${Object.values(TARGET_DAYS).map(value => `<label><input type="radio" name="target_days" value="${value}" ${value === target ? 'checked' : ''}><span>${value} ngày</span></label>`).join('')}</div></fieldset>

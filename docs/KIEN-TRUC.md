@@ -43,6 +43,8 @@ Từ 13/12/2026 14:00, ba việc ngang nhau: tỉ lệ ở Hành trình là số
 
 ## Lưu và đồng bộ
 
+**Chữ đang gõ (27/12/2026).** Mỗi phím ghi vào localStorage ngay, không chờ sự kiện đóng hay ẩn trang vì iOS có thể bỏ qua chúng. Ghi chú còn tự thành bản ghi thật qua `save_note` khi ngừng gõ; xung đột giữa hai máy thì tách thành hai ghi chú. Hộp nhập khác giữ nháp bằng `src/lib/form-drafts.js`.
+
 Supabase là nguồn chính. Khi đang đăng nhập, bản chụp và hàng đợi bản nháp được lưu theo khóa riêng chứa UUID tài khoản trong localStorage để không mất thay đổi khi mất mạng. Ghi được tuần tự hóa theo từng tài khoản ở máy chủ. Cùng một thay đổi được gửi lại với cùng mã thao tác nên không áp dụng hai lần.
 
 Với nội dung công việc và ghi chép, client gửi giá trị cũ của trường đang sửa. Nếu giá trị đó đã thay đổi trên thiết bị khác, RPC báo xung đột. Ứng dụng giữ bản nháp và cho chọn dùng thay đổi trên thiết bị, tải lại dữ liệu đã lưu, hoặc xuất JSON trước. Thay đổi trạng thái hoàn thành không tự ghi đè nội dung công việc. Dữ liệu đọc lại khi ứng dụng nhận focus và mỗi phút đang mở; đây là cơ chế đồng bộ giao diện, không phải cơ chế gửi nhắc.

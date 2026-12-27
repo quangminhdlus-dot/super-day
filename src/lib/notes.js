@@ -45,31 +45,116 @@ export function noteEntries(notes, days, { term = '', filter = 'all', searching 
     .sort((a, b) => b.date.localeCompare(a.date) || Date.parse(b.at || 0) - Date.parse(a.at || 0));
 }
 
-export function createNotesView({ owner, data, today, queue, persist, icon, e, openDialog, dialog, toast, rerender, plan, startVoice }) {
+const PAUSE = 3000; // Nghỉ gõ chừng này thì chữ được gửi lên tài khoản; trên máy thì giữ theo từng phím.
+
+export function createNotesView({ owner, ready, fresh, pending, data, today, queue, persist, icon, e, openDialog, dialog, toast, rerender, plan, startVoice }) {
   let searching = false, term = '', filter = 'all', limit = PAGE;
-  let editing = null; // { id, owner } while the note editor is open.
+  let editing = null; // { id, owner, form, base, sent } while the note editor is open.
+  let timer;
   const all = () => data().notes || [];
   const find = id => all().find(note => note.id === id && !note.deleted);
-  const draftKey = () => 'super-day:note-draft:v1:' + owner();
+  const draftKey = (account = owner()) => 'super-day:note-draft:v1:' + account;
+  const editKey = () => 'super-day:note-edit:v1:' + owner();
   const againKey = () => 'super-day:note-again:v1:' + owner();
-  const readDraft = () => { try { return JSON.parse(localStorage.getItem(draftKey())) || { text: '', voice: [] }; } catch { return { text: '', voice: [] }; } };
+  // { text, voice, id, sent }: once typing pauses, the draft is also a real note `id` whose saved words are `sent`.
+  const readDraft = account => { try { return JSON.parse(localStorage.getItem(draftKey(account))) || { text: '', voice: [] }; } catch { return { text: '', voice: [] }; } };
   function writeDraft(draft) {
     try {
-      if (draft.text || draft.voice.length) localStorage.setItem(draftKey(), JSON.stringify(draft)); else localStorage.removeItem(draftKey());
+      if (draft.text || draft.id || draft.voice.length) localStorage.setItem(draftKey(), JSON.stringify(draft)); else localStorage.removeItem(draftKey());
       return true;
     } catch { return false; }
   }
-  const patch = (id, fields, expected) => queue('note', { id, patch: fields, ...(expected ? { expected } : {}) });
+  const patch = (id, fields, expected, repaint = true) => queue('note', { id, patch: fields, ...(expected ? { expected } : {}) }, repaint);
 
-  function put(id, body) {
+  function put(id, body, { expected, repaint } = {}) {
     const text = body.trim();
     if (!text) return false;
     if (text.length > 20000) { toast('Ghi chú dài quá 20.000 ký tự. Hãy tách làm hai.'); return false; }
     // An id that was deleted by Hoàn tác comes back instead of being created twice.
-    patch(id, all().some(note => note.id === id) ? { body: text, deleted: false } : { date: today(), body: text, created_at: new Date().toISOString() });
+    patch(id, all().some(note => note.id === id) ? { body: text, deleted: false } : { date: today(), body: text, created_at: new Date().toISOString() }, expected, repaint);
     return true;
   }
   const remove = id => patch(id, { deleted: true });
+
+  // Tự lưu (27/12/2026): chữ trong ô ghi là một ghi chú thật ngay khi ngừng gõ, dù chưa bấm Lưu. Bấm Lưu chỉ là khép ô lại để viết câu mới.
+  const later = () => { clearTimeout(timer); timer = setTimeout(autosave, PAUSE); };
+  function currentDraft() {
+    const draft = readDraft();
+    const note = ready() && draft.id && all().find(item => item.id === draft.id);
+    if (!note || (!note.deleted && (note.body === draft.sent || note.body === draft.text.trim()))) return draft;
+    // The note was changed or deleted elsewhere. Words not saved yet become a note of their own; otherwise the other device wins.
+    const next = { text: draft.text.trim() === draft.sent ? '' : draft.text, voice: draft.voice };
+    writeDraft(next);
+    return next;
+  }
+  // Returns the id of the note that now holds the draft. Without `force` it waits for the previous save, so a slow network never piles up copies.
+  function keepDraft(force) {
+    // On its own it waits until the account's latest notes are here, so an edit from another device is noticed first.
+    if (!(force ? ready() : fresh())) { if (readDraft().text.trim()) later(); return; }
+    const draft = currentDraft(), text = draft.text.trim();
+    const saved = all().some(note => note.id === draft.id);
+    if (text === (draft.sent || '') && (saved || !text)) return draft.id;
+    if (!text) { writeDraft({ text: draft.text, voice: draft.voice }); patch(draft.id, { deleted: true }, null, false); return; }
+    if (!force && draft.id && pending(draft.id)) { later(); return; }
+    const id = draft.id || crypto.randomUUID();
+    writeDraft({ ...draft, id }); // The id first: if the app dies here, the next try reuses it.
+    if (!put(id, text, { expected: saved && draft.sent ? { body: draft.sent } : null, repaint: false })) return;
+    writeDraft({ ...draft, id, sent: text });
+    return id;
+  }
+  function finishDraft() {
+    const id = keepDraft(true);
+    if (id) writeDraft({ text: '', voice: readDraft().voice });
+    return id;
+  }
+
+  // The open editor saves the same way. `closing` also settles an edit that met a newer version: both versions stay.
+  function keepEdit(edit, closing) {
+    const note = find(edit.id), text = edit.body.trim();
+    if (text && text !== edit.base && text !== note?.body) {
+      if (note?.body === edit.base) {
+        if (!closing && pending(note.id)) return later();
+        patch(note.id, { body: text }, { body: note.body }, false);
+        edit.sent = true;
+      } else if (closing) { put(crypto.randomUUID(), text, { repaint: false }); edit.sent = true; }
+      else return;
+    }
+    if (text) edit.base = text;
+    try { localStorage.removeItem(editKey()); } catch { /* Nothing was stored. */ }
+  }
+  const editOf = current => ({ ...current, body: current.form.elements.body.value });
+  function keepOpenEdit(closing = false) {
+    if (!editing?.form || editing.owner !== owner() || !(closing ? ready() : fresh())) return;
+    const edit = editOf(editing);
+    keepEdit(edit, closing);
+    Object.assign(editing, { base: edit.base, sent: edit.sent });
+  }
+  // The words now live in another note: the box and the open editor follow them.
+  function moved(from, id) {
+    const draft = readDraft();
+    if (draft.id === from) writeDraft({ ...draft, id });
+    if (editing?.id !== from) return;
+    editing.id = id;
+    for (const el of [editing.form, ...editing.form.querySelectorAll(`[data-id="${CSS.escape(from)}"]`)]) el.dataset.id = id;
+  }
+  function autosave() { clearTimeout(timer); keepDraft(false); keepOpenEdit(); }
+
+  // After opening the app: words typed before the account was known, then an edit that was cut off.
+  function adopt() {
+    const typed = readDraft('demo');
+    if (owner() === 'demo' || !typed.text.trim() || typed.text.trim() === typed.sent) return;
+    const own = readDraft();
+    if (writeDraft({ ...own, text: own.text.trim() ? own.text + '\n\n' + typed.text : typed.text })) localStorage.removeItem(draftKey('demo'));
+  }
+  function resume() {
+    if (!fresh()) return;
+    if (!editing) {
+      let edit;
+      try { edit = JSON.parse(localStorage.getItem(editKey())); } catch { /* Unreadable: nothing to bring back. */ }
+      if (edit?.id && typeof edit.body === 'string') keepEdit(edit, true);
+    }
+    keepDraft(false);
+  }
 
   function savedToast(id) {
     toast('Đã lưu.', Object.entries(NOTE_LABELS).map(([label, [name]]) => ({ label: name, run: () => { if (find(id)) patch(id, { label }); } })));
@@ -112,7 +197,9 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
   }
 
   function renderList() {
-    const entries = noteEntries(all(), data().days, { term, filter, searching });
+    // While its words are in the box above, the note is not listed a second time.
+    const writing = !searching && currentDraft().id;
+    const entries = noteEntries(all().filter(note => note.id !== writing), data().days, { term, filter, searching });
     if (!entries.length) return `<div class="panel workspace-empty-state">${icon(searching ? 'search' : 'note')}<h2>${searching ? 'Không tìm thấy' : 'Chưa có ghi chú'}</h2></div>`;
     let last;
     return entries.slice(0, limit).map(entry => {
@@ -123,7 +210,7 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
   }
 
   function render() {
-    const draft = readDraft().text;
+    const draft = currentDraft().text;
     return `<div class="page-heading simple workspace-heading"><h1>Ghi chú</h1><div class="workspace-heading-actions">
       ${act('search', icon('search'), `aria-label="Tìm ghi chú" title="Tìm" aria-expanded="${searching}" aria-controls="note-results"`, `secondary-button workspace-add workspace-search-toggle${searching ? ' active' : ''}`)}</div></div>
       ${searching ? `<label class="workspace-search">${icon('search')}<span class="sr-only">Tìm ghi chú</span><input type="search" id="note-search" data-note-search placeholder="Tìm..." value="${e(term)}">
@@ -148,7 +235,8 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
 
   function input(field) {
     if (field.matches('[data-note-search]')) { term = field.value; limit = PAGE; return refreshList(); }
-    if (!writeDraft({ ...readDraft(), text: field.value })) toast('Bộ nhớ thiết bị đã đầy. Hãy giữ ứng dụng mở và bấm Lưu.');
+    if (!writeDraft({ ...currentDraft(), text: field.value })) toast('Bộ nhớ thiết bị đã đầy. Hãy giữ ứng dụng mở và bấm Lưu.');
+    later();
     field.closest('.note-compose')?.classList.toggle('has-text', !!field.value.trim());
     fit(field);
   }
@@ -156,7 +244,7 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
   function open(id) {
     const note = find(id);
     if (!note) return;
-    editing = { id, owner: owner() };
+    editing = { id, owner: owner(), base: note.body };
     openDialog('Ghi chú', `<form data-note-form data-id="${e(id)}"><label class="sr-only" for="note-body">Nội dung</label>
       <textarea id="note-body" name="body" rows="6" maxlength="20000">\n${e(note.body)}</textarea>
       <div class="note-tools"><div class="note-filters" role="group" aria-label="Nhãn">${Object.entries(NOTE_LABELS).map(([value, [name, glyph]]) =>
@@ -168,24 +256,26 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
     editing.form = dialog.querySelector('[data-note-form]');
   }
 
-  function commitBody(form) {
-    const note = find(form.dataset.id), text = form.elements.body.value.trim();
-    if (!note || !text || text === note.body) return;
-    patch(note.id, { body: text }, { body: note.body });
-  }
+  dialog.addEventListener('input', event => {
+    if (event.target.name !== 'body' || event.target.form !== editing?.form || editing.owner !== owner()) return;
+    try { localStorage.setItem(editKey(), JSON.stringify({ id: editing.id, base: editing.base, body: event.target.value })); }
+    catch { toast('Bộ nhớ thiết bị đã đầy. Hãy giữ ứng dụng mở và bấm Lưu.'); }
+    later();
+  });
   // Closing the editor keeps what was typed: a tap outside the sheet must not lose a sentence.
   dialog.addEventListener('close', () => {
     const current = editing;
     if (dialog.open && current?.form?.isConnected) return; // A late event from the previous sheet.
+    keepOpenEdit(true);
     editing = null;
-    if (current?.owner === owner() && current.form) commitBody(current.form);
+    if (current?.sent && current.owner === owner()) rerender();
   });
 
   function openTask(id) {
     const note = find(id);
     if (!note) return;
     const title = note.body.split('\n')[0].trim().slice(0, 120);
-    openDialog('Tạo việc', `<form data-note-task data-id="${e(id)}" data-owner="${e(owner())}"><label class="sr-only" for="note-task-title">Tên việc</label>
+    openDialog('Tạo việc', `<form data-note-task data-draft="note-task:${e(id)}" data-id="${e(id)}" data-owner="${e(owner())}"><label class="sr-only" for="note-task-title">Tên việc</label>
       <textarea id="note-task-title" name="title" rows="3" maxlength="120" required>${e(title)}</textarea>
       <div class="segmented" role="radiogroup" aria-label="Đưa vào"><label><input type="radio" name="place" value="active" checked><span>Đang làm</span></label><label><input type="radio" name="place" value="later"><span>Ý tưởng</span></label></div>
       <p class="workspace-form-status" role="alert"></p><div class="button-row"><button class="primary-button" type="submit">Tạo việc</button></div></form>`);
@@ -207,11 +297,13 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
 
   function handle(button) {
     const { noteAction: name, id, value } = button.dataset;
+    keepOpenEdit(!['label', 'star'].includes(name)); // These two leave the editor open.
+    if (id && id === readDraft().id) finishDraft(); // Found through search: it leaves the box and is handled like any other note.
     if (name === 'voice') return startVoice();
     if (name === 'save') {
-      const draft = readDraft(), noteId = crypto.randomUUID();
-      if (!put(noteId, draft.text)) return;
-      writeDraft({ text: '', voice: draft.voice });
+      if (!ready()) return toast('Chưa mở được tài khoản. Chữ đã được giữ trên máy.');
+      const noteId = finishDraft();
+      if (!noteId) return;
       rerender();
       return savedToast(noteId);
     }
@@ -231,6 +323,7 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
     if (name === 'star' || name === 'label') {
       const next = name === 'star' ? { starred: !note.starred } : { label: note.label === value ? '' : value };
       patch(id, next);
+      if (editing) editing.sent = false; // The list behind has just been drawn again.
       if (dialog.open && dialog.contains(button)) {
         if (name === 'star') { button.setAttribute('aria-pressed', next.starred); button.querySelector('.icon').classList.toggle('filled', next.starred); }
         else button.parentElement.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', item.dataset.value === next.label));
@@ -252,10 +345,11 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
   // Speech becomes a note at once. While a draft is being typed, the words join that draft instead.
   function saveVoice(capture, text) {
     if (capture.owner !== owner()) throw Error('Tài khoản đã thay đổi. Ghi chú chưa được lưu.');
-    const draft = readDraft();
+    const draft = currentDraft();
     if (draft.voice.includes(capture.id)) return;
     if (capture.toDraft) {
-      if (!writeDraft({ text: mergeReflection(draft.text, text).value, voice: [...draft.voice.slice(-9), capture.id] })) throw Error('Thiết bị chưa lưu được bản chép.');
+      later();
+      if (!writeDraft({ ...draft, text: mergeReflection(draft.text, text).value, voice: [...draft.voice.slice(-9), capture.id] })) throw Error('Thiết bị chưa lưu được bản chép.');
       return rerender();
     }
     if (!all().some(note => note.id === capture.id)) put(capture.id, text);
@@ -264,7 +358,8 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
   function polishVoice(capture, original, polished) {
     if (capture.owner !== owner()) return;
     if (capture.toDraft) {
-      const draft = readDraft();
+      const draft = currentDraft();
+      later();
       if (draft.text.includes(original) && writeDraft({ ...draft, text: draft.text.replace(original, () => polished) })) rerender();
       return;
     }
@@ -289,7 +384,7 @@ export function createNotesView({ owner, data, today, queue, persist, icon, e, o
     },
   });
 
-  return { render, handle, input, submit, fit, put, remove, recorder, open, has: id => !!find(id),
-    isTyping: () => document.activeElement?.matches('[data-note-search], [data-note-compose]'),
-    reset() { searching = false; term = ''; filter = 'all'; limit = PAGE; editing = null; } };
+  return { render, handle, input, submit, fit, put, remove, recorder, open, adopt, resume, autosave, moved, refreshList, has: id => !!find(id),
+    isTyping: () => !!document.activeElement?.matches('[data-note-search], [data-note-compose]'),
+    reset() { searching = false; term = ''; filter = 'all'; limit = PAGE; editing = null; clearTimeout(timer); } };
 }
