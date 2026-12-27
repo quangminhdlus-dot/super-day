@@ -1,3 +1,4 @@
+import { blockEdges } from './roadmap-drag.js';
 import { dateLabel, localDate, monthDates, relativeDayLabel, DEFAULT_ZONE } from './domain.js';
 import { vietnameseLunar } from './vn-lunar.js';
 import { fold } from './notes.js';
@@ -170,18 +171,19 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     return [swipeButton('plan-edit', 'edit', `Chỉnh sửa ${title}`, 'Sửa', target(entry)), to('complete', 'Hoàn thành', 'completed'), remove];
   }
 
-  function roadmapStep(phase, index) {
+  function roadmapStep(phase, index, count) {
+    const edges = Object.entries(blockEdges(index, count)).filter(([, on]) => on).map(([name]) => name).join(' ');
     const title = `<button type="button" class="roadmap-title-button" data-workspace-action="plan-view" ${target({ collection: 'phases', item: phase })} aria-keyshortcuts="ArrowUp ArrowDown">${e(phase.title)}</button>`;
-    return `<li class="roadmap-step" data-roadmap-phase="${e(phase.id)}" ${index < 3 ? 'data-priority' : ''}><span class="roadmap-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
-      ${swipeRow(`<article class="panel roadmap-card swipe-content"><h2 class="roadmap-title">${title}</h2></article>`, planButtons({ collection: 'phases', item: phase }, 'active'))}</li>`;
+    return `<li class="roadmap-step" data-roadmap-phase="${e(phase.id)}" ${index < 3 ? 'data-priority' : ''} ${edges}><span class="roadmap-number" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>
+      ${swipeRow(`<article class="roadmap-card swipe-content"><h2 class="roadmap-title">${title}</h2></article>`, planButtons({ collection: 'phases', item: phase }, 'active'))}</li>`;
   }
 
   function planRow(entry, tab) {
     const { item } = entry;
-    const card = tab === 'later' ? `<article class="panel idea-card swipe-content">
-      ${action('plan-edit', `${icon('bulb')}<span><strong>${e(item.title)}</strong>${item.note ? `<span class="idea-excerpt">${e(item.note.slice(0, 140))}${item.note.length > 140 ? '…' : ''}</span>` : ''}</span>`, target(entry), 'idea-link')}
+    const card = tab === 'later' ? `<article class="idea-card swipe-content">
+      ${action('plan-edit', `<span><strong>${e(item.title)}</strong>${item.note ? `<span class="idea-excerpt">${e(item.note.slice(0, 140))}${item.note.length > 140 ? '…' : ''}</span>` : ''}</span>`, target(entry), 'idea-link')}
       ${action('plan-start', 'Bắt đầu', `${target(entry)} aria-label="Bắt đầu ${e(item.title)}"`, 'text-button idea-start')}</article>` :
-      `<article class="panel roadmap-card phase-archived swipe-content">${icon(tab === 'completed' ? 'check' : tab === 'deleted' ? 'trash' : 'layers')}<h2 class="roadmap-title">${action('plan-view', e(item.title), target(entry), 'roadmap-title-button')}</h2></article>`;
+      `<article class="roadmap-card phase-archived swipe-content">${icon(tab === 'completed' ? 'check' : tab === 'deleted' ? 'trash' : 'layers')}<h2 class="roadmap-title">${action('plan-view', e(item.title), target(entry), 'roadmap-title-button')}</h2></article>`;
     return `<div role="listitem">${swipeRow(card, planButtons(entry, tab))}</div>`;
   }
 
@@ -200,9 +202,9 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       action('plan-tab', label, `data-value="${value}" aria-pressed="${value === planTab}"`, value === planTab ? 'active' : '')).join('')}</div>`;
     let list;
     if (planTab === 'active') list = !entries.length ? planEmpty('target', 'Chưa có việc đang làm') :
-      `${reviewInvite(entries.length)}${entries.length > 3 ? '<p class="roadmap-divider roadmap-first"><span>Ưu tiên</span></p>' : ''}<ol class="roadmap" role="list" aria-label="Đang làm">${entries.slice(0, 3).map(({ item }, index) => roadmapStep(item, index)).join('')}
+      `${reviewInvite(entries.length)}${entries.length > 3 ? '<p class="roadmap-divider roadmap-first"><span>Ưu tiên</span></p>' : ''}<ol class="roadmap" role="list" aria-label="Đang làm">${entries.slice(0, 3).map(({ item }, index) => roadmapStep(item, index, entries.length)).join('')}
         ${entries.length > 3 ? '<li class="roadmap-divider" data-roadmap-divider><span>Còn lại</span></li>' : ''}
-        ${entries.slice(3).map(({ item }, index) => roadmapStep(item, index + 3)).join('')}</ol>
+        ${entries.slice(3).map(({ item }, index) => roadmapStep(item, index + 3, entries.length)).join('')}</ol>
         ${entries.length > 3 && reviewState().dismissed ? action('review-open', `${icon('layers')} Rà lại`, '', 'text-button plan-foot') : ''}`;
     else list = entries.length ? planList(entries, planTab, planTabs[planTab]) :
       planTab === 'later' ? planEmpty('bulb', 'Chưa có ý tưởng') : planEmpty('check', 'Chưa có việc đã xong');
@@ -240,7 +242,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   }
   function reviewInvite(count) {
     if (count < REVIEW_FROM || reviewState().dismissed) return '';
-    return `<div class="panel plan-review-invite">${action('review-open', `${icon('layers')} Rà lại ${count} việc`, '', 'text-button')}
+    return `<div class="plan-review-invite">${action('review-open', `${icon('layers')} Rà lại ${count} việc`, '', 'text-button')}
       ${action('review-dismiss', icon('close'), 'aria-label="Bỏ qua lời mời rà lại" title="Bỏ qua"', 'icon-button')}</div>`;
   }
   function openReview() {
@@ -286,7 +288,7 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     const to = (label, value, type) => action('plan-status', label, `${target(entry)} data-value="${value}"`, type);
     const remove = action('plan-status', icon('trash'), `${target(entry)} data-value="deleted" aria-label="Xóa ${e(item.title)}" title="Xóa"`, 'icon-button roadmap-delete');
     const buttons = status === 'deleted' ? to('Khôi phục', 'active') : status === 'completed' ? to('Đưa lại', 'active') + remove :
-      (activePhases()[0]?.id === id ? '' : action('plan-top', 'Đưa lên đầu', target(entry))) + to('Để sau', 'later') + to('Xong', 'completed') +
+      (activePhases()[0]?.id === id ? '' : action('plan-top', 'Đưa lên đầu', target(entry))) + to('Để sau', 'later') + to('Xong', 'completed', 'primary-button') +
       action('plan-edit', icon('pencil'), `${target(entry)} aria-label="Sửa ${e(item.title)}" title="Sửa"`, 'icon-button') + remove;
     open(e(item.title), `${item.note ? `<p class="workspace-description roadmap-detail">${e(item.note)}</p>` : '<span class="roadmap-detail" hidden></span>'}
       ${item.noteId && notes.has(item.noteId) ? `<button type="button" class="text-button" data-note-action="open" data-id="${e(item.noteId)}">${icon('note')} Ghi chú gốc</button>` : ''}
