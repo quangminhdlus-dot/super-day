@@ -2528,7 +2528,9 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s 
 
 /* Kế hoạch (28/12/2026): hai khối liền thay cho từng thẻ rời, một phông không chân cho tên việc, phông có chân chỉ ở tiêu đề trang và số thứ tự ưu tiên. */
 .page-phases { --plan-title: max(16px, calc(17px * var(--font-scale))); --plan-pad: 14px; --plan-radius: 18px; }
-.page-phases .idea-tabs { margin-block: 12px 18px; padding: 4px; gap: 2px; border: 0; border-radius: 999px; background: #efe7dc; }
+.workspace-heading h1 { letter-spacing: -.03em; word-spacing: .05em; } /* Chữ khít quá thì "Kế hoạch" dính thành một từ. */
+.page-phases .workspace-heading { margin-bottom: 8px; }
+.page-phases .idea-tabs { margin-block: 8px 18px; padding: 4px; gap: 2px; border: 0; border-radius: 999px; background: #efe7dc; }
 .idea-tabs button { min-height: 44px; padding: 6px; border-radius: 999px; font-weight: 500; }
 .idea-tabs button.active { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px #4a3a2222, 0 0 0 1px #4a3a220d; }
 .roadmap-divider, .plan-label { margin: 24px 4px 9px; color: var(--muted); font: 600 var(--text-sm) / 1.4 var(--sans); }

@@ -2,6 +2,14 @@
 
 Cập nhật lần cuối: 28/12/2026.
 
+## 28/12/2026: Giao diện Kế hoạch
+
+- Gốc rễ của cảm giác thô: tên việc ưu tiên dùng phông có chân cỡ 24, phần còn lại phông khác nên một danh sách có hai giọng; cột số tròn ăn 48 điểm ngang; `h2 { text-wrap: balance }` ép tên việc xuống dòng sớm; mỗi việc một thẻ có viền; tiêu đề trang khít chữ tới mức "Kế hoạch" dính nhau.
+- Thêm Be Vietnam Pro nét 500 và 600 (`public/fonts`, từ @fontsource/be-vietnam-pro 4.5.8, giấy phép OFL), đã vào danh sách lưu sẵn của `sw.js`. Màn khác dùng được luôn.
+- Khối liền dựng bằng CSS ở cuối `styles.css`; dòng đầu, cuối khối mang `data-block-start`, `data-block-end` do `blockEdges()` trong `roadmap-drag.js` tính, dùng chung cho lúc vẽ và lúc đang kéo.
+- Ý kiến ChatGPT không theo: chữ 12 đến 16 (nhỏ khi đọc trên điện thoại), vạch vàng cạnh trái, ngăn chọn xanh đậm, chữ mô tả #667060 (nhạt hơn màu đang dùng).
+- Kiểm: `tests/ui/ke-hoach-dep-hon.spec.mjs` cùng các bài kéo thả, vuốt có sẵn. Ảnh trước và sau: `super-day/ke-hoach-dep-hon/`. Chưa kiểm trên iPhone thật.
+
 ## 28/12/2026: Dấu cộng và sao chép ở Ghi chú
 
 - Gốc rễ: ô "Câu nói, bài học…" vốn gõ tay được, nhưng trông không giống lối vào, còn mọi màn khác đều có dấu cộng. Nay dấu cộng (`data-note-action="new"`) đưa con trỏ vào chính ô đó, không mở hộp riêng, nên chỉ có một nháp và một đường tự lưu.

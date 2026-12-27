@@ -258,6 +258,7 @@ Toàn bộ tiếng Việt. Câu hướng dẫn ngắn về mô hình ba khe và 
 Thay "Giai đoạn, Ý tưởng" trên thanh điều hướng ở P1.10. Bốn mục là Hôm nay, Hành trình, **Kế hoạch**, **Ghi chú**. Hôm nay và Hành trình giữ nguyên. Thống nhất với ChatGPT qua ba vòng và một lượt rà bản đã xây.
 
 - **Kế hoạch** có ba ngăn Đang làm, Ý tưởng, Xong; Đã xóa nằm cuối ngăn Xong; tìm kiếm không phân biệt dấu, xuyên cả ba ngăn. Ba việc đầu là Ưu tiên (chữ lớn), bên dưới là Còn lại; hai nhãn chỉ hiện khi có từ bốn việc.
+- **Giao diện Kế hoạch** (28/12/2026, Claude và ChatGPT thống nhất qua hai vòng): Ưu tiên là một khối xanh nhạt, Còn lại, Ý tưởng, Xong là khối trắng có vạch mảnh, không còn từng thẻ rời, số tròn hay đường nối dọc. Tên việc dùng Be Vietnam Pro cỡ 17 (ưu tiên nét 600, còn lại nét 500); phông có chân chỉ ở tiêu đề trang và số thứ tự ưu tiên. Ngăn đang chọn nền trắng. Mô tả ý tưởng tối đa hai dòng. Mọi thao tác giữ nguyên.
 - **Bắt đầu** đưa ý tưởng sang Đang làm, **Để sau** đưa việc về Ý tưởng, đều có Hoàn tác. Một việc không bao giờ hiện hai chỗ. **Đưa lên đầu** có trong hộp chi tiết, kéo sắp xếp như cũ. Ý tưởng chỉ bắt buộc tiêu đề.
 - **Rà lại**: từ tám việc đang làm trở lên thì mời một lần, đi từng việc Giữ, Để sau, Xong; dừng và làm tiếp được; đóng là không mời lại.
 - **Nút thu âm một chỗ** (anh yêu cầu 27/12/2026): ở Ghi chú, Ý tưởng và Đang làm, nút luôn nằm cố định góc phải dưới, ngay trên thanh điều hướng, vừa tầm ngón cái; thẻ báo hiện phía trên nút, không che nút.
@@ -277,6 +278,7 @@ Thay "Giai đoạn, Ý tưởng" trên thanh điều hướng ở P1.10. Bốn m
 
 ## Lịch sử thay đổi
 
+- 28/12/2026 6:05: anh thấy phông chữ và giao diện Kế hoạch còn xấu, bảo chụp ảnh thảo luận với ChatGPT rồi làm từ đầu đến cuối, xong mới báo. Đã làm, xem "Giao diện Kế hoạch".
 - 28/12/2026 5:56: anh thấy Ghi chú không có dấu cộng để gõ tay như Ý tưởng, Kế hoạch, và muốn một biểu tượng ở góc để sao chép trọn ghi chú sang nơi khác. Đã làm, xem "Dấu cộng và sao chép".
 - 27/12/2026 22:09: anh xác nhận trên iPhone thật: ghi âm xong thì nhạc tự phát lại qua Bark. Cùng lúc anh thấy nút thu âm ở Ghi chú nằm lệch phía trên và muốn nó ở đúng chỗ như Ý tưởng, Giai đoạn. Đã làm, xem "Nút thu âm một chỗ".
 - 27/12/2026 13:13: anh báo ghi chú chưa kịp bấm Lưu mà thoát hoặc vuốt sang app khác thì mất chữ; yêu cầu mọi chữ đang viết phải được lưu sẵn, bấm Lưu hay chưa cũng vậy. Đã xây, xem "Tự lưu khi đang gõ".
