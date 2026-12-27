@@ -27,7 +27,6 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
   let reviewUndo = [];
   let searchOpen = false;
   let dialogOwner;
-  const ideaDrafts = new Map();
   const store = createWorkspaceStore({ owner, cloud, changed: cloudChanged });
   const { snapshot, storageKey: key } = store;
   const isCurrent = () => dialogOwner === key();
@@ -44,7 +43,6 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     trashOpen = false;
     reviewUndo = [];
     searchOpen = false;
-    ideaDrafts.clear();
     if (dialog.open && dialogOwner) dialog.close();
     dialogOwner = undefined;
   }
@@ -67,12 +65,6 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       return start ? { ...event, date: localDate(start, currentZone), time: clock.format(start) } : event;
     });
   }
-
-  dialog.addEventListener('input', event => {
-    const form = event.target.form;
-    if (!isCurrent() || form?.dataset.workspaceForm !== 'ideas') return;
-    ideaDrafts.set(form.dataset.id, { title: form.elements.title.value, note: form.elements.note.value });
-  });
 
   function renderCalendar() {
     const entries = calendarEvents();
@@ -311,14 +303,13 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     const item = snapshot()[collection].find(entry => entry.id === id);
     const isIdea = collection === 'ideas';
     const isLater = isIdea || (!!item && collection === 'phases' && phaseStatus(item) === 'later');
-    const draft = isIdea ? ideaDrafts.get(item?.id || '') : undefined;
     const title = { events: 'lịch trình', phases: isLater ? 'ý tưởng' : 'việc', ideas: 'ý tưởng' }[collection];
     const select = (id, label, choices, value) => `<label for="${id}">${label}</label><select name="${id}" id="${id}">${choices.map(([key, name]) => `<option value="${e(key)}" ${key === value ? 'selected' : ''}>${e(name)}</option>`).join('')}</select>`;
     const input = (name, label, value, type = 'text', attrs = '') => `<label for="workspace-${name}">${label}</label><input name="${name}" id="workspace-${name}" type="${type}" value="${e(value)}" ${attrs}>`;
     const textarea = (name, label, value, attrs) => `<label for="workspace-${name}">${label}</label><textarea name="${name}" id="workspace-${name}" ${attrs}>\n${e(value)}</textarea>`;
     // Tên việc và ý tưởng thường dài: ô hai dòng để đọc được trọn tên khi sửa.
     let fields = collection === 'events' ? input('title', 'Tên', item?.title, 'text', 'required maxlength="120"') :
-      `<label for="workspace-title">Tiêu đề</label><textarea name="title" id="workspace-title" class="plan-title-input" rows="2" maxlength="120" required>${e((draft || item)?.title)}</textarea>`;
+      `<label for="workspace-title">Tiêu đề</label><textarea name="title" id="workspace-title" class="plan-title-input" rows="2" maxlength="120" required>${e(item?.title)}</textarea>`;
     if (collection === 'events') {
       fields += select('kind', 'Loại', Object.entries(KINDS), item?.kind);
       fields += input('date', 'Ngày', item?.date || calendarDate || calendarToday(), 'date', 'required');
@@ -328,9 +319,9 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       fields += signedIn() ? '' :
         `<label class="workspace-checkbox"><input type="checkbox" name="remind" ${item?.remind ? 'checked' : ''}> Nhắc trong ứng dụng</label>`;
     }
-    fields += textarea('note', 'Nội dung', (draft || item)?.note, collection === 'events' ? 'maxlength="5000" rows="3"' : 'rows="5"');
+    fields += textarea('note', 'Nội dung', item?.note, collection === 'events' ? 'maxlength="5000" rows="3"' : 'rows="5"');
     const entry = item && { collection, item };
-    open((item ? 'Sửa ' : 'Thêm ') + title, `<form data-workspace-form="${collection}" data-id="${e(item?.id)}">${fields}
+    open((item ? 'Sửa ' : 'Thêm ') + title, `<form data-workspace-form="${collection}" data-id="${e(item?.id)}" data-draft="${collection}:${e(item?.id)}">${fields}
       <p class="workspace-form-status" role="alert"></p><div class="button-row">
       <button class="primary-button" type="submit">Lưu</button>
       ${item && isLater ? action('plan-start', 'Bắt đầu', target(entry)) + action('plan-to-note', `${icon('note')} Chuyển sang Ghi chú`, target(entry), 'text-button') : ''}
@@ -365,7 +356,6 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
       planTab = previousTab; search = previousSearch;
       return error('Chưa lưu được. Nội dung vẫn ở đây.');
     }
-    if (collection === 'ideas') ideaDrafts.delete(form.dataset.id);
     dialog.close();
     if (collection === 'phases' && !current && activePhases().length > 1) toast('Đã thêm vào cuối danh sách.', [{ label: 'Đưa lên đầu', run: () => moveTop(item.id) }]);
   }
@@ -377,7 +367,6 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     const phase = { id, title: idea.title, note: idea.note || '', ...(idea.noteId ? { noteId: idea.noteId } : {}) };
     if (!update('phases', list => [...list, phase])) return false;
     if (id !== idea.id) update('ideas', list => list.map(entry => entry.id === idea.id ? { ...entry, status: 'completed', phaseId: id } : entry));
-    ideaDrafts.delete(idea.id);
     return id;
   }
 
@@ -448,7 +437,6 @@ export function createWorkspace({ owner, accountData, render, icon, e, showDialo
     const title = form?.elements.title.value.trim() || item.title, note = form ? form.elements.note.value.trim() : item.note || '';
     const previous = item.status ?? 'active';
     if (!notes.put(id, note ? `${title}\n${note}` : title) || !setRaw(collection, id, 'deleted')) return;
-    ideaDrafts.delete(id);
     if (dialog.open) dialog.close();
     toast('Đã chuyển sang Ghi chú.', [
       { label: 'Hoàn tác', run: () => { setRaw(collection, id, previous); notes.remove(id); toast('Đã hoàn tác.'); } },

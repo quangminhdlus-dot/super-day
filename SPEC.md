@@ -260,7 +260,8 @@ Thay "Giai đoạn, Ý tưởng" trên thanh điều hướng ở P1.10. Bốn m
 - **Kế hoạch** có ba ngăn Đang làm, Ý tưởng, Xong; Đã xóa nằm cuối ngăn Xong; tìm kiếm không phân biệt dấu, xuyên cả ba ngăn. Ba việc đầu là Ưu tiên (chữ lớn), bên dưới là Còn lại; hai nhãn chỉ hiện khi có từ bốn việc.
 - **Bắt đầu** đưa ý tưởng sang Đang làm, **Để sau** đưa việc về Ý tưởng, đều có Hoàn tác. Một việc không bao giờ hiện hai chỗ. **Đưa lên đầu** có trong hộp chi tiết, kéo sắp xếp như cũ. Ý tưởng chỉ bắt buộc tiêu đề.
 - **Rà lại**: từ tám việc đang làm trở lên thì mời một lần, đi từng việc Giữ, Để sau, Xong; dừng và làm tiếp được; đóng là không mời lại.
-- **Ghi chú**: ô ghi ngay đầu màn, micro lớn, không bắt tiêu đề hay phân loại; nhãn Câu nói, Bài học và sao gắn sau; giữ nháp khi gõ dở; xóa có Hoàn tác.
+- **Ghi chú**: ô ghi ngay đầu màn, micro lớn, không bắt tiêu đề hay phân loại; nhãn Câu nói, Bài học và sao gắn sau; xóa có Hoàn tác.
+- **Tự lưu khi đang gõ** (anh yêu cầu 27/12/2026): mỗi phím được giữ ngay trên máy; ngừng gõ ba giây, rời ứng dụng hay mở lại thì chữ lên tài khoản như một ghi chú thật, dù chưa bấm Lưu. Nút Lưu chỉ khép ô lại để viết câu mới. Sửa ghi chú cũ cũng tự lưu. Hai máy cùng sửa thì giữ cả hai bản. Các hộp nhập khác (ý tưởng, việc, lịch trình, thói quen, ghi chú điểm, tạo việc) giữ chữ dở trên máy và hiện lại khi mở đúng hộp đó.
 - **Giọng nói**: chạm micro là ghi, chạm ✓ là xong, chép chữ rồi tự lưu; đang gõ dở thì nối vào nháp; chép lỗi thì giữ bản ghi và cho thử lại.
 - **Gặp lại**: mỗi ngày một ghi chú từ bảy ngày tuổi, ưu tiên sao và ghi chú lâu chưa đọc; Đã đọc thì nghỉ đến mai; Tạo việc đưa vào Kế hoạch và giữ liên kết hai chiều.
 - **Dòng cuối ngày** ở Hôm nay tìm được trong Ghi chú, chỉ để xem và mở ngày gốc, không sao chép.
@@ -273,6 +274,7 @@ Thay "Giai đoạn, Ý tưởng" trên thanh điều hướng ở P1.10. Bốn m
 
 ## Lịch sử thay đổi
 
+- 27/12/2026 13:13: anh báo ghi chú chưa kịp bấm Lưu mà thoát hoặc vuốt sang app khác thì mất chữ; yêu cầu mọi chữ đang viết phải được lưu sẵn, bấm Lưu hay chưa cũng vậy. Đã xây, xem "Tự lưu khi đang gõ".
 - 26/12/2026 22:37: anh bảo phối hợp với ChatGPT, thêm giọng nói vào Ghi chú, hai bên tự đề xuất, làm và đăng luôn. Đã xây theo mục "Kế hoạch và Ghi chú".
 - 26/12/2026 21:32: anh muốn gộp mục Kế hoạch (trên ứng dụng đang tên Giai đoạn) với mục Ý tưởng, và thêm mục Ghi chú để ghi câu nói, bài học mỗi ngày; Hôm nay và Hành trình không bàn. Anh dặn làm tốt hơn ý anh, trao đổi với ChatGPT, anh duyệt rồi mới xây. 
 - 23/12/2026 12:45: anh chọn trên thẻ trong luồng: (1) tín hiệu quá tải chỉ hiện trong Trợ lý, không nhắc ở Hôm nay; (2) Trợ lý chỉ chạy khi anh bấm; (3) làm "báo cáo tuần tối Chủ nhật" theo cách **nhắc 20:00 Chủ nhật, anh chạm thì mới phân tích** (không máy chủ nào tự gọi AI, không thêm khóa). Nhắc mặc định tắt, bật ở công tắc trong màn Trợ lý; thêm loại nhắc `coach_week` vào bảng cài đặt nhắc, đường dẫn `?view=coach&auto=week`. Cũng 12:46 anh cho quyền chủ động: gợi ý nâng cấp nào qua kiểm 2 đến 3 vòng, thấy cần thiết và hiệu quả thì em làm luôn, không cần duyệt (vẫn dưới ba ranh giới của luật lõi).

@@ -49,7 +49,8 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
   };
   runInNewContext(source, {
     ...domain, ...passwordAuth, ...appearance, installViewportGuard, mergeReflection,
-    createNotesView: () => ({ reset() {}, recorder: () => ({ close() {}, open() {} }) }),
+    createFormDrafts: () => ({ opened() {} }),
+    createNotesView: () => ({ reset() {}, adopt() {}, resume() {}, autosave() {}, isTyping: () => false, recorder: () => ({ close() {}, open() {} }) }),
     createWorkspace: () => ({ showTab() {}, reset() {}, tick() {}, sync() {}, onStorage() {}, snapshot: () => ({}), renderToday: () => '' }),
     loadWorkspaceList: async () => ({ items: [], revision: null }), writeWorkspaceList: async () => {},
     installRoadmapDrag() {}, installSwipeActions() {}, createSound: () => ({ play() {}, setEnabled() {}, enabled: false }), createMotion: () => ({ before() {}, after() {}, enter() {}, direction: () => 0, transition: update => update() }), dayPart: () => 'morning', hourIn: () => 8, createVoiceWarmup: () => () => false, createRoadmapRecorder: () => ({ open: async () => false, close() {} }),
