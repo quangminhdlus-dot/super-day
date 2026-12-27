@@ -1,6 +1,6 @@
 import { lockVoice, voiceDrafts } from "./voice-drafts.js";
 import { holdCapture } from "./audio-session.js";
-import { musicResumeAvailable, musicResumeOn, musicSettled, resumeMusic, setMusicResume } from "./music-resume.js";
+import { barkLinked, musicResumeAvailable, musicResumeOn, musicSettled, resumeMusic, setMusicResume } from "./music-resume.js";
 const MAX_MS = 10 * 60 * 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_CHARS = 20000;
@@ -575,10 +575,10 @@ export function createVoiceRecorder({
     if (!s || !action) return;
     if (action === 'discard' || action === 'abandon') void discard(s);
     if (action === 'later') close();
-    if (action === 'music') void setMusicResume(!musicResumeOn()).then(on => {
-      paintMusic();
-      if (!on && Notification.permission === 'denied' && active(s)) status('Super Day đang bị chặn thông báo trong Cài đặt.');
-    });
+    if (action === 'music') {
+      if (barkLinked()) { setMusicResume(!musicResumeOn()); paintMusic(); }
+      else status('Hãy nối Bark trong Cài đặt trước.');
+    }
     if (action === 'download' && s.draft?.audio) {
       const link = document.createElement('a');
       const url = URL.createObjectURL(s.draft.audio);
