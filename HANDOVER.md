@@ -2,6 +2,14 @@
 
 Cập nhật lần cuối: 27/12/2026.
 
+## 27/12/2026: Phát lại nhạc sau khi ghi âm
+
+- Gốc rễ nằm trong WebKit, mã web không sửa được: `AudioSessionIOS.mm` đặt PlayAndRecord không kèm mixWithOthers hay duckOthers nên iPhone ngắt nhạc; `AudioSessionCocoa.mm` tắt phiên bằng `setActive:NO withOptions:0`, thiếu notifyOthersOnDeactivation nên ứng dụng nhạc không được báo phát tiếp. Các kiểu `navigator.audioSession.type` không bù được: khác PlayAndRecord thì micro không mở.
+- Cách vòng: `src/lib/music-resume.js` gửi một thông báo tại máy, tiêu đề "Ghi xong", 0,5 giây sau khi micro tắt; lệnh tự động theo thông báo của Phím tắt (iOS 27) bấm Phát. Nút nốt nhạc ở hộp ghi âm, mặc định tắt, chỉ hiện trong ứng dụng đã cài trên iPhone. Khóa `super-day:music-resume:v1`. Đang ghi tiếp thì không gửi.
+- Đổi tiêu đề "Ghi xong" sẽ làm hỏng lệnh Phím tắt đã cài trên iPhone.
+- Đã loại: Web Speech API, phát tiếng nền trước khi mở micro, giọng đọc speechSynthesis, mở Phím tắt bằng đường dẫn (nhảy khỏi ứng dụng). Nhạc chỉ nhỏ đi cần ứng dụng iPhone riêng thu âm bằng mã gốc.
+- Kiểm: `tests/ui/phat-lai-nhac.spec.mjs`. Ảnh: `super-day/phat-lai-nhac/`. Chưa kiểm trên iPhone thật: Phím tắt có cho chọn Super Day (ứng dụng web) không, thông báo gửi khi ứng dụng đang mở có kích hoạt lệnh không, nhạc có phát lại không.
+
 ## 27/12/2026: Tự lưu khi đang gõ
 
 - Gốc rễ (đều tái hiện được trên bản cũ): (1) hộp sửa ghi chú chỉ lưu ở sự kiện `close`, iPhone đóng hẳn ứng dụng thì không có sự kiện đó; (2) lúc mở ứng dụng, trong khi kiểm phiên đăng nhập, màn hình là bản trải nghiệm nên chữ gõ vội vào khóa nháp `demo`, vào tài khoản xong thì không còn thấy; (3) nháp ô ghi chỉ nằm trong ô đó trên một máy, không vào danh sách và không lên tài khoản; (4) các hộp nhập khác không giữ gì, riêng ý tưởng chỉ giữ trong bộ nhớ tạm. Chưa biết chắc lần mất chữ của anh rơi vào trường hợp nào.
