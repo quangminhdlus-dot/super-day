@@ -260,7 +260,8 @@ Thay "Giai đoạn, Ý tưởng" trên thanh điều hướng ở P1.10. Bốn m
 - **Kế hoạch** có ba ngăn Đang làm, Ý tưởng, Xong; Đã xóa nằm cuối ngăn Xong; tìm kiếm không phân biệt dấu, xuyên cả ba ngăn. Ba việc đầu là Ưu tiên (chữ lớn), bên dưới là Còn lại; hai nhãn chỉ hiện khi có từ bốn việc.
 - **Bắt đầu** đưa ý tưởng sang Đang làm, **Để sau** đưa việc về Ý tưởng, đều có Hoàn tác. Một việc không bao giờ hiện hai chỗ. **Đưa lên đầu** có trong hộp chi tiết, kéo sắp xếp như cũ. Ý tưởng chỉ bắt buộc tiêu đề.
 - **Rà lại**: từ tám việc đang làm trở lên thì mời một lần, đi từng việc Giữ, Để sau, Xong; dừng và làm tiếp được; đóng là không mời lại.
-- **Ghi chú**: ô ghi ngay đầu màn, micro lớn, không bắt tiêu đề hay phân loại; nhãn Câu nói, Bài học và sao gắn sau; xóa có Hoàn tác.
+- **Nút thu âm một chỗ** (anh yêu cầu 27/12/2026): ở Ghi chú, Ý tưởng và Đang làm, nút luôn nằm cố định góc phải dưới, ngay trên thanh điều hướng, vừa tầm ngón cái; thẻ báo hiện phía trên nút, không che nút.
+- **Ghi chú**: ô ghi ngay đầu màn, không bắt tiêu đề hay phân loại; nhãn Câu nói, Bài học và sao gắn sau; xóa có Hoàn tác.
 - **Tự lưu khi đang gõ** (anh yêu cầu 27/12/2026): mỗi phím được giữ ngay trên máy; ngừng gõ ba giây, rời ứng dụng hay mở lại thì chữ lên tài khoản như một ghi chú thật, dù chưa bấm Lưu. Nút Lưu chỉ khép ô lại để viết câu mới. Sửa ghi chú cũ cũng tự lưu. Hai máy cùng sửa thì giữ cả hai bản. Các hộp nhập khác (ý tưởng, việc, lịch trình, thói quen, ghi chú điểm, tạo việc) giữ chữ dở trên máy và hiện lại khi mở đúng hộp đó.
 - **Giọng nói**: chạm micro là ghi, chạm ✓ là xong, chép chữ rồi tự lưu; đang gõ dở thì nối vào nháp; chép lỗi thì giữ bản ghi và cho thử lại.
 - **Phát lại nhạc**: nút nốt nhạc trong hộp ghi âm (chỉ trên iPhone, mặc định tắt); bật thì ghi xong Super Day gọi Bark (ứng dụng nhận thông báo, miễn phí), và Phím tắt thấy thông báo của Bark thì bấm Phát. Nối Bark một lần trong Cài đặt; mã Bark chỉ giữ trên máy. Ứng dụng khác chiếm micro giữa chừng thì bản ghi tạm dừng và giữ phần đã nói.
@@ -275,6 +276,7 @@ Thay "Giai đoạn, Ý tưởng" trên thanh điều hướng ở P1.10. Bốn m
 
 ## Lịch sử thay đổi
 
+- 27/12/2026 22:09: anh xác nhận trên iPhone thật: ghi âm xong thì nhạc tự phát lại qua Bark. Cùng lúc anh thấy nút thu âm ở Ghi chú nằm lệch phía trên và muốn nó ở đúng chỗ như Ý tưởng, Giai đoạn. Đã làm, xem "Nút thu âm một chỗ".
 - 27/12/2026 13:13: anh báo ghi chú chưa kịp bấm Lưu mà thoát hoặc vuốt sang app khác thì mất chữ; yêu cầu mọi chữ đang viết phải được lưu sẵn, bấm Lưu hay chưa cũng vậy. Đã xây, xem "Tự lưu khi đang gõ".
 - 27/12/2026 21:44: Phím tắt không cho chọn Super Day (ứng dụng web) làm nguồn thông báo, nên anh chọn đi qua Bark. Phương án để dành: ứng dụng iPhone riêng (99 USD mỗi năm), nhạc chỉ nhỏ đi chứ không dừng.
 - 27/12/2026 18:02: anh muốn giữ nút thu cũ mà không phải mở lại nhạc bằng tay. Safari buộc ngắt nhạc khi mở micro, nên làm mức hai: nhạc dừng lúc ghi rồi tự phát lại nhờ lệnh Phím tắt (iOS 27). Chưa kiểm trên iPhone thật.

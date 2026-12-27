@@ -1348,6 +1348,10 @@ span.agenda-relative { padding: 8px 0; }
   border-radius: 50%;
   box-shadow: 0 4px 15px #243b3029;
 }
+/* Thẻ báo nằm trên nút thu âm, để bấm ghi tiếp được ngay. */
+@media (max-width: 1023px) {
+  body:has(.voice-launch) #toast { bottom: calc(var(--nav-space) + 72px); }
+}
 .calendar-launch { position: fixed; z-index: 21; inset-inline-end: max(10px, env(safe-area-inset-right)); bottom: calc(var(--nav-space) + 12px); display: flex; gap: 8px; }
 .calendar-launch .primary-button { width: 48px; height: 48px; padding: 0; border-radius: 50%; box-shadow: 0 4px 15px #243b3029; }
 .workspace-calendar { padding-bottom: 58px; }
@@ -2502,14 +2506,11 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s 
 .plan-review-actions button { min-height: 48px; padding-inline: 4px; }
 .plan-detail-actions { flex-wrap: wrap; align-items: center; }
 
-.note-compose { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; padding: 10px 10px 10px 16px; margin-bottom: 16px; }
-.note-compose textarea { flex: 1 1 60%; min-width: 0; min-height: 44px; max-height: 45dvh; padding: 9px 0; border: 0; background: none; resize: none; outline: none; font: inherit; font-size: max(17px, var(--text-body)); line-height: 1.5; }
+.note-compose { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; padding: 10px 10px 10px 16px; margin-bottom: 16px; }
+.note-compose textarea { flex: none; width: 100%; min-height: 44px; max-height: 45dvh; padding: 9px 0; border: 0; background: none; resize: none; outline: none; font: inherit; font-size: max(17px, var(--text-body)); line-height: 1.5; }
 .note-compose:focus-within { border-color: var(--accent-border); }
 .note-compose .note-save { display: none; min-height: 48px; }
-.note-compose.has-text textarea { flex-basis: 100%; }
 .note-compose.has-text .note-save { display: inline-flex; }
-.note-mic { flex: none; width: 56px; height: 56px; padding: 0; border-radius: 50%; }
-.note-mic .icon { width: 26px; height: 26px; }
 .note-again { padding: 16px 18px 8px; margin-bottom: 8px; background: var(--accent-soft); border-color: var(--accent-border); }
 .note-again-top { display: flex; align-items: center; justify-content: space-between; margin: -8px -12px 0 0; }
 .note-again-when { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: var(--text-sm); }

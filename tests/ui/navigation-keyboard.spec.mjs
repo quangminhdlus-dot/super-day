@@ -44,7 +44,7 @@ test('The mobile navigation hides for the keyboard and returns after notes save 
   for (const name of ['Ghi chú', 'Kế hoạch', 'Hành trình', 'Hôm nay']) {
     await nav.getByRole('button', { name, exact: true }).tap();
     await expect.poll(() => nav.boundingBox()).toEqual(original);
-    if (name === 'Ý tưởng' || name === 'Giai đoạn') {
+    if (name === 'Ghi chú' || name === 'Kế hoạch') {
       await expect(page.locator('.voice-launch')).toHaveCount(1);
       const mic = await page.locator('.voice-launch').boundingBox();
       expect(mic.y + mic.height).toBeLessThan(original.y);

@@ -56,7 +56,7 @@ async function open(page, { linked = true, on = false, installed = true, micErro
   await page.goto(`./?view=${view}`);
   await expect(page.locator('[data-sync-status]')).toHaveText('Đã đồng bộ');
 }
-const mic = page => page.locator('#main, main').first().getByRole('button', { name: /ghi (âm|giọng)|giọng nói/i }).first();
+const mic = page => page.locator('.voice-launch');
 const start = async page => { await mic(page).click(); await expect(recorder(page)).toHaveAttribute('data-phase', 'recording'); };
 const finish = page => recorder(page).locator('[data-rv=send]').click();
 

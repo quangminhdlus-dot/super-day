@@ -2,6 +2,13 @@
 
 Cập nhật lần cuối: 27/12/2026.
 
+## 27/12/2026: Nút thu âm một chỗ
+
+- Gốc rễ: Ghi chú vẽ nút riêng trong ô ghi (`.note-mic`), còn Ý tưởng và Đang làm dùng nút chung `.voice-launch` trong `shell()`. Nay cả ba màn dùng một nút trong `shell()`, chỉ khác lệnh, nên vị trí không thể lệch nhau nữa. Màn mới cần ghi âm thì thêm vào biến `voice` ở đó, không vẽ nút riêng.
+- Màn dưới 1024 điểm ảnh: `#toast` nằm trên nút (thẻ "Đã lưu" từng che một phần nút ở cỡ 320, vướng khi ghi liên tiếp).
+- Đang tìm kiếm mà chạm nút thu thì ô tìm đóng lại, để thấy ghi chú mới. Khi bàn phím mở, nút ẩn cùng thanh điều hướng, như ở Ý tưởng.
+- Kiểm: `tests/ui/nut-thu-am.spec.mjs` (390, 320, 1440). Ảnh: `super-day/nut-thu-am/`.
+
 ## 27/12/2026: Phát lại nhạc sau khi ghi âm
 
 - Gốc rễ nằm trong WebKit, mã web không sửa được: `AudioSessionIOS.mm` đặt PlayAndRecord không kèm mixWithOthers hay duckOthers nên iPhone ngắt nhạc; `AudioSessionCocoa.mm` tắt phiên bằng `setActive:NO withOptions:0`, thiếu notifyOthersOnDeactivation nên ứng dụng nhạc không được báo phát tiếp. Các kiểu `navigator.audioSession.type` không bù được: khác PlayAndRecord thì micro không mở.
@@ -12,7 +19,7 @@ Cập nhật lần cuối: 27/12/2026.
 - Ô dán Bark: chữ dán vào thì nối ngay, gõ tay từng chữ thì chờ gõ xong. Mã bị Bark từ chối thì giữ mã cũ.
 - Đã loại: Web Speech API; phát tiếng nền trước khi mở micro; mở Phím tắt bằng đường dẫn (nhảy khỏi ứng dụng); ntfy (10 tin mỗi giờ tới iPhone); Pushcut (cần tài khoản). Giọng đọc speechSynthesis cũng loại: iOS chỉ cho nhạc phát tiếp khi chính phiên đã ngắt nhạc báo kết thúc (OpenWhispr PR 3589, thử trên iPhone 16 Pro, iOS 27.2), và WebKit đang tách giọng đọc sang phiên riêng (WebKit bug 218815).
 - Nhạc chỉ nhỏ đi thì cần ứng dụng iPhone riêng thu âm bằng mã gốc, tài khoản Apple 99 USD mỗi năm. Anh chưa chọn.
-- Kiểm: `tests/ui/phat-lai-nhac.spec.mjs`. Ảnh: `super-day/phat-lai-nhac/`. Chưa kiểm trên iPhone thật: thông báo của Bark có làm Phím tắt bấm Phát không, mất bao lâu, và Safari có gọi được máy chủ Bark không.
+- Kiểm: `tests/ui/phat-lai-nhac.spec.mjs`. Ảnh: `super-day/phat-lai-nhac/`. Anh đã thử trên iPhone thật (iOS 27, YouTube trong cửa sổ nhỏ) ngày 27/12 22:09: chạy đúng.
 
 ## 27/12/2026: Tự lưu khi đang gõ
 
