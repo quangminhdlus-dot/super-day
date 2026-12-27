@@ -5,12 +5,14 @@ Cập nhật lần cuối: 27/12/2026.
 ## 27/12/2026: Phát lại nhạc sau khi ghi âm
 
 - Gốc rễ nằm trong WebKit, mã web không sửa được: `AudioSessionIOS.mm` đặt PlayAndRecord không kèm mixWithOthers hay duckOthers nên iPhone ngắt nhạc; `AudioSessionCocoa.mm` tắt phiên bằng `setActive:NO withOptions:0`, thiếu notifyOthersOnDeactivation nên ứng dụng nhạc không được báo phát tiếp. Các kiểu `navigator.audioSession.type` không bù được: khác PlayAndRecord thì micro không mở.
-- Cách vòng: `src/lib/music-resume.js` gửi một thông báo tại máy, tiêu đề "Ghi xong", 0,5 giây sau khi micro tắt; lệnh tự động theo thông báo của Phím tắt (iOS 27) bấm Phát. Nút nốt nhạc ở hộp ghi âm, mặc định tắt, chỉ hiện trong ứng dụng đã cài trên iPhone. Khóa `super-day:music-resume:v1`. Đang ghi tiếp thì không gửi.
-- Ghi liên tiếp: vừa gửi thông báo thì lần mở micro kế tiếp chờ đủ 1,5 giây (`musicSettled`) để nhạc không cướp micro. Ứng dụng khác vẫn chiếm được micro (sự kiện `mute`) thì bản ghi tự tạm dừng, báo rõ, có micro lại thì tự ghi tiếp; trước đó đồng hồ vẫn chạy trong khi chỉ thu được im lặng.
-- Dự phòng nếu Phím tắt không cho chọn Super Day (chưa xây): ứng dụng Pushcut bản miễn phí, Super Day gọi webhook, lệnh tự động bắt thông báo của Pushcut. Đã loại ntfy vì từ 27/11/2026 bản miễn phí chỉ gửi 10 tin mỗi giờ tới iPhone.
-- Đổi tiêu đề "Ghi xong" sẽ làm hỏng lệnh Phím tắt đã cài trên iPhone.
-- Đã loại: Web Speech API, phát tiếng nền trước khi mở micro, giọng đọc speechSynthesis, mở Phím tắt bằng đường dẫn (nhảy khỏi ứng dụng). Nhạc chỉ nhỏ đi cần ứng dụng iPhone riêng thu âm bằng mã gốc.
-- Kiểm: `tests/ui/phat-lai-nhac.spec.mjs`. Ảnh: `super-day/phat-lai-nhac/`. Chưa kiểm trên iPhone thật: Phím tắt có cho chọn Super Day (ứng dụng web) không, nhạc có phát lại không. iOS vẫn hiện thông báo của ứng dụng web khi nó đang mở (openpwa.net thử trên iOS 18.6.2).
+- Cách vòng: 0,5 giây sau khi micro tắt, `src/lib/music-resume.js` gọi `https://api.day.app/<mã>/Ghi xong/...` của Bark (App Store id1403753865, miễn phí). Bark hiện thông báo không tiếng, lệnh tự động "Khi nhận thông báo từ Bark" của Phím tắt (iOS 27) bấm Phát. Nút nốt nhạc ở hộp ghi âm mặc định tắt, dán đường dẫn Bark trong Cài đặt thì bật; cả hai chỉ hiện trong ứng dụng đã cài trên iPhone.
+- Mã Bark nằm ở `super-day:bark:v1` trên máy, không lên tài khoản, không vào bản xuất dữ liệu, không vào kho mã. Ai có mã này cũng gửi được thông báo tới máy của anh.
+- Bản đầu (PR 52) gửi thông báo tại máy của chính Super Day. Bản đó không chạy được: 27/12 21:37 anh kiểm trên iPhone, danh sách ứng dụng của lệnh Thông báo không có Super Day. Bark thì có (21:45).
+- Ghi liên tiếp: vừa gọi Bark thì lần mở micro kế tiếp chờ đủ 2,5 giây (`musicSettled`) để nhạc không cướp micro. Đang ghi tiếp thì không gọi. Ứng dụng khác vẫn chiếm được micro (sự kiện `mute`) thì bản ghi tự tạm dừng, báo rõ, có micro lại thì tự ghi tiếp.
+- Ô dán Bark: chữ dán vào thì nối ngay, gõ tay từng chữ thì chờ gõ xong. Mã bị Bark từ chối thì giữ mã cũ.
+- Đã loại: Web Speech API; phát tiếng nền trước khi mở micro; mở Phím tắt bằng đường dẫn (nhảy khỏi ứng dụng); ntfy (10 tin mỗi giờ tới iPhone); Pushcut (cần tài khoản). Giọng đọc speechSynthesis cũng loại: iOS chỉ cho nhạc phát tiếp khi chính phiên đã ngắt nhạc báo kết thúc (OpenWhispr PR 3589, thử trên iPhone 16 Pro, iOS 27.2), và WebKit đang tách giọng đọc sang phiên riêng (WebKit bug 218815).
+- Nhạc chỉ nhỏ đi thì cần ứng dụng iPhone riêng thu âm bằng mã gốc, tài khoản Apple 99 USD mỗi năm. Anh chưa chọn.
+- Kiểm: `tests/ui/phat-lai-nhac.spec.mjs`. Ảnh: `super-day/phat-lai-nhac/`. Chưa kiểm trên iPhone thật: thông báo của Bark có làm Phím tắt bấm Phát không, mất bao lâu, và Safari có gọi được máy chủ Bark không.
 
 ## 27/12/2026: Tự lưu khi đang gõ
 

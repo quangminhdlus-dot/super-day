@@ -8,6 +8,7 @@ import { signInPassword, changePassword, needsPasswordReauth, passwordErrorMessa
 import { preparePush, detachPush, inspectPush, registerPush, observePush, pushStateLabel, describePushError } from './lib/push.js';
 import { installViewportGuard } from './lib/viewport.js';
 import { createReflectionRecorder, mergeReflection } from './lib/reflection-voice.js';
+import { barkKey, barkLinked, linkBark, musicResumeAvailable } from './lib/music-resume.js';
 import { createIdeaRecorder } from './lib/idea-voice.js';
 import { createRoadmapRecorder } from './lib/roadmap-voice.js';
 import { createVoiceWarmup } from './lib/voice-warmup.js';
@@ -461,7 +462,7 @@ function settingsPage() {
   const reminders = ['morning', 'noon', 'evening'].map(kind => state.data.reminders.find(reminder => reminder.kind === kind)).filter(Boolean);
   const pushLabel = state.demo ? 'Đăng nhập để nhận nhắc nhở' : state.pushStatus || 'Đang chuẩn bị kết nối…';
   return `<div class="page-heading simple settings-heading"><div><h1>Cài đặt</h1></div></div><div class="settings-layout"><div class="main-column"><section class="panel settings-section account-section"><div class="section-title-icon"><span class="profile-emblem">${icon('person')}</span><h2 class="sr-only">Tài khoản</h2></div><div class="profile-fields"><div class="setting-row profile-email"><span>Email</span><strong>${state.demo ? 'Chưa đăng nhập' : e(state.user.email)}</strong></div><label class="setting-row profile-name" for="display-name"><span>Tên</span><input id="display-name" data-profile="display_name" maxlength="80" value="${e(state.data.profile.display_name)}" placeholder="Bạn muốn được gọi là gì?"></label></div><details class="account-options" ${document.querySelector('.account-options[open]') ? 'open' : ''}><summary>Tuỳ chọn tài khoản</summary><label class="setting-row" for="timezone"><span>Múi giờ</span><select id="timezone" data-profile="timezone">${[...new Set([DEFAULT_ZONE, state.data.profile.timezone, 'Asia/Bangkok', 'Asia/Tokyo', 'Asia/Singapore', 'Europe/London', 'Europe/Paris', 'America/New_York', 'America/Los_Angeles', 'Australia/Sydney', 'UTC'])].map(z => `<option ${z === state.data.profile.timezone ? 'selected' : ''} value="${z}">${z === DEFAULT_ZONE ? 'Việt Nam (GMT+7)' : z.replaceAll('_', ' ')}</option>`).join('')}</select></label></details>${state.demo ? '<button class="primary-button" data-action="login">Đăng nhập bằng email '+icon('arrow')+'</button>' : '<div class="password-settings"><button class="secondary-button" data-action="change-password">Thiết lập hoặc thay đổi mật khẩu</button></div>'}</section>
-    <section class="panel settings-section appearance-section"><div class="section-title-icon">${icon('type')}<h2>Cỡ chữ</h2></div><div class="font-options" role="group" aria-label="Cỡ chữ">${FONT_OPTIONS.map(option => `<button id="font-size-${option.value}" class="font-option ${state.appearance.fontSize === option.value ? 'selected' : ''}" data-font-size="${option.value}" aria-pressed="${state.appearance.fontSize === option.value}"><span>${option.label}</span></button>`).join('')}</div><div class="setting-row sound-row"><span id="sound-label">Âm thanh</span><button class="toggle ${sound.enabled ? 'on' : ''}" role="switch" aria-checked="${sound.enabled}" aria-labelledby="sound-label" data-action="toggle-sound"><span></span></button></div></section>
+    <section class="panel settings-section appearance-section"><div class="section-title-icon">${icon('type')}<h2>Cỡ chữ</h2></div><div class="font-options" role="group" aria-label="Cỡ chữ">${FONT_OPTIONS.map(option => `<button id="font-size-${option.value}" class="font-option ${state.appearance.fontSize === option.value ? 'selected' : ''}" data-font-size="${option.value}" aria-pressed="${state.appearance.fontSize === option.value}"><span>${option.label}</span></button>`).join('')}</div><div class="setting-row sound-row"><span id="sound-label">Âm thanh</span><button class="toggle ${sound.enabled ? 'on' : ''}" role="switch" aria-checked="${sound.enabled}" aria-labelledby="sound-label" data-action="toggle-sound"><span></span></button></div>${musicResumeAvailable() ? `<label class="setting-row" for="bark-link"><span>Phát lại nhạc sau khi ghi âm</span><input id="bark-link" data-bark type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${barkLinked() ? 'Đã nối Bark' : 'Dán đường dẫn Bark'}"></label>` : ''}</section>
     <section class="panel settings-section"><div class="section-title-icon">${icon('bell')}<h2>Thông báo hằng ngày</h2></div>${reminders.map(r => `<div class="reminder-row"><span class="reminder-icon">${icon({ morning: 'sun', noon: 'leaf', evening: 'moon' }[r.kind])}</span><div><strong>${{ morning: 'Mục tiêu ngày mới', noon: 'Kiểm tra tiến độ', evening: 'Nhìn lại hôm nay' }[r.kind]}</strong></div><label class="sr-only" for="time-${r.kind}">Giờ ${r.kind === 'morning' ? 'sáng' : r.kind === 'noon' ? 'trưa' : 'tối'}</label><div class="reminder-time-control"><input type="time" id="time-${r.kind}" data-reminder-time="${r.kind}" value="${e(r.time.slice(0, 5))}" step="60" required><button id="time-done-${r.kind}" class="text-button time-done" data-reminder-done="${r.kind}" aria-label="Xong giờ ${r.kind === 'morning' ? 'Mục tiêu ngày mới' : r.kind === 'noon' ? 'Kiểm tra tiến độ' : 'Nhìn lại hôm nay'}" hidden>Xong</button></div><button class="toggle ${r.enabled ? 'on' : ''}" role="switch" aria-checked="${r.enabled}" aria-label="Bật tắt ${r.kind === 'morning' ? 'nhắc sáng' : r.kind === 'noon' ? 'nhắc trưa' : 'nhắc tối'}" data-reminder-toggle="${r.kind}"><span></span></button></div>`).join('')}<div class="notification-state"><span class="status-dot ${state.pushInfo?.ready ? '' : 'warning'}"></span>${e(pushLabel)}</div><div class="button-row"><button class="primary-button" data-action="enable-push" ${state.pushBusy || state.pushSending || (!state.demo && !config.oneSignalAppId) ? 'disabled' : ''}>${icon('bell')} ${state.pushBusy ? 'Đang đăng ký…' : !state.demo && !state.push ? 'Kết nối lại thông báo' : 'Cho phép thông báo'}</button><button class="secondary-button" data-action="test-push" ${state.demo || !state.pushInfo?.ready || state.pushBusy || state.pushSending ? 'disabled' : ''}>${state.pushSending ? 'Đang gửi…' : 'Gửi thông báo thử'}</button></div>${state.demo ? '' : pushDiagnostics()}</section>
     <section class="panel settings-section"><div class="section-title-icon">${icon('download')}<h2>Dữ liệu cá nhân</h2></div><div class="button-row"><button class="secondary-button" data-action="export">${icon('download')} Xuất dữ liệu cá nhân</button>${!state.demo ? '<button class="text-button logout-button" data-action="logout">'+icon('logout')+' Đăng xuất</button>' : '<button class="text-button" data-action="reset-demo">Đặt lại bản trải nghiệm</button>'}</div></section><section class="panel settings-section"><div class="section-title-icon">${icon('leaf')}<h2>Giới thiệu &amp; hỗ trợ</h2></div><a class="text-button" href="https://github.com/quangminhdlus-dot/super-day/issues" target="_blank" rel="noopener">Gửi góp ý ${icon('arrow')}</a></section></div>
     </div>`;
@@ -876,10 +877,22 @@ function commitText(el) {
 }
 function flushText(id) { const draft = textDrafts.get(id); if (!draft) return; clearTimeout(textTimers.get(id)); textTimers.delete(id); textDrafts.delete(id); commitText(draft); }
 function flushAllText() { for (const id of [...textDrafts.keys()]) flushText(id); }
+async function connectBark(input, done = false) {
+  if (!barkKey(input.value)) { if (done) toast('Đây chưa phải đường dẫn của Bark.'); return; }
+  const link = input.value;
+  input.value = '';
+  input.blur();
+  const result = await linkBark(link);
+  if (result === 'full') return toast('Bộ nhớ thiết bị đã đầy.');
+  if (barkLinked()) input.placeholder = 'Đã nối Bark';
+  toast({ sent: 'Đã nối Bark và gửi thử. Nhạc sẽ phát lại sau vài giây.', rejected: 'Bark không nhận đường dẫn này. Hãy sao chép lại.', unknown: 'Đã nối Bark. Nếu nhạc chưa phát lại, hãy kiểm tra mạng.' }[result]);
+}
 document.addEventListener('input', event => {
   const el = event.target;
   if (el.matches('[data-workspace-search]')) return workspace.setSearch(el.value);
   if (el.matches('[data-note-search],[data-note-compose]')) return notes.input(el);
+  // Gõ tay từng chữ thì chờ gõ xong (sự kiện change); dán thì nối ngay.
+  if (el.matches('[data-bark]')) { if (event.data?.length !== 1) void connectBark(el); return; }
   if (!el.matches('[data-task],[data-if-then],[data-reason],[data-reflection],[data-profile="display_name"]')) return;
   if (el.matches('textarea[data-task],textarea[data-if-then],textarea[data-reason]')) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }
   clearTimeout(textTimers.get(el.id)); textDrafts.set(el.id, el); textTimers.set(el.id, setTimeout(() => flushText(el.id), 650));
@@ -891,6 +904,7 @@ document.addEventListener('focusout', event => {
 document.addEventListener('change', event => {
   const el = event.target;
   if (el.matches('select[data-profile]')) queue('profile', { patch: { [el.dataset.profile]: el.value } });
+  if (el.matches('[data-bark]') && el.value.trim()) void connectBark(el, true);
   if (el.matches('#habit-form input[name="kind"]')) habits.onKindChange(el);
   if (el.dataset.reminderTime || el.dataset.taskTime) {
     if (document.activeElement === el) beginReminderTime(el);

@@ -61,6 +61,7 @@ async function appHarness({ signedIn = false, pushEnabled = false } = {}) {
     createCalendarReminders: () => ({ open() {}, background() {}, paint() {} }),
     createReflectionRecorder: () => ({ open: async () => false, isActive: () => false, close() {} }), document, navigator: {},
     createIdeaRecorder: () => ({ open: async () => false, close() {} }),
+    musicResumeAvailable: () => false, barkLinked: () => false, barkKey: () => '', linkBark: async () => 'invalid',
     createCalendarRecorder: () => ({ open: async () => false, close() {} }),
     window: { addEventListener() {}, scrollTo() {}, matchMedia: () => ({ matches: false }) },
     location: { href: 'https://example.test/super-day/', origin: 'https://example.test' },
