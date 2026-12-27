@@ -1,5 +1,6 @@
 import { lockVoice, voiceDrafts } from "./voice-drafts.js";
 import { holdCapture } from "./audio-session.js";
+import { musicResumeAvailable, musicResumeOn, resumeMusic, setMusicResume } from "./music-resume.js";
 const MAX_MS = 10 * 60 * 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_CHARS = 20000;
@@ -43,6 +44,7 @@ const symbols = {
   pause: svg('<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>', "currentColor"),
   play: svg('<path d="M8 5l11 7-11 7z"/>'),
   send: svg('<path d="M21 3 10 14m11-11-6 18-4-8-8-4z"/>'),
+  music: svg('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>'),
   check: svg('<path d="m5 12 4 4L19 6"/>'),
   cloud: svg('<path d="M4 17a4 4 0 0 1 1-7.7A7 7 0 0 1 19 10a4 4 0 0 1 1 7M12 10v9m-3-3 3 3 3-3"/>'),
 };
@@ -175,7 +177,8 @@ export function createVoiceRecorder({
   modal.id = id;
   modal.className = 'voice-recorder-dialog';
   modal.setAttribute('aria-label', label);
-  modal.innerHTML = '<div class="rv-heading"><h2>Ghi âm</h2></div>' +
+  modal.innerHTML = '<div class="rv-heading"><h2>Ghi âm</h2>' +
+      '<button type="button" class="rv-music" data-rv="music" aria-label="Phát lại nhạc sau khi ghi" title="Phát lại nhạc sau khi ghi" hidden>' + symbols.music + '</button></div>' +
     '<div class="rv-recording"><div class="rv-orbit" aria-hidden="true">' +
       '<span class="rv-orbit-ring"></span>' +
       '<span class="rv-mic">' + svg('<rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>') + '</span></div>' +
@@ -201,6 +204,11 @@ export function createVoiceRecorder({
     done.title = finishLabel;
     done.setAttribute('aria-label', finishLabel);
   }
+  const music = find('[data-rv=music]');
+  const paintMusic = () => {
+    music.hidden = !musicResumeAvailable();
+    music.setAttribute('aria-pressed', String(musicResumeOn()));
+  };
   let session = null;
   const active = s => session === s && !s.discarding && owner() === s.owner;
   const status = message => { find('.rv-message').textContent = message || ''; };
@@ -235,10 +243,12 @@ export function createVoiceRecorder({
     find('.rv-retry').focus({ preventScroll: true });
   }
   function stopTracks(s) {
+    const opened = Boolean(s.stream);
     for (const track of s.stream?.getTracks?.() || []) track.stop();
     s.stream = null;
     s.releaseAudio?.();
     s.releaseAudio = null;
+    if (opened) resumeMusic();
   }
   function clearClock(s) {
     clearInterval(s.clockTimer);
@@ -445,6 +455,7 @@ export function createVoiceRecorder({
     session = s;
     find('.rv-clock').textContent = '0:00';
     find('.rv-retry').hidden = true;
+    paintMusic();
     setPhase('preparing');
     status('Đang kiểm tra bản ghi trên thiết bị…');
     root.append(modal);
@@ -484,8 +495,8 @@ export function createVoiceRecorder({
       // Micro cần phiên âm thanh cho phép thu; tiếng thao tác nhường quyền cho tới khi tắt micro.
       s.releaseAudio = holdCapture(navigator);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: { ideal: 1 }, echoCancellation: true, noiseSuppression: true } });
-      if (!active(s)) { stream.getTracks().forEach(track => track.stop()); s.releaseAudio?.(); s.releaseAudio = null; return false; }
       s.stream = stream;
+      if (!active(s)) { stopTracks(s); return false; }
       s.recorder = mediaRecorder(stream);
       s.recorder.ondataavailable = event => {
         if (!event.data?.size || s.discarding) return;
@@ -531,6 +542,10 @@ export function createVoiceRecorder({
     if (!s || !action) return;
     if (action === 'discard' || action === 'abandon') void discard(s);
     if (action === 'later') close();
+    if (action === 'music') void setMusicResume(!musicResumeOn()).then(on => {
+      paintMusic();
+      if (!on && Notification.permission === 'denied' && active(s)) status('Super Day đang bị chặn thông báo trong Cài đặt.');
+    });
     if (action === 'download' && s.draft?.audio) {
       const link = document.createElement('a');
       const url = URL.createObjectURL(s.draft.audio);
