@@ -25,7 +25,7 @@ test('PWA caches versioned modules including password/push and activates without
   for (const module of ['daily-opening', 'daily-places', 'opening-shatter', 'workspace', 'workspace-store', 'roadmap-drag', 'roadmap-voice', 'idea-voice', 'reflection-voice', 'voice-drafts', 'notes', 'form-drafts', 'vn-lunar', 'vn-lunar-data']) {
     assert.ok(app.calls.urls.includes('https://example.github.io/super-day/src/lib/' + module + '.js?v=dev'));
   }
-  for (const weight of ['Regular', 'Bold', 'ExtraBold']) assert.ok(app.calls.urls.includes(`https://example.github.io/super-day/fonts/BeVietnamPro-${weight}.woff2`));
+  for (const weight of ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) assert.ok(app.calls.urls.includes(`https://example.github.io/super-day/fonts/BeVietnamPro-${weight}.woff2`));
   assert.equal(app.calls.skipped, true);
   app.handlers.get('activate')({ waitUntil(value) { pending = value; } }); await pending;
   assert.deepEqual(app.calls.deleted, ['super-day-shell-old']);

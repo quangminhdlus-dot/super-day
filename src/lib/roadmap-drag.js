@@ -1,3 +1,8 @@
+// Ba việc đầu là một khối, phần còn lại là một khối: dòng đầu và dòng cuối của mỗi khối được bo góc.
+export function blockEdges(position, count) {
+  return { 'data-block-start': position === 0 || position === 3, 'data-block-end': position === 2 || position === count - 1 };
+}
+
 export function installRoadmapDrag(document, move) {
   let drag;
   const window = document.defaultView;
@@ -33,14 +38,18 @@ export function installRoadmapDrag(document, move) {
     ordered.forEach((phase, position) => {
       // Vạch "Còn lại" luôn đứng sau việc thứ ba, kể cả khi đang kéo.
       phase.style.order = position < 3 ? position : position + 1;
-      phase.toggleAttribute('data-priority', position < 3);
-      phase.toggleAttribute('data-roadmap-last', position === ordered.length - 1);
-      phase.querySelector('.roadmap-number').textContent = String(position + 1).padStart(2, '0');
+      place(phase, position, ordered.length);
     });
     const divider = list.querySelector('[data-roadmap-divider]');
     if (divider) divider.style.order = 3;
     current.index = index;
     current.slides = slideRows(peers, before);
+  }
+
+  function place(phase, position, count) {
+    phase.toggleAttribute('data-priority', position < 3);
+    for (const [name, on] of Object.entries(blockEdges(position, count))) phase.toggleAttribute(name, on);
+    phase.querySelector('.roadmap-number').textContent = String(position + 1).padStart(2, '0');
   }
 
   function followPointer(current) {
@@ -85,7 +94,6 @@ export function installRoadmapDrag(document, move) {
     });
     list.dataset.roadmapPreview = '';
     row.dataset.dragging = '';
-    rows.at(-1).dataset.roadmapLast = '';
     tick();
   }
 
@@ -98,7 +106,7 @@ export function installRoadmapDrag(document, move) {
         transformOrigin: 'top left', boxShadow: 'var(--roadmap-lift-shadow)' },
       { offset: .8, transform: `translate(${-Math.sign(x) * Math.min(3, Math.abs(x) * .04)}px, ${-Math.sign(y) * Math.min(4, Math.abs(y) * .04)}px)`,
         transformOrigin: 'top left' },
-      { transform: 'none', transformOrigin: 'top left', boxShadow: 'var(--shadow-card)' },
+      { transform: 'none', transformOrigin: 'top left', boxShadow: 'none' },
     ], { duration: 235, easing: 'cubic-bezier(.25, .65, .35, 1)' });
   }
 
@@ -121,9 +129,7 @@ export function installRoadmapDrag(document, move) {
     row.removeAttribute('data-dragging');
     rows.forEach((phase, index) => {
       phase.style.removeProperty('order');
-      phase.removeAttribute('data-roadmap-last');
-      phase.toggleAttribute('data-priority', index < 3);
-      phase.querySelector('.roadmap-number').textContent = String(index + 1).padStart(2, '0');
+      place(phase, index, rows.length);
     });
     list.querySelector('[data-roadmap-divider]')?.style.removeProperty('order');
     if (!connected) return;

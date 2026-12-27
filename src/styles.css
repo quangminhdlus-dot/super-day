@@ -1,4 +1,6 @@
 @font-face{font-family:'Be Vietnam Pro';src:url('../fonts/BeVietnamPro-Regular.woff2') format('woff2');font-weight:400;font-style:normal;font-display:swap}
+@font-face{font-family:'Be Vietnam Pro';src:url('../fonts/BeVietnamPro-Medium.woff2') format('woff2');font-weight:500;font-style:normal;font-display:swap}
+@font-face{font-family:'Be Vietnam Pro';src:url('../fonts/BeVietnamPro-SemiBold.woff2') format('woff2');font-weight:600;font-style:normal;font-display:swap}
 @font-face{font-family:'Be Vietnam Pro';src:url('../fonts/BeVietnamPro-Bold.woff2') format('woff2');font-weight:700;font-style:normal;font-display:swap}
 @font-face{font-family:'Be Vietnam Pro';src:url('../fonts/BeVietnamPro-ExtraBold.woff2') format('woff2');font-weight:800;font-style:normal;font-display:swap}
 /* Gelasio: chữ có chân cùng dáng Georgia, đủ dấu tiếng Việt. Georgia trên Windows thiếu chữ như ố, ầ nên dấu bị tách rời (17/12/2026). */
@@ -1383,11 +1385,7 @@ span.agenda-relative { padding: 8px 0; }
 .workspace-heading::before { right: 0; }
 .workspace-add { flex: none; min-width: 44px; min-height: 44px; padding: 0; }
 .workspace-search + .workspace-list { margin-top: 10px; }
-.idea-card { padding: 0; }
-.idea-link { display: flex; gap: 9px; align-items: start; padding: 11px 13px; min-height: 44px; width: 100%; text-align: left; min-width: 0; }
-.idea-link .icon { margin-top: 2px; color: var(--accent-readable); }
 .idea-link > span { min-width: 0; overflow-wrap: anywhere; }
-.idea-excerpt { display: block; margin-block: 3px; color: var(--muted); font-size: var(--text-sm); }
 @media (min-width: 1024px) {
   .voice-launch, .calendar-launch { inset-inline-end: 24px; bottom: 24px; }
 }
@@ -1428,29 +1426,20 @@ span.agenda-relative { padding: 8px 0; }
 .roadmap-review-fields { display: grid; gap: 10px; }
 .roadmap-review-fields fieldset { min-width: 0; border: 1px solid var(--line); border-radius: 12px; }
 .roadmap-review-fields textarea { display: block; width: 100%; padding: 9px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); font-size: max(16px, var(--text-body)); }
-.roadmap { display: grid; gap: 10px; list-style: none; padding: 0; margin: 0; }
-.roadmap-step { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: clamp(7px, 3vw, 16px); align-items: start; position: relative; }
-.roadmap-step:not(:last-child)::before,
-.roadmap[data-roadmap-preview] .roadmap-step:last-child::before { content: ''; position: absolute; left: 16px; top: 15px; bottom: -36px; width: 2px; background: var(--line); }
-.roadmap-number { z-index: 1; display: grid; place-items: center; width: 34px; height: 34px; margin-top: 13px; border-radius: 50%; background: var(--accent-soft); color: var(--accent-readable); font-size: var(--text-xs); font-weight: 700; font-variant-numeric: tabular-nums; }
 .roadmap-card {
   --roadmap-lift-shadow: 0 14px 32px #30251924, 0 3px 8px #30251914;
   min-width: 0;
-  padding: 6px 10px 2px;
 }
 /* Safari trên iPhone chỉ hiểu thuộc tính có tiền tố -webkit-: thiếu nó thì giữ vào tên là chọn chữ, hiện "Sao chép". */
 .roadmap-step { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-.roadmap-title { margin: 0; font: 400 var(--text-section) / 1.2 var(--display); }
-.roadmap-title-button { max-width: 100%; min-height: 30px; padding: 0; line-height: inherit; text-align: start; overflow-wrap: anywhere; }
 dialog:has(.roadmap-detail) .dialog-header h2 { overflow-wrap: anywhere; }
 .roadmap[data-roadmap-preview] { position: relative; }
-.roadmap[data-roadmap-preview] [data-roadmap-last]::before { content: none; }
 html:has(.roadmap[data-roadmap-preview]),
 main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .roadmap-step[data-dragging] > * { opacity: 0; pointer-events: none; }
 .roadmap-step[data-dragging]::after {
-  content: ''; position: absolute; grid-area: 1 / 2 / 2 / 3; inset: 0;
-  border: 1px dashed var(--accent); border-radius: 21px; background: var(--accent-soft);
+  content: ''; position: absolute; inset: 3px;
+  border: 1px dashed var(--accent); border-radius: 12px; background: var(--accent-soft);
   pointer-events: none;
 }
 .roadmap-lift { position: fixed; z-index: 30; pointer-events: none; will-change: transform; }
@@ -1493,8 +1482,6 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .icon-button.roadmap-delete:hover:not(:disabled) { color: var(--error); }
 .idea-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 3px; margin-block: 10px; background: var(--surface-raised); }
 .idea-tabs button { padding-inline: 4px; }
-.idea-tabs button.active { background: var(--accent-soft); }
-.idea-card { display: grid; }
 .idea-actions { position: relative; align-self: start; }
 .idea-actions[open] { z-index: 2; }
 .idea-actions summary { display: grid; place-items: center; width: 44px; height: 44px; list-style: none; cursor: pointer; color: var(--muted); }
@@ -1583,11 +1570,6 @@ main:has(.roadmap[data-roadmap-preview]) { overflow-anchor: none; }
 .swipe-restore { background: #8a6a3d; }
 .swipe-delete { background: var(--error); }
 .swipe:not([data-swipe-open], [data-swiping]) .swipe-actions { opacity: 0; transition: opacity 0s .22s; }
-.roadmap-step > .swipe { grid-column: 2; }
-.phase-archive { display: grid; gap: 10px; }
-.phase-archived { display: flex; align-items: center; gap: 9px; padding-block: 6px; }
-.phase-archived > .icon { flex: none; color: var(--accent-readable); }
-.phase-archived .roadmap-title { font-size: var(--text-body); font-family: inherit; font-weight: 600; }
 .phase-tabs { margin-top: 2px; }
 .idea-badge { display: inline-flex; align-items: center; gap: 5px; margin-top: 4px; padding: 2px 8px; border-radius: 99px; background: var(--accent-soft); color: var(--accent-readable); font-size: var(--text-xs); }
 .idea-badge .icon { width: 12px; height: 12px; margin: 0; }
@@ -2484,21 +2466,7 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s 
 .coach-week .coach-week-hint .text-button { display: inline; min-height: 0; padding: 0; font-size: inherit; font-weight: 600; }
 
 /* Kế hoạch và Ghi chú (26/12/2026) */
-.page-phases .segmented { margin-bottom: 14px; }
-.page-phases .segmented button { flex: 1; padding-inline: 6px; }
-.roadmap-step:not([data-priority]) .roadmap-title { font: 500 max(17px, calc(17px * var(--font-scale))) / 1.35 var(--sans, inherit); font-family: inherit; }
-.roadmap-step:not([data-priority]) .roadmap-number { background: var(--surface-raised); color: var(--muted); }
-.roadmap-step[data-priority] .roadmap-title { font-size: calc(24px * var(--font-scale)); }
-.roadmap-divider { display: flex; align-items: center; gap: 10px; margin: 4px 0 0 2px; color: var(--muted); font-size: var(--text-sm); }
-.roadmap-divider::after { content: ''; flex: 1; height: 1px; background: var(--line); }
-.roadmap-step:has(+ .roadmap-divider)::before { content: none; }
-.plan-label { margin: 18px 2px 8px; font: 700 var(--text-sm) / 1.4 inherit; font-family: inherit; color: var(--muted); }
 .plan-foot { display: flex; align-items: center; gap: 6px; margin: 16px auto 0; min-height: 44px; }
-.plan-review-invite { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 14px; margin-bottom: 12px; background: var(--accent-soft); border-color: var(--accent-border); box-shadow: none; }
-.plan-review-invite .text-button { display: flex; align-items: center; gap: 8px; min-height: 44px; }
-.idea-card:has(.idea-start) { display: flex; align-items: center; }
-.idea-card .idea-link { flex: 1; width: auto; }
-.idea-start { flex: none; min-height: 44px; padding: 0 14px 0 8px; font-weight: 700; white-space: nowrap; }
 .plan-review h3 { margin: 6px 0 10px; font: 400 calc(26px * var(--font-scale)) / 1.25 var(--display); overflow-wrap: anywhere; }
 .plan-review-count { margin: 0; color: var(--muted); font-size: var(--text-sm); }
 .plan-review-note { max-height: 28dvh; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--muted); }
@@ -2552,10 +2520,65 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s 
 [data-note-task] .segmented input:focus-visible + span { outline: 2px solid var(--accent); }
 #plan-body, #note-results { margin-bottom: 18px; }
 .icon-button:is(.note-star, .note-copy, .plan-review-invite .icon-button) { background: transparent; }
-.roadmap-step:not([data-priority]) .roadmap-number { margin-top: 6px; }
 .plan-detail-actions, .plan-review-actions, [data-note-form] .button-row, [data-note-task] .button-row { margin-top: 16px; }
 .note-tools { margin-top: 6px; }
 [data-note-task] .segmented label { position: relative; min-width: 0; }
 [data-note-task] .segmented input { inset: 0; width: 100%; height: 100%; margin: 0; }
-.roadmap-first { margin: 0 0 8px 2px; }
 [data-workspace-form] textarea.plan-title-input { flex: none; min-height: 0; resize: none; line-height: 1.4; font-weight: 700; }
+
+/* Kế hoạch (28/12/2026): hai khối liền thay cho từng thẻ rời, một phông không chân cho tên việc, phông có chân chỉ ở tiêu đề trang và số thứ tự ưu tiên. */
+.page-phases { --plan-title: max(16px, calc(17px * var(--font-scale))); --plan-pad: 14px; --plan-radius: 18px; }
+.workspace-heading h1 { letter-spacing: -.03em; word-spacing: .05em; } /* Chữ khít quá thì "Kế hoạch" dính thành một từ. */
+.page-phases .workspace-heading { margin-bottom: 8px; }
+.page-phases .idea-tabs { margin-block: 8px 18px; padding: 4px; gap: 2px; border: 0; border-radius: 999px; background: #efe7dc; }
+.idea-tabs button { min-height: 44px; padding: 6px; border-radius: 999px; font-weight: 500; }
+.idea-tabs button.active { background: var(--surface); color: var(--ink); font-weight: 600; box-shadow: 0 1px 3px #4a3a2222, 0 0 0 1px #4a3a220d; }
+.roadmap-divider, .plan-label { margin: 24px 4px 9px; color: var(--muted); font: 600 var(--text-sm) / 1.4 var(--sans); }
+.roadmap-first, .plan-label:first-child { margin-top: 0; }
+
+.roadmap { display: grid; margin: 0; padding: 0; list-style: none; }
+.roadmap-step, .phase-archive { --row: var(--surface); --edge: var(--line); --rule: #efe8de; }
+.roadmap-step[data-priority] { --row: #e9eddf; --edge: #ccd6bd; --rule: #d6dec8; }
+.roadmap-step { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); padding-inline-start: var(--plan-pad); border: 0 solid var(--edge); border-inline-width: 1px; background: var(--row); }
+.roadmap-step[data-block-start] { border-top-width: 1px; border-start-start-radius: var(--plan-radius); border-start-end-radius: var(--plan-radius); }
+.roadmap-step[data-block-end] { border-bottom-width: 1px; border-end-start-radius: var(--plan-radius); border-end-end-radius: var(--plan-radius); }
+.roadmap-step:not([data-block-start])::before { content: ''; position: absolute; z-index: 2; inset: 0 var(--plan-pad) auto calc(var(--plan-pad) + 30px); height: 1px; background: var(--rule); }
+.roadmap-number { padding-top: 15px; color: var(--dim); font: 500 var(--text-xs) / calc(var(--plan-title) * 1.45) var(--sans); font-variant-numeric: tabular-nums; }
+[data-priority] > .roadmap-number { color: #8a6127; font: 400 calc(19px * var(--font-scale)) / calc(var(--plan-title) * 1.45) var(--display); font-variant-numeric: lining-nums; }
+.roadmap-card { background: var(--row, var(--surface)); }
+.roadmap-title { margin: 0; font: 500 var(--plan-title, 17px) / 1.45 var(--sans); text-wrap: pretty; }
+[data-priority] .roadmap-title { font-weight: 600; }
+.roadmap-title-button { display: block; width: 100%; min-height: 50px; padding: 13px var(--plan-pad, 14px) 13px 0; font: inherit; line-height: inherit; text-align: start; overflow-wrap: anywhere; }
+.roadmap-step .swipe, .phase-archive .swipe { border-radius: 0; }
+.roadmap-step .swipe-actions, .phase-archive .swipe-actions { border-radius: 0; }
+.roadmap-step[data-block-start] .swipe { border-start-end-radius: calc(var(--plan-radius) - 1px); }
+.roadmap-step[data-block-end] .swipe { border-end-end-radius: calc(var(--plan-radius) - 1px); }
+.roadmap-lift > .roadmap-card { padding-inline-start: 14px; border: 1px solid var(--accent); border-radius: 14px; font-family: var(--sans); }
+
+/* Ý tưởng, Xong và kết quả tìm: một khối, vạch mảnh giữa các dòng. */
+.phase-archive { gap: 0; overflow: hidden; overflow: clip; border-radius: var(--plan-radius); background: var(--row); box-shadow: 0 0 0 1px var(--edge); }
+.phase-archive > * + * { border-top: 1px solid var(--rule); }
+.idea-card { display: flex; align-items: center; background: var(--row, var(--surface)); }
+.idea-link { flex: 1; min-width: 0; min-height: 52px; padding: 13px 10px 13px var(--plan-pad, 14px); text-align: left; }
+.idea-link > span { display: block; }
+.idea-link strong { display: block; font-size: var(--plan-title, 17px); font-weight: 600; line-height: 1.45; }
+.idea-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; margin-top: 3px; color: var(--muted); font-size: var(--text-sm); line-height: 1.5; }
+.idea-start { position: relative; flex: none; min-height: 44px; margin-inline-end: 10px; padding: 0 13px; color: var(--accent-readable); font-size: var(--text-sm); font-weight: 600; white-space: nowrap; }
+.idea-start::before { content: ''; position: absolute; z-index: -1; inset: 4px 0; border-radius: 999px; background: var(--accent-soft); }
+.idea-start { z-index: 0; }
+.phase-archived { display: flex; align-items: flex-start; gap: 10px; padding-inline-start: var(--plan-pad, 14px); }
+.phase-archived > .icon { flex: none; width: 20px; height: 20px; margin-top: 15px; color: var(--accent-readable); }
+.phase-archived .roadmap-title { flex: 1; min-width: 0; color: var(--muted); }
+
+.plan-review-invite { display: flex; align-items: center; justify-content: space-between; margin: -8px 0 10px 4px; }
+.plan-review-invite .text-button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding-inline: 0; font-size: var(--text-sm); font-weight: 600; }
+.plan-review-invite .icon { width: 18px; height: 18px; }
+.plan-detail-actions > .icon-button:not(.icon-button ~ .icon-button) { margin-inline-start: auto; }
+@media (max-width: 350px) { .plan-detail-actions { gap: 6px; } .plan-detail-actions .secondary-button, .plan-detail-actions .primary-button { padding-inline: 13px; } }
+@media (hover: hover) and (pointer: fine) {
+  .roadmap-step .roadmap-title-button { width: auto; padding-inline-end: 0; }
+  /* Nút hiện khi rê chuột đứng bên trái Bắt đầu, để nút này nằm sát mép phải như trên điện thoại. */
+  .idea-card.swipe-content { padding-inline-end: 0; }
+  .idea-card .idea-link { padding-inline-end: 122px; }
+  .swipe:has(> .idea-card) .swipe-actions { inset-inline-end: calc(94px * var(--font-scale)); }
+}
