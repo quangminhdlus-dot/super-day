@@ -218,8 +218,7 @@ export function createNotesView({ owner, ready, fresh, pending, data, today, que
         <div class="note-filters" role="group" aria-label="Lọc ghi chú">${Object.entries(FILTERS).map(([value, label]) => act('filter', label, `data-value="${value}" aria-pressed="${value === filter}"`, 'note-filter')).join('')}</div>` :
       `<div class="panel note-compose ${draft.trim() ? 'has-text' : ''}"><label class="sr-only" for="note-compose">Ghi chú mới</label>
         <textarea id="note-compose" data-note-compose rows="1" maxlength="20000" placeholder="Câu nói, bài học…">${e(draft)}</textarea>
-        ${act('save', `${icon('check')} Lưu`, '', 'secondary-button note-save')}
-        ${act('voice', icon('mic'), 'aria-label="Ghi chú bằng giọng nói" title="Ghi âm"', 'primary-button note-mic')}</div>${renderAgain()}`}
+        ${act('save', `${icon('check')} Lưu`, '', 'secondary-button note-save')}</div>${renderAgain()}`}
       <div id="note-results">${renderList()}</div>`;
   }
 
@@ -299,7 +298,10 @@ export function createNotesView({ owner, ready, fresh, pending, data, today, que
     const { noteAction: name, id, value } = button.dataset;
     keepOpenEdit(!['label', 'star'].includes(name)); // These two leave the editor open.
     if (id && id === readDraft().id) finishDraft(); // Found through search: it leaves the box and is handled like any other note.
-    if (name === 'voice') return startVoice();
+    if (name === 'voice') {
+      if (searching) { searching = false; term = ''; filter = 'all'; limit = PAGE; rerender(); } // The new note must be seen where it lands.
+      return startVoice();
+    }
     if (name === 'save') {
       if (!ready()) return toast('Chưa mở được tài khoản. Chữ đã được giữ trên máy.');
       const noteId = finishDraft();
