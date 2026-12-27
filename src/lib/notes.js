@@ -1,4 +1,5 @@
 import { daysBetween, relativeDayLabel, dateLabel } from './domain.js';
+import { copyText } from './copy-text.js';
 import { chooseLightPolish, createVoiceRecorder, mergeReflection } from './reflection-voice.js';
 
 // Ghi chú (26/12/2026): câu nói và bài học. Ghi trước, gắn nhãn sau; mỗi ngày gặp lại một ghi chú cũ và có thể biến nó thành việc.
@@ -175,6 +176,9 @@ export function createNotesView({ owner, ready, fresh, pending, data, today, que
   const act = (name, label, extras = '', type = 'icon-button') => `<button type="button" class="${type}" data-note-action="${name}" ${extras}>${label}</button>`;
   const star = note => act('star', icon('star', note.starred ? 'filled' : ''), `data-id="${e(note.id)}" aria-pressed="${note.starred}" aria-label="Gắn sao" title="Gắn sao"`, 'icon-button note-star');
 
+  const copy = note => act('copy', icon('copy'), `data-id="${e(note.id)}" aria-label="Sao chép ghi chú" title="Sao chép"`, 'icon-button note-copy');
+  const corner = note => `<div class="note-corner">${star(note)}${copy(note)}</div>`;
+
   function taskButton(note, type) {
     return plan.fromNote(note.id) ? act('view-task', 'Xem việc', `data-id="${e(note.id)}"`, type) : act('task', 'Tạo việc', `data-id="${e(note.id)}"`, type);
   }
@@ -182,7 +186,7 @@ export function createNotesView({ owner, ready, fresh, pending, data, today, que
   function renderAgain() {
     const note = again();
     if (!note) return '';
-    return `<section class="panel note-again" aria-label="Gặp lại"><div class="note-again-top"><p class="note-again-when">${icon('undo')} Gặp lại · ${e(relativeDayLabel(note.date, today()).toLocaleLowerCase('vi'))}</p>${star(note)}</div>
+    return `<section class="panel note-again" aria-label="Gặp lại"><div class="note-again-top"><p class="note-again-when">${icon('undo')} Gặp lại · ${e(relativeDayLabel(note.date, today()).toLocaleLowerCase('vi'))}</p><div class="note-corner">${copy(note)}${star(note)}</div></div>
       <blockquote>${e(note.body)}</blockquote>
       <div class="note-again-actions">${taskButton(note, 'text-button')}${act('read', `${icon('check')} Đã đọc`, `data-id="${e(note.id)}"`, 'secondary-button')}</div></section>`;
   }
@@ -192,7 +196,7 @@ export function createNotesView({ owner, ready, fresh, pending, data, today, que
     const { note } = entry, id = `data-id="${e(note.id)}"`, short = e(note.body.slice(0, 60)), label = NOTE_LABELS[note.label];
     const swipe = (name, kind, glyph, text) => `<button type="button" class="swipe-action swipe-${kind}" data-note-action="${name}" ${id} aria-label="${text}: ${short}" title="${text}">${icon(glyph)}</button>`;
     return `<div class="swipe" data-swipe style="--swipe-count:2"><article class="panel note-card swipe-content ${note.label ? 'is-' + note.label : ''}">
-      ${act('open', `${label ? icon(label[1]) : ''}<span>${e(note.body)}</span>`, `${id} ${label ? `title="${label[0]}"` : ''}`, 'note-link')}${star(note)}</article>
+      ${act('open', `${label ? icon(label[1]) : ''}<span>${e(note.body)}</span>`, `${id} ${label ? `title="${label[0]}"` : ''}`, 'note-link')}${corner(note)}</article>
       <div class="swipe-actions">${swipe('task', 'edit', 'layers', 'Tạo việc')}${swipe('delete', 'delete', 'trash', 'Xóa')}</div></div>`;
   }
 
@@ -212,7 +216,8 @@ export function createNotesView({ owner, ready, fresh, pending, data, today, que
   function render() {
     const draft = currentDraft().text;
     return `<div class="page-heading simple workspace-heading"><h1>Ghi chú</h1><div class="workspace-heading-actions">
-      ${act('search', icon('search'), `aria-label="Tìm ghi chú" title="Tìm" aria-expanded="${searching}" aria-controls="note-results"`, `secondary-button workspace-add workspace-search-toggle${searching ? ' active' : ''}`)}</div></div>
+      ${act('search', icon('search'), `aria-label="Tìm ghi chú" title="Tìm" aria-expanded="${searching}" aria-controls="note-results"`, `secondary-button workspace-add workspace-search-toggle${searching ? ' active' : ''}`)}
+      ${act('new', icon('plus'), 'aria-label="Thêm ghi chú" title="Thêm ghi chú"', 'primary-button workspace-add')}</div></div>
       ${searching ? `<label class="workspace-search">${icon('search')}<span class="sr-only">Tìm ghi chú</span><input type="search" id="note-search" data-note-search placeholder="Tìm..." value="${e(term)}">
         ${act('search', icon('close'), 'aria-label="Đóng tìm kiếm" title="Đóng tìm kiếm"', 'icon-button workspace-search-close')}</label>
         <div class="note-filters" role="group" aria-label="Lọc ghi chú">${Object.entries(FILTERS).map(([value, label]) => act('filter', label, `data-value="${value}" aria-pressed="${value === filter}"`, 'note-filter')).join('')}</div>` :
@@ -247,7 +252,7 @@ export function createNotesView({ owner, ready, fresh, pending, data, today, que
     openDialog('Ghi chú', `<form data-note-form data-id="${e(id)}"><label class="sr-only" for="note-body">Nội dung</label>
       <textarea id="note-body" name="body" rows="6" maxlength="20000">\n${e(note.body)}</textarea>
       <div class="note-tools"><div class="note-filters" role="group" aria-label="Nhãn">${Object.entries(NOTE_LABELS).map(([value, [name, glyph]]) =>
-        act('label', `${icon(glyph)} ${name}`, `data-id="${e(id)}" data-value="${value}" aria-pressed="${note.label === value}"`, 'note-filter')).join('')}</div>${star(note)}</div>
+        act('label', `${icon(glyph)} ${name}`, `data-id="${e(id)}" data-value="${value}" aria-pressed="${note.label === value}"`, 'note-filter')).join('')}</div><div class="note-corner">${copy(note)}${star(note)}</div></div>
       <p class="workspace-form-status" role="alert"></p>
       <div class="button-row"><button class="primary-button" type="submit">Lưu</button>${taskButton(note, 'secondary-button')}
         ${plan.fromNote(id) ? act('task', icon('plus'), `data-id="${e(id)}" aria-label="Tạo thêm việc" title="Tạo thêm việc"`) : ''}
@@ -294,8 +299,39 @@ export function createNotesView({ owner, ready, fresh, pending, data, today, que
     rerender();
   }
 
+  // The words as they stand on the screen, also those not saved yet.
+  function wordsOf(id) {
+    if (editing?.id === id && editing.form?.isConnected) return editing.form.elements.body.value.trim();
+    const draft = readDraft();
+    return draft.id === id && draft.text.trim() || find(id)?.body || '';
+  }
+  async function copyNote(button, id) {
+    const text = wordsOf(id);
+    if (!text) return;
+    const done = await copyText(text), status = button.closest('form')?.querySelector('.workspace-form-status');
+    const message = done ? 'Đã sao chép.' : 'Chưa sao chép được. Hãy mở ghi chú rồi giữ vào chữ để chép.';
+    // A toast would sit behind an open sheet.
+    if (status) status.textContent = done ? '' : message; else toast(message);
+    if (!done) return;
+    button.innerHTML = icon('check');
+    button.setAttribute('aria-label', 'Đã sao chép');
+    clearTimeout(button.copied);
+    button.copied = setTimeout(() => { button.innerHTML = icon('copy'); button.setAttribute('aria-label', 'Sao chép ghi chú'); }, 1600);
+  }
+
+  // Dấu cộng dùng chính ô ghi đầu màn, nên chữ gõ vào đi theo đúng đường tự lưu; chữ dở đang có thì viết tiếp.
+  function startTyping() {
+    if (searching) { searching = false; term = ''; filter = 'all'; limit = PAGE; rerender(); }
+    const field = document.getElementById('note-compose');
+    if (!field) return;
+    field.focus(); // Ngay trong lần chạm thì iPhone mới bật bàn phím.
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+
   function handle(button) {
     const { noteAction: name, id, value } = button.dataset;
+    if (name === 'copy') return copyNote(button, id);
+    if (name === 'new') return startTyping();
     keepOpenEdit(!['label', 'star'].includes(name)); // These two leave the editor open.
     if (id && id === readDraft().id) finishDraft(); // Found through search: it leaves the box and is handled like any other note.
     if (name === 'voice') {

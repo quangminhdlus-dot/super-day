@@ -2527,7 +2527,16 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s 
 .note-card.is-day { background: transparent; border-style: dashed; box-shadow: none; }
 .note-card.is-day .note-link { padding-right: 15px; }
 #note-results > :is(.swipe, .note-card) + :is(.swipe, .note-card) { margin-top: 9px; }
-.note-star { flex: none; width: 44px; height: 48px; color: var(--dim); }
+.note-corner { display: flex; flex: none; }
+.note-card .note-corner { flex-direction: column; justify-content: space-between; align-self: stretch; }
+:is(.note-star, .note-copy) { flex: none; width: 44px; height: 44px; color: var(--dim); }
+.note-copy .icon { width: 20px; height: 20px; }
+@media (hover: hover) and (pointer: fine) {
+  /* Các nút hiện khi rê chuột đứng cạnh sao và sao chép, không đè lên. */
+  .note-card .note-corner { flex-direction: row; }
+  .note-card.swipe-content .note-link { padding-right: 84px; }
+  .swipe:has(> .note-card) .swipe-actions { inset-inline-end: 94px; align-items: flex-start; padding-top: 6px; }
+}
 .note-star[aria-pressed="true"] { color: var(--champagne); }
 .note-star .filled { fill: currentColor; }
 .note-filters { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 4px; }
@@ -2542,7 +2551,7 @@ html[data-vt-dir="back"]::view-transition-new(root) { animation: vt-in-left .5s 
 [data-note-task] .segmented input:checked + span { background: var(--surface); color: var(--accent-readable); box-shadow: inset 0 0 0 1px var(--accent-border); }
 [data-note-task] .segmented input:focus-visible + span { outline: 2px solid var(--accent); }
 #plan-body, #note-results { margin-bottom: 18px; }
-.icon-button:is(.note-star, .plan-review-invite .icon-button) { background: transparent; }
+.icon-button:is(.note-star, .note-copy, .plan-review-invite .icon-button) { background: transparent; }
 .roadmap-step:not([data-priority]) .roadmap-number { margin-top: 6px; }
 .plan-detail-actions, .plan-review-actions, [data-note-form] .button-row, [data-note-task] .button-row { margin-top: 16px; }
 .note-tools { margin-top: 6px; }

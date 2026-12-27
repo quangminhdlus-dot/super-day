@@ -1,6 +1,14 @@
 # Bàn giao Super Day
 
-Cập nhật lần cuối: 27/12/2026.
+Cập nhật lần cuối: 28/12/2026.
+
+## 28/12/2026: Dấu cộng và sao chép ở Ghi chú
+
+- Gốc rễ: ô "Câu nói, bài học…" vốn gõ tay được, nhưng trông không giống lối vào, còn mọi màn khác đều có dấu cộng. Nay dấu cộng (`data-note-action="new"`) đưa con trỏ vào chính ô đó, không mở hộp riêng, nên chỉ có một nháp và một đường tự lưu.
+- `src/lib/copy-text.js`: gọi Clipboard API ngay trong lần chạm (iPhone đòi vậy), bị từ chối hay không có thì chọn chữ trong ô tạm rồi `execCommand('copy')`; ô tạm nằm trong hộp đang mở nếu có. Không chép được thì báo rõ.
+- Chữ được chép là chữ đang thấy: `wordsOf()` ưu tiên hộp sửa đang mở, rồi nháp, rồi ghi chú đã lưu.
+- Máy tính: nút Tạo việc, Xóa hiện khi rê chuột trước đây đè lên ngôi sao; nay đứng cạnh sao và sao chép.
+- Kiểm: `tests/ui/them-va-chep-ghi-chu.spec.mjs` (390, 320, 1440). Ảnh: `super-day/them-va-chep-ghi-chu/`. Chưa kiểm trên iPhone thật.
 
 ## 27/12/2026: Nút thu âm một chỗ
 
