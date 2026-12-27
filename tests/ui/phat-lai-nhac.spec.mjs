@@ -28,7 +28,9 @@ async function open(page, { permission = 'granted', answer = 'granted', on = fal
     Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: async () => {
       if (micError) throw new DOMException('Denied', micError);
       window.musicEvents.push('mic-on');
-      return { getTracks: () => [{ stop() { window.musicEvents.push('mic-off'); } }] };
+      const track = Object.assign(new EventTarget(), { muted: false, stop() { window.musicEvents.push('mic-off'); } });
+      window.muteMic = muted => { track.muted = muted; track.dispatchEvent(new Event(muted ? 'mute' : 'unmute')); };
+      return { getTracks: () => [track] };
     } } });
     window.MediaRecorder = class {
       static isTypeSupported(type) { return type === 'audio/mp4'; }
@@ -110,6 +112,66 @@ test.describe('rules', () => {
     expect(await events(page)).toEqual(['mic-on', 'mic-off', 'mic-on']);
     await finish(page);
     await expect.poll(async () => (await events(page)).filter(e => e.startsWith('show')).length).toBe(1);
+  });
+
+  test('A new recording waits for the music that was just started, then opens the mic', async ({ page }) => {
+    await open(page, { on: true });
+    await start(page);
+    await recorder(page).locator('[data-rv=discard]').click();
+    await expect.poll(async () => (await events(page)).at(-1)).toBe('show:Ghi xong:true');
+    const sent = Date.now();
+    await mic(page).evaluate(button => button.click());
+    await expect(recorder(page)).toHaveAttribute('data-phase', 'preparing');
+    await expect.poll(async () => (await events(page)).at(-1), { intervals: [50] }).toBe('mic-on');
+    expect(Date.now() - sent).toBeGreaterThan(900);
+    await expect(recorder(page)).toHaveAttribute('data-phase', 'recording');
+  });
+
+  test('Another app taking the mic pauses the recording, and it goes on by itself afterwards', async ({ page }) => {
+    await open(page);
+    await start(page);
+    // Mất micro trong chớp mắt thì bỏ qua.
+    await page.evaluate(() => { window.muteMic(true); window.muteMic(false); });
+    await page.waitForTimeout(600);
+    await expect(recorder(page)).toHaveAttribute('data-phase', 'recording');
+    await page.evaluate(() => window.muteMic(true));
+    await expect(recorder(page)).toHaveAttribute('data-phase', 'paused');
+    await expect(recorder(page)).toContainText('Ứng dụng khác đang chiếm micro');
+    if (process.env.SHOT_DIR) await page.waitForTimeout(400), await page.screenshot({ path: `${process.env.SHOT_DIR}/mat-micro.png` });
+    await recorder(page).locator('[data-rv=pause]').click();
+    await expect(recorder(page)).toHaveAttribute('data-phase', 'paused');
+    await page.evaluate(() => window.muteMic(false));
+    await expect(recorder(page)).toHaveAttribute('data-phase', 'recording');
+    await expect(recorder(page)).not.toContainText('chiếm micro');
+    // Mất micro lần nữa thì vẫn gửi được phần đã nói.
+    await page.evaluate(() => window.muteMic(true));
+    await expect(recorder(page)).toHaveAttribute('data-phase', 'paused');
+    await finish(page);
+    await expect(recorder(page)).toHaveCount(0);
+    expect(await events(page)).toEqual(['mic-on', 'mic-off']);
+  });
+
+  test('A pause made by hand is never undone by the mic coming back', async ({ page }) => {
+    await open(page);
+    await start(page);
+    await recorder(page).locator('[data-rv=pause]').click();
+    await page.evaluate(() => window.muteMic(true));
+    await page.waitForTimeout(600);
+    await page.evaluate(() => window.muteMic(false));
+    await expect(recorder(page)).toHaveAttribute('data-phase', 'paused');
+  });
+
+  test('Ten recordings in a row: every one is saved, one resume each', async ({ page }) => {
+    test.setTimeout(90000);
+    let saved = 0;
+    page.on('request', request => { if (request.url().endsWith('/rpc/save_note')) saved++; });
+    await open(page, { on: true });
+    for (let i = 1; i <= 10; i++) { await start(page); await finish(page); await expect(recorder(page)).toHaveCount(0); }
+    await expect.poll(async () => (await events(page)).filter(e => e.startsWith('show')).length).toBe(10);
+    const log = (await events(page)).filter(e => e !== 'close');
+    // Không lần phát nhạc nào rơi vào giữa lúc micro đang mở.
+    expect(log).toEqual(Array.from({ length: 10 }, () => ['mic-on', 'mic-off', 'show:Ghi xong:true']).flat());
+    expect(saved).toBeGreaterThanOrEqual(10);
   });
 
   test('A refused mic sends nothing', async ({ page }) => {

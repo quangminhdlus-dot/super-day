@@ -263,7 +263,7 @@ Thay "Giai đoạn, Ý tưởng" trên thanh điều hướng ở P1.10. Bốn m
 - **Ghi chú**: ô ghi ngay đầu màn, micro lớn, không bắt tiêu đề hay phân loại; nhãn Câu nói, Bài học và sao gắn sau; xóa có Hoàn tác.
 - **Tự lưu khi đang gõ** (anh yêu cầu 27/12/2026): mỗi phím được giữ ngay trên máy; ngừng gõ ba giây, rời ứng dụng hay mở lại thì chữ lên tài khoản như một ghi chú thật, dù chưa bấm Lưu. Nút Lưu chỉ khép ô lại để viết câu mới. Sửa ghi chú cũ cũng tự lưu. Hai máy cùng sửa thì giữ cả hai bản. Các hộp nhập khác (ý tưởng, việc, lịch trình, thói quen, ghi chú điểm, tạo việc) giữ chữ dở trên máy và hiện lại khi mở đúng hộp đó.
 - **Giọng nói**: chạm micro là ghi, chạm ✓ là xong, chép chữ rồi tự lưu; đang gõ dở thì nối vào nháp; chép lỗi thì giữ bản ghi và cho thử lại.
-- **Phát lại nhạc**: nút nốt nhạc trong hộp ghi âm (chỉ trên iPhone, mặc định tắt); bật thì ghi xong Super Day báo cho Phím tắt của iPhone phát lại nhạc.
+- **Phát lại nhạc**: nút nốt nhạc trong hộp ghi âm (chỉ trên iPhone, mặc định tắt); bật thì ghi xong Super Day báo cho Phím tắt của iPhone phát lại nhạc. Ứng dụng khác chiếm micro giữa chừng thì bản ghi tạm dừng và giữ phần đã nói.
 - **Gặp lại**: mỗi ngày một ghi chú từ bảy ngày tuổi, ưu tiên sao và ghi chú lâu chưa đọc; Đã đọc thì nghỉ đến mai; Tạo việc đưa vào Kế hoạch và giữ liên kết hai chiều.
 - **Dòng cuối ngày** ở Hôm nay tìm được trong Ghi chú, chỉ để xem và mở ngày gốc, không sao chép.
 - Đã loại: năm mục điều hướng (chật ở 320); một kho chung gắn thẻ; nhập hai danh sách cũ thành một trong cơ sở dữ liệu (bản ứng dụng cũ còn trong bộ nhớ đệm có thể ghi sai chỗ); bắt chọn thẻ khi ghi; AI tự chuyển ý tưởng cũ thành ghi chú.

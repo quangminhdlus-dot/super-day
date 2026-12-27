@@ -1,9 +1,10 @@
 import { lockVoice, voiceDrafts } from "./voice-drafts.js";
 import { holdCapture } from "./audio-session.js";
-import { musicResumeAvailable, musicResumeOn, resumeMusic, setMusicResume } from "./music-resume.js";
+import { musicResumeAvailable, musicResumeOn, musicSettled, resumeMusic, setMusicResume } from "./music-resume.js";
 const MAX_MS = 10 * 60 * 1000;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_CHARS = 20000;
+const MUTED = 'Ứng dụng khác đang chiếm micro. Phần đã nói vẫn giữ.';
 
 export function mergeReflection(original, spoken, cursor = original.length) {
   const base = String(original || "");
@@ -305,6 +306,33 @@ export function createVoiceRecorder({
     try { s.recorder.requestData?.(); } catch { /* Final chunk still arrives on stop. */ }
     setPhase('paused');
   }
+  function resume(s) {
+    if (s.recorder?.state !== 'paused') return;
+    s.recorder.resume();
+    s.startedAt = Date.now();
+    setPhase('recording');
+    status('');
+    clockStart(s);
+  }
+  // Ứng dụng khác (nhạc, cuộc gọi) chiếm mất micro: iPhone không báo lỗi mà chỉ trả về im lặng, đồng hồ vẫn chạy.
+  // Dừng lại và nói rõ để không ai nói vào khoảng trống; có micro lại thì tự ghi tiếp.
+  function watchMute(s, track) {
+    track.addEventListener?.('mute', () => {
+      clearTimeout(s.muteTimer);
+      s.muteTimer = setTimeout(() => {
+        if (!active(s) || !track.muted || s.recorder?.state !== 'recording') return;
+        pause(s);
+        s.muted = true;
+        status(MUTED);
+      }, 400);
+    });
+    track.addEventListener?.('unmute', () => {
+      clearTimeout(s.muteTimer);
+      if (!s.muted) return;
+      s.muted = false;
+      if (active(s) && !document.hidden) resume(s);
+    });
+  }
   function finish(s, send = true) {
     if (!s.recorder || s.stopping || s.processing || s.discarding) return;
     if (!['recording', 'paused'].includes(s.recorder.state)) return;
@@ -492,6 +520,8 @@ export function createVoiceRecorder({
       await voiceDrafts.put(draft);
       if (!active(s)) return false;
       status('Đang mở micro…');
+      await musicSettled();
+      if (!active(s)) return false;
       // Micro cần phiên âm thanh cho phép thu; tiếng thao tác nhường quyền cho tới khi tắt micro.
       s.releaseAudio = holdCapture(navigator);
       const stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: { ideal: 1 }, echoCancellation: true, noiseSuppression: true } });
@@ -513,7 +543,10 @@ export function createVoiceRecorder({
       };
       s.recorder.onerror = () => { s.interrupted = true; finish(s, false); };
       s.recorder.onstop = () => void finalize(s);
-      for (const track of stream.getTracks()) track.addEventListener?.('ended', () => { s.interrupted = true; finish(s, false); });
+      for (const track of stream.getTracks()) {
+        track.addEventListener?.('ended', () => { s.interrupted = true; finish(s, false); });
+        watchMute(s, track);
+      }
       s.recorder.start(3000);
       s.startedAt = Date.now();
       setPhase('recording');
@@ -558,12 +591,8 @@ export function createVoiceRecorder({
     if (action === 'send') { if (s.draft?.audio) void process(s); else finish(s); }
     if (action === 'pause') {
       if (s.recorder?.state === 'recording') pause(s);
-      else if (s.recorder?.state === 'paused') {
-        s.recorder.resume();
-        s.startedAt = Date.now();
-        setPhase('recording');
-        clockStart(s);
-      }
+      else if (s.stream?.getTracks().some(track => track.muted)) { s.muted = true; status(MUTED); }
+      else resume(s);
     }
     if (action === 'retry') {
       if (s.setupFailed) close({ preserve: true });
